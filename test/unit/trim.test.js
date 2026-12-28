@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialSelection, moveStart, moveEnd, moveWhole, parseSeconds, formatSeconds } from '../../src/shared/trim.js';
+import * as trim from '../../src/shared/trim.js';
+
+const { initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatSeconds } = trim;
 
 test('la selección inicial toma los primeros 10 segundos o todo el archivo', () => {
   assert.deepEqual(initialSelection(30), { start: 0, end: 10 });
@@ -25,6 +27,14 @@ test('mover el tramo entero conserva su largo y no se sale', () => {
   assert.deepEqual(moveWhole({ start: 5, end: 12 }, 3, 30), { start: 8, end: 15 });
   assert.deepEqual(moveWhole({ start: 5, end: 12 }, -9, 30), { start: 0, end: 7 });
   assert.deepEqual(moveWhole({ start: 5, end: 12 }, 99, 30), { start: 23, end: 30 });
+});
+
+test('escribir un inicio posterior al fin, o un fin anterior al inicio, lleva el tramo entero ahí', () => {
+  assert.deepEqual(placeStart({ start: 0, end: 10 }, 41.25, 95), { start: 41.25, end: 51.25 });
+  assert.deepEqual(placeStart({ start: 0, end: 10 }, 94, 95), { start: 85, end: 95 });
+  assert.deepEqual(placeStart({ start: 0, end: 10 }, 4, 95), { start: 4, end: 10 });
+  assert.deepEqual(placeEnd({ start: 40, end: 48 }, 20, 95), { start: 12, end: 20 });
+  assert.deepEqual(placeEnd({ start: 40, end: 48 }, 45, 95), { start: 40, end: 45 });
 });
 
 test('los campos aceptan coma o punto y también minutos', () => {

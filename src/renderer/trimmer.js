@@ -1,5 +1,7 @@
 import { MAX_SECONDS } from '../shared/limits.js';
-import { formatSeconds, initialSelection, moveEnd, moveStart, moveWhole, parseSeconds } from '../shared/trim.js';
+import {
+  formatSeconds, initialSelection, moveEnd, moveStart, moveWhole, parseSeconds, placeEnd, placeStart,
+} from '../shared/trim.js';
 import { $, openDialog } from './dialogs.js';
 
 const PEAKS_PER_SECOND = 200;
@@ -121,6 +123,7 @@ export async function chooseRange(engine, buffer, name) {
   };
 
   const movers = { start: moveStart, end: moveEnd };
+  const placers = { start: placeStart, end: placeEnd };
   for (const edge of ['start', 'end']) {
     const move = (seconds) => select(movers[edge](selection, seconds, duration));
     on(handles[edge], 'pointerdown', (event) => {
@@ -136,7 +139,7 @@ export async function chooseRange(engine, buffer, name) {
     });
     const commit = () => {
       const seconds = parseSeconds(fields[edge].value);
-      if (seconds !== null) move(seconds);
+      if (seconds !== null) select(placers[edge](selection, seconds, duration));
       fields[edge].value = formatSeconds(selection[edge]);
       follow();
     };

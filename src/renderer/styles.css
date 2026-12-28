@@ -96,7 +96,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 /* Tableros y pads */
 .work { display: grid; grid-template-columns: 210px minmax(0, 1fr); background: var(--panel); }
 .boards { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 0.75rem; background: var(--chasis); overflow-y: auto; }
-.boards ul { padding: 0; list-style: none; display: grid; gap: 2px; }
+.boards ul { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .boards li button {
   width: 100%;
   overflow: hidden;
@@ -267,6 +267,9 @@ dialog label:not(.fader), .field { display: grid; gap: 0.3rem; }
 @media (max-height: 700px) {
   .pad-key { height: 86px; }
   .top { padding-block: 0.5rem; }
+  .wave { height: 110px; }
+  dialog { padding: 1rem 1.25rem; }
+  dialog[open], dialog form { gap: 0.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }

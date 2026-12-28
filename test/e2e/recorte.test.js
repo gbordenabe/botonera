@@ -35,10 +35,11 @@ function assertCameFrom(wav, start, seconds) {
 test('los campos numéricos eligen el tramo exacto que se guarda', async (t) => {
   const { page, field, range, save, problems } = await openEditor(t, 30);
   assert.deepEqual(await range(), ['0,00', '10,00']);
-  await field('end').fill('15,5');
-  await field('end').press('Tab');
   await field('start').fill('12.5');
   await field('start').press('Enter');
+  assert.deepEqual(await range(), ['12,50', '22,50']);
+  await field('end').fill('15,5');
+  await field('end').press('Tab');
   assert.deepEqual(await range(), ['12,50', '15,50']);
   assert.equal(await page.textContent('[data-length]'), 'Dura 3,00 s');
   await field('start').fill('cualquiera');

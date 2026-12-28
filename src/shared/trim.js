@@ -25,6 +25,18 @@ export function moveWhole({ start, end }, delta, duration) {
   return { start: next, end: next + length };
 }
 
+/** Para el campo de inicio: un valor posterior al fin lleva el tramo entero hasta ahí. */
+export function placeStart(selection, target, duration) {
+  if (target < selection.end) return moveStart(selection, target, duration);
+  return moveWhole(selection, target - selection.start, duration);
+}
+
+/** Para el campo de fin: un valor anterior al inicio lleva el tramo entero hasta ahí. */
+export function placeEnd(selection, target, duration) {
+  if (target > selection.start) return moveEnd(selection, target, duration);
+  return moveWhole(selection, target - selection.end, duration);
+}
+
 export function parseSeconds(text) {
   const match = /^(?:(\d{1,3}):)?(\d{1,5})(?:[.,](\d{1,6}))?$/.exec(text.trim());
   if (!match) return null;
