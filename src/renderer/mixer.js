@@ -83,6 +83,8 @@ export function createMixer({ engine, getSettings, change, rescan }) {
 
   function drawMeters() {
     const levels = engine.levels();
+    // Sin cable no sale nada: el medidor no tiene que dar a entender lo contrario.
+    if (!status?.airReady) levels.air = 0;
     for (const [key, selector] of Object.entries(METERS)) {
       const db = 20 * Math.log10(levels[key] || 1e-9);
       $(selector).style.setProperty('--level', Math.min(Math.max(1 - db / FLOOR_DB, 0), 1).toFixed(3));

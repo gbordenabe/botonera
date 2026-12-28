@@ -40,7 +40,11 @@ export function toast(message, kind = 'info') {
   const item = document.createElement('p');
   item.className = `toast ${kind}`;
   item.textContent = message;
-  $('#toasts').append(item);
+  const root = $('#toasts');
+  root.append(item);
+  // Se vuelve a abrir para quedar por encima de un diálogo que se haya abierto después.
+  if (root.matches(':popover-open')) root.hidePopover();
+  root.showPopover();
   setTimeout(() => item.remove(), kind === 'error' ? 9000 : 4000);
 }
 

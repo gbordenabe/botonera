@@ -59,7 +59,7 @@ export async function chooseRange(engine, buffer, name) {
   let viewStart = 0;
   let frame = 0;
 
-  $('[data-intro]', dialog).textContent = `«${name}» dura ${formatSeconds(duration)}. Quedate con ${MAX_SECONDS} segundos o menos.`;
+  $('[data-intro]', dialog).textContent = `«${name}» dura ${formatSeconds(duration)} ${duration < 60 ? 's' : 'min'}. Quedate con ${MAX_SECONDS} segundos o menos.`;
   $('[name=name]', dialog).value = name;
   overview.hidden = duration <= VIEW_SECONDS;
 

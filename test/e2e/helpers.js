@@ -1,29 +1,95 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron } from 'playwright-core';
+import { defaultSettings } from '../../src/main/validate.js';
+import { encodeWav } from '../../src/renderer/wav.js';
 
 export const ROOT = path.join(import.meta.dirname, '..', '..');
+export const fixture = (name) => path.join(import.meta.dirname, 'fixtures', name);
+export const FIXTURES = ['bocina.wav', 'risas.mp3', 'grillo.ogg', 'gol.m4a', 'aplausos.flac'];
 
-export function tempProfile(t) {
+const cleanups = new WeakMap();
+
+/** Limpieza en orden inverso: Windows no deja borrar un perfil con la app todavía abierta. */
+function onEnd(t, action) {
+  if (!cleanups.has(t)) {
+    cleanups.set(t, []);
+    t.after(async () => {
+      for (const cleanup of cleanups.get(t).reverse()) await cleanup();
+    });
+  }
+  cleanups.get(t).push(action);
+}
+
+export function tempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botonera-e2e-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+  onEnd(t, () => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   return dir;
 }
 
-/** Abre la app real con un perfil propio, sin tocar los datos del usuario. */
-export async function launch(profile, { args = [], executablePath } = {}) {
+/** Perfil nuevo con el monitor bajito, para no aturdir a quien corre las pruebas. */
+export function newProfile(t, settings = {}) {
+  const dir = tempDir(t);
+  const id = randomUUID();
+  const state = {
+    version: 1,
+    activeBoardId: id,
+    boards: [{ id, name: 'Mi tablero', sounds: [] }],
+    settings: { ...defaultSettings(), monitorVolume: 0.03, ...settings },
+  };
+  fs.writeFileSync(path.join(dir, 'botonera.json'), JSON.stringify(state));
+  return dir;
+}
+
+export const savedState = (profile) => JSON.parse(fs.readFileSync(path.join(profile, 'botonera.json'), 'utf8'));
+
+/** Abre la app real. `init` corre en la página antes que la app, para simular dispositivos. */
+export async function launch(t, profile, { args = [], executablePath = process.env.BOTONERA_EXE, init } = {}) {
   const app = await electron.launch({
     executablePath,
     args: [...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, ...args],
     cwd: ROOT,
   });
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    await app.close();
+  };
+  onEnd(t, close);
   const page = await app.firstWindow();
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {
     if (['error', 'warning'].includes(message.type())) problems.push(message.text());
   });
-  await page.waitForLoadState('load');
-  return { app, page, problems };
+  if (init) {
+    await page.addInitScript(init);
+    await page.reload();
+  }
+  await page.waitForSelector('html[data-ready]', { timeout: 15000 });
+  return { app, page, problems, close };
+}
+
+export async function addFiles(page, files) {
+  const before = await page.locator('.pad').count();
+  await page.setInputFiles('#file-input', files);
+  await waitForPads(page, before + files.length);
+}
+
+export const waitForPads = (page, count) => page.waitForFunction(
+  (expected) => document.querySelectorAll('.pad').length === expected, count, { timeout: 15000 },
+);
+
+export const pad = (page, name) => page.locator('.pad').filter({ has: page.locator('.pad-name', { hasText: name }) });
+export const meter = (page, id) => page.locator(id).evaluate((node) => Number(node.style.getPropertyValue('--level')));
+
+/** Señal distinta en cada instante: permite saber de dónde salió un tramo. */
+export const sampleAt = (frame) => 0.5 * Math.sin((2 * Math.PI * (200 + Math.floor(frame / 48000) * 25) * frame) / 48000);
+
+export function writeLongWav(file, seconds) {
+  const samples = Float32Array.from({ length: seconds * 48000 }, (_, frame) => sampleAt(frame));
+  fs.writeFileSync(file, new Uint8Array(encodeWav([samples, samples], 48000)));
 }

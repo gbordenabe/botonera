@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, waitForPads } from './helpers.js';
+
+test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
+  const profile = newProfile(t);
+  const originals = tempDir(t);
+  const files = FIXTURES.map((name) => {
+    fs.copyFileSync(fixture(name), path.join(originals, name));
+    return path.join(originals, name);
+  });
+  const first = await launch(t, profile);
+  await addFiles(first.page, files);
+  await first.page.click('#new-board');
+  await first.page.fill('#name-dialog input', 'Fútbol');
+  await first.page.click('#name-dialog button[value=ok]');
+  await first.page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Fútbol');
+  await first.page.click('#board-list li:first-child button');
+  await waitForPads(first.page, 5);
+
+  await pad(first.page, 'gol').getByText('Editar').click();
+  await first.page.fill('#sound-dialog [name=name]', 'Gol del Diego');
+  await first.page.click('#sound-dialog [data-color=celeste]');
+  await first.page.locator('#sound-dialog [name=volume]').fill('0.6');
+  await first.page.click('#sound-dialog [data-cancel]');
+  await first.page.click('#mic-mute');
+  await first.page.locator('#mic-volume').fill('1.35');
+  await first.page.waitForTimeout(200);
+  assert.deepEqual(first.problems, []);
+  await first.close();
+  fs.rmSync(originals, { recursive: true });
+
+  const second = await launch(t, profile);
+  await waitForPads(second.page, 5);
+  assert.deepEqual(await second.page.locator('#board-list button').allTextContents(), ['Mi tablero', 'Fútbol']);
+  const names = await second.page.locator('.pad-name').allTextContents();
+  assert.deepEqual(names, ['bocina', 'risas', 'grillo', 'Gol del Diego', 'aplausos']);
+  assert.equal(await pad(second.page, 'Gol del Diego').getAttribute('data-color'), 'celeste');
+  assert.equal(await second.page.textContent('#mic-mute'), 'Activar mi voz');
+  assert.equal(await second.page.inputValue('#mic-volume'), '1.35');
+  assert.equal(savedState(profile).boards[0].sounds[3].volume, 0.6);
+  for (const name of names) {
+    await pad(second.page, name).locator('.pad-key').click();
+    await second.page.waitForTimeout(150);
+    assert.ok(await meter(second.page, '#sounds-meter') > 0.3, `${name} no suena`);
+    await second.page.click('#stop-all');
+    await second.page.waitForTimeout(120);
+  }
+  assert.deepEqual(second.problems, []);
+});
+
+test('arrastrar archivos los agrega y los que no sirven avisan sin frenar al resto', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  const drop = (items) => page.evaluate((list) => {
+    const data = new DataTransfer();
+    for (const { name, bytes } of list) data.items.add(new File([Uint8Array.from(bytes)], name));
+    const target = document.querySelector('#board');
+    for (const type of ['dragover', 'drop']) {
+      target.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }
+  }, items);
+  await drop([
+    { name: 'notas.txt', bytes: [104, 111, 108, 97] },
+    { name: 'roto.mp3', bytes: [1, 2, 3, 4, 5, 6, 7, 8] },
+    { name: 'risas.mp3', bytes: [...fs.readFileSync(fixture('risas.mp3'))] },
+  ]);
+  await waitForPads(page, 1);
+  const messages = await page.locator('.toast').allTextContents();
+  assert.ok(messages.some((text) => text.includes('notas.txt') && text.includes('formato')), messages.join());
+  assert.ok(messages.some((text) => text.includes('roto.mp3') && text.includes('leer')), messages.join());
+  assert.equal(await page.locator('.board.dropping').count(), 0);
+});
+
+test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los frena', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav'), fixture('grillo.ogg')]);
+  const key = pad(page, 'bocina').locator('.pad-key');
+  const progress = () => pad(page, 'bocina').evaluate((node) => Number(node.style.getPropertyValue('--progress')));
+  await key.click();
+  await page.waitForTimeout(900);
+  const before = await progress();
+  await key.click();
+  await page.waitForTimeout(60);
+  const after = await progress();
+  assert.ok(before > 0.4 && after < 0.25, `${before} → ${after}`);
+
+  await pad(page, 'grillo').locator('.pad-key').click();
+  assert.equal(await page.locator('.pad.playing').count(), 2);
+  await page.click('#stop-all');
+  assert.equal(await page.locator('.pad.playing').count(), 0);
+  await page.waitForTimeout(150);
+  assert.equal(await meter(page, '#sounds-meter'), 0);
+  assert.equal(await meter(page, '#monitor-meter'), 0);
+
+  await key.click();
+  await page.waitForTimeout(2300);
+  assert.equal(await page.locator('.pad.playing').count(), 0, 'tiene que terminar solo');
+});
+
+test('«Escuchar solo yo» suena en el monitor y no en el aire', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav')]);
+  await pad(page, 'bocina').getByText('Escuchar solo yo').click();
+  let air = 0;
+  let monitor = 0;
+  for (let i = 0; i < 10; i += 1) {
+    await page.waitForTimeout(50);
+    air = Math.max(air, await meter(page, '#sounds-meter'));
+    monitor = Math.max(monitor, await meter(page, '#monitor-meter'));
+  }
+  assert.equal(air, 0);
+  assert.ok(monitor > 0.1, `monitor ${monitor}`);
+});
+
+test('renombrar y borrar tableros y sonidos pide confirmación y limpia los audios', async (t) => {
+  const profile = newProfile(t);
+  const { page } = await launch(t, profile);
+  const audios = () => fs.readdirSync(path.join(profile, 'audio')).length;
+  assert.equal(await page.isDisabled('#delete-board'), true);
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  assert.equal(audios(), 2);
+
+  await pad(page, 'risas').getByText('Editar').click();
+  await page.click('#sound-dialog [data-delete]');
+  await page.click('#confirm-dialog [data-cancel]');
+  assert.equal(audios(), 2);
+  await page.click('#sound-dialog [data-delete]');
+  await page.click('#confirm-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  assert.equal(audios(), 1);
+
+  await page.click('#rename-board');
+  await page.fill('#name-dialog input', 'Memes');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Memes');
+  await page.click('#new-board');
+  await page.fill('#name-dialog input', 'Otro');
+  await page.keyboard.press('Enter');
+  await waitForPads(page, 0);
+  await page.click('#board-list li:first-child button');
+  await waitForPads(page, 1);
+  await page.click('#delete-board');
+  await page.click('#confirm-dialog button[value=ok]');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Otro');
+  assert.equal(audios(), 0);
+  assert.equal(savedState(profile).boards.length, 1);
+});
+
+test('si falta el audio de un sonido, el pad lo dice y la app sigue', async (t) => {
+  const profile = newProfile(t);
+  const first = await launch(t, profile);
+  await addFiles(first.page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  await first.close();
+  fs.rmSync(path.join(profile, 'audio', savedState(profile).boards[0].sounds[0].file));
+  const { page } = await launch(t, profile);
+  await page.waitForSelector('.pad-problem');
+  assert.equal(await page.locator('.pad-problem').count(), 1);
+  await pad(page, 'risas').locator('.pad-key').click();
+  assert.equal(await page.locator('.pad.playing').count(), 1);
+});
