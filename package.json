@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:e2e": "node --test --test-concurrency=1 \"test/e2e/**/*.test.js\"",
+    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/seguridad.test.js && node --test test/e2e/atajos.test.js",
     "dist": "electron-builder"
   },
   "devDependencies": {
@@ -18,5 +18,28 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "playwright-core": "1.66.1"
+  },
+  "build": {
+    "appId": "ar.botonera.app",
+    "files": ["src/**/*"],
+    "electronLanguages": ["es", "es-419", "en-US"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["es_ES"],
+      "artifactName": "Botonera-Instalador-${version}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.music",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Botonera mezcla tu voz con los sonidos para mandarlos al chat de voz."
+      }
+    }
   }
 }

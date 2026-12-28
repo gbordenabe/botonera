@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { app, BrowserWindow, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
 import { registerIpc } from './ipc.js';
+import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
 
@@ -98,8 +99,9 @@ async function start() {
   else Menu.setApplicationMenu(null);
 
   const store = openStore(app.getPath('userData'));
+  const fire = createRepeatFilter((target) => window?.webContents.send('shortcut:fired', target));
   const shortcuts = createShortcuts(globalShortcut, (target) => {
-    if (target) window?.webContents.send('shortcut:fired', target);
+    if (target) fire(target);
   });
   shortcuts.apply(store.state);
   registerIpc({ origin: ORIGIN, store, shortcuts });

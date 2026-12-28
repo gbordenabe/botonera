@@ -60,6 +60,7 @@ export async function launch(t, profile, { args = [], executablePath = process.e
   };
   onEnd(t, close);
   const page = await app.firstWindow();
+  page.setDefaultTimeout(6000);
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => {

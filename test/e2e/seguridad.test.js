@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addFiles, fixture, launch, newProfile, savedState } from './helpers.js';
+
+test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
+  const { app, page } = await launch(t, newProfile(t));
+  const seen = await page.evaluate(async () => ({
+    node: [typeof process, typeof require, typeof module],
+    camera: await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'permitida', (error) => error.name),
+    notifications: await Notification.requestPermission(),
+    popup: window.open('https://example.com') === null,
+    inline: await new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.textContent = 'window.inyectado = true';
+      document.body.append(script);
+      setTimeout(() => resolve(Boolean(window.inyectado)), 50);
+    }),
+    network: await fetch('https://example.com').then(() => 'permitida', () => 'bloqueada'),
+  }));
+  assert.deepEqual(seen, {
+    node: ['undefined', 'undefined', 'undefined'],
+    camera: 'NotAllowedError',
+    notifications: 'denied',
+    popup: true,
+    inline: false,
+    network: 'bloqueada',
+  });
+  await page.evaluate(() => {
+    window.location.href = 'https://example.com';
+  });
+  await page.waitForTimeout(300);
+  assert.equal(new URL(page.url()).protocol, 'app:');
+  const preferences = await app.evaluate(({ BrowserWindow }) => {
+    const { sandbox, contextIsolation, nodeIntegration } = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
+    return { sandbox, contextIsolation, nodeIntegration };
+  });
+  assert.deepEqual(preferences, { sandbox: true, contextIsolation: true, nodeIntegration: false });
+});
+
+test('el protocolo de la app no entrega archivos de afuera de la interfaz', async (t) => {
+  const { app } = await launch(t, newProfile(t));
+  const statuses = await app.evaluate(async ({ net }) => {
+    const paths = [
+      'renderer/app.js', 'main/main.js', 'renderer/..%5cmain/main.js', 'renderer/%2e%2e/%2e%2e/package.json',
+      'preload.cjs', 'renderer/no-existe.js', '..%5c..%5cpackage.json',
+    ];
+    const get = (path) => net.fetch(`app://botonera/${path}`).then((response) => response.status, () => 'error');
+    return Object.fromEntries(await Promise.all(paths.map(async (path) => [path, await get(path)])));
+  });
+  assert.equal(statuses['renderer/app.js'], 200);
+  delete statuses['renderer/app.js'];
+  for (const [path, status] of Object.entries(statuses)) assert.notEqual(status, 200, path);
+});
+
+test('el proceso principal rechaza datos inválidos y no cambia nada', async (t) => {
+  const profile = newProfile(t);
+  const { page } = await launch(t, profile);
+  await addFiles(page, [fixture('bocina.wav')]);
+  const before = savedState(profile);
+  const errors = await page.evaluate(async ({ board, sound }) => {
+    const api = window.botonera;
+    const attempts = [
+      () => api.updateSettings({ micVolume: 99 }),
+      () => api.updateSettings({ stopShortcut: 'F6' }),
+      () => api.updateSettings('x'),
+      () => api.updateSound(sound, { file: '../../x.wav' }),
+      () => api.updateSound('../x', { name: 'x' }),
+      () => api.readSound('../botonera.json'),
+      () => api.setShortcut(sound, 'A'),
+      () => api.setShortcut('otro', 'F6'),
+      () => api.createBoard(''),
+      () => api.deleteBoard(board),
+      () => api.addSound(board, { name: 'x', ext: 'exe', duration: 1, bytes: new Uint8Array(9) }),
+      () => api.addSound(board, { name: 'x', ext: 'wav', duration: 1, bytes: new Uint8Array(9) }),
+      () => api.captureShortcut('si'),
+    ];
+    const results = [];
+    for (const attempt of attempts) results.push(await attempt().then(() => 'aceptado', (error) => error.message));
+    return results;
+  }, { board: before.activeBoardId, sound: before.boards[0].sounds[0].id });
+  assert.ok(errors.every((message) => message !== 'aceptado'), errors.join(' | '));
+  assert.deepEqual(savedState(profile), before);
+});
