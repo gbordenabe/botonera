@@ -1,0 +1,42 @@
+// Cuentas del editor de recorte. Todo en segundos.
+import { MAX_SECONDS, MIN_SECONDS } from './limits.js';
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+export function initialSelection(duration) {
+  return { start: 0, end: Math.min(duration, MAX_SECONDS) };
+}
+
+/** Mueve el inicio. Si el tramo se pasa del máximo, el fin lo acompaña. */
+export function moveStart({ end }, target, duration) {
+  const start = clamp(target, 0, Math.min(end, duration) - MIN_SECONDS);
+  return { start, end: Math.min(end, start + MAX_SECONDS) };
+}
+
+/** Mueve el fin. Si el tramo se pasa del máximo, el inicio lo acompaña. */
+export function moveEnd({ start }, target, duration) {
+  const end = clamp(target, start + MIN_SECONDS, duration);
+  return { start: Math.max(start, end - MAX_SECONDS), end };
+}
+
+export function moveWhole({ start, end }, delta, duration) {
+  const length = end - start;
+  const next = clamp(start + delta, 0, duration - length);
+  return { start: next, end: next + length };
+}
+
+export function parseSeconds(text) {
+  const match = /^(?:(\d{1,3}):)?(\d{1,5})(?:[.,](\d{1,6}))?$/.exec(text.trim());
+  if (!match) return null;
+  const [, minutes, whole, decimals = '0'] = match;
+  const seconds = Number(`${whole}.${decimals}`);
+  if (minutes === undefined) return seconds;
+  return seconds < 60 ? Number(minutes) * 60 + seconds : null;
+}
+
+export function formatSeconds(value) {
+  const hundredths = Math.round(value * 100);
+  const minutes = Math.floor(hundredths / 6000);
+  const seconds = ((hundredths % 6000) / 100).toFixed(2).replace('.', ',');
+  return minutes ? `${minutes}:${seconds.padStart(5, '0')}` : seconds;
+}
