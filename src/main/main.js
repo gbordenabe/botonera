@@ -1,0 +1,119 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { app, BrowserWindow, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
+import { registerIpc } from './ipc.js';
+import { createShortcuts } from './shortcuts.js';
+import { openStore } from './store.js';
+
+const ORIGIN = 'app://botonera';
+const SOURCE_ROOT = path.join(import.meta.dirname, '..');
+const PUBLIC_FOLDERS = ['renderer', 'shared'];
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "font-src 'self'",
+  "img-src 'self'",
+  'media-src blob:',
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+let window = null;
+
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
+// Con la ventana minimizada o tapada por un juego, el audio y los atajos tienen que seguir igual.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
+/** Sirve solo la interfaz: nada fuera de src/renderer y src/shared. */
+async function serve(request) {
+  const url = new URL(request.url);
+  const file = path.join(SOURCE_ROOT, decodeURIComponent(url.pathname));
+  const relative = path.relative(SOURCE_ROOT, file);
+  const type = MIME[path.extname(file)];
+  if (url.host !== 'botonera' || !type || !PUBLIC_FOLDERS.includes(relative.split(path.sep)[0])) {
+    return new Response('No encontrado', { status: 404 });
+  }
+  try {
+    return new Response(await fs.readFile(file), {
+      headers: { 'Content-Type': type, 'Content-Security-Policy': CSP, 'X-Content-Type-Options': 'nosniff' },
+    });
+  } catch {
+    return new Response('No encontrado', { status: 404 });
+  }
+}
+
+function restrictPermissions() {
+  const isOurs = (url) => URL.canParse(url ?? '') && url.startsWith(`${ORIGIN}/`);
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const onlyAudio = permission === 'media' && details.mediaTypes?.every((type) => type === 'audio');
+    callback(isOurs(details.requestingUrl) && (onlyAudio || permission === 'speaker-selection'));
+  });
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
+    const onlyAudio = permission === 'media' && details.mediaType !== 'video';
+    return isOurs(`${origin.replace(/\/$/, '')}/`) && (onlyAudio || permission === 'speaker-selection');
+  });
+}
+
+function createWindow() {
+  window = new BrowserWindow({
+    width: 1180,
+    height: 760,
+    minWidth: 820,
+    minHeight: 600,
+    show: false,
+    backgroundColor: '#2e3a40',
+    title: 'Botonera',
+    webPreferences: {
+      preload: path.join(SOURCE_ROOT, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+      autoplayPolicy: 'no-user-gesture-required',
+      spellcheck: false,
+    },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.on('will-navigate', (event) => event.preventDefault());
+  window.once('ready-to-show', () => window.show());
+  window.on('closed', () => {
+    window = null;
+  });
+  window.loadURL(`${ORIGIN}/renderer/index.html`);
+}
+
+async function start() {
+  await app.whenReady();
+  protocol.handle('app', serve);
+  restrictPermissions();
+  if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone');
+  else Menu.setApplicationMenu(null);
+
+  const store = openStore(app.getPath('userData'));
+  const shortcuts = createShortcuts(globalShortcut, (target) => {
+    if (target) window?.webContents.send('shortcut:fired', target);
+  });
+  shortcuts.apply(store.state);
+  registerIpc({ origin: ORIGIN, store, shortcuts });
+  createWindow();
+}
+
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+  start();
+} else {
+  app.quit();
+}

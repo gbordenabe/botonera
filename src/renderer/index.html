@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8">
+    <title>Botonera</title>
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="sign" id="sign">Al aire</div>
+      <p class="status" id="status" role="status">Buscando dispositivos de audio…</p>
+      <button class="stop" id="stop-all" type="button">Cortar todo</button>
+      <button class="quiet" id="stop-shortcut" type="button"></button>
+    </header>
+
+    <div class="notices" id="notices" aria-live="polite"></div>
+
+    <div class="work">
+      <nav class="boards" aria-label="Tableros">
+        <ul id="board-list"></ul>
+        <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
+      </nav>
+
+      <main class="board" id="board">
+        <div class="board-head">
+          <h1 id="board-name"></h1>
+          <button class="quiet" id="rename-board" type="button">Renombrar</button>
+          <button class="quiet" id="delete-board" type="button">Borrar tablero</button>
+          <button class="primary" id="add-sounds" type="button">Agregar sonidos</button>
+          <input id="file-input" type="file" multiple hidden accept=".mp3,.wav,.ogg,.m4a,.flac">
+        </div>
+        <div class="pads" id="pads"></div>
+        <div class="empty" id="empty" hidden>
+          <p><strong>Este tablero está vacío.</strong></p>
+          <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
+          <p>Cada sonido dura hasta 10 segundos. Si el archivo es más largo, elegís qué tramo usar.</p>
+        </div>
+      </main>
+    </div>
+
+    <footer class="console" aria-label="Consola">
+      <section class="channel">
+        <h2>Micrófono</h2>
+        <select id="mic-select" aria-label="Micrófono"></select>
+        <div class="meter" id="mic-meter" aria-hidden="true"></div>
+        <label class="fader">Volumen <input id="mic-volume" type="range" min="0" max="2" step="0.01"><output></output></label>
+        <div class="channel-actions">
+          <button id="mic-mute" type="button" aria-pressed="false">Silenciar mi voz</button>
+          <label class="check"><input id="noise" type="checkbox"> Reducir ruido</label>
+        </div>
+      </section>
+      <section class="channel">
+        <h2>Sonidos</h2>
+        <p class="hint">Lo que escuchan tus amigos</p>
+        <div class="meter" id="sounds-meter" aria-hidden="true"></div>
+        <label class="fader">Volumen <input id="sounds-volume" type="range" min="0" max="1" step="0.01"><output></output></label>
+      </section>
+      <section class="channel">
+        <h2>Monitor</h2>
+        <select id="monitor-select" aria-label="Salida del monitor"></select>
+        <div class="meter" id="monitor-meter" aria-hidden="true"></div>
+        <label class="fader">Volumen <input id="monitor-volume" type="range" min="0" max="1" step="0.01"><output></output></label>
+        <p class="hint">Solo los sonidos, nunca tu voz</p>
+      </section>
+      <section class="channel">
+        <h2>Salida al cable</h2>
+        <select id="cable-select" aria-label="Cable virtual"></select>
+        <div class="meter" id="air-meter" aria-hidden="true"></div>
+        <div class="channel-actions">
+          <button id="rescan" type="button">Volver a buscar</button>
+        </div>
+      </section>
+    </footer>
+
+    <div class="toasts" id="toasts" role="status"></div>
+
+    <dialog id="name-dialog">
+      <form method="dialog">
+        <h2></h2>
+        <label>Nombre <input name="name" type="text" maxlength="60" required autocomplete="off"></label>
+        <div class="dialog-actions">
+          <button type="button" data-cancel>Cancelar</button>
+          <button class="primary" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-dialog">
+      <form method="dialog">
+        <h2></h2>
+        <p></p>
+        <div class="dialog-actions">
+          <button type="button" data-cancel>Cancelar</button>
+          <button class="danger" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="shortcut-dialog">
+      <h2>Atajo para cortar todo</h2>
+      <div data-shortcut></div>
+      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
+    </dialog>
+
+    <dialog id="sound-dialog">
+      <h2>Editar sonido</h2>
+      <label>Nombre <input name="name" type="text" maxlength="60" autocomplete="off"></label>
+      <fieldset class="swatches"><legend>Color</legend></fieldset>
+      <label class="fader">Volumen <input name="volume" type="range" min="0" max="1.5" step="0.01"><output></output></label>
+      <div class="field"><span>Atajo</span><div data-shortcut></div></div>
+      <div class="dialog-actions">
+        <button class="danger push" type="button" data-delete>Borrar sonido</button>
+        <button class="primary" type="button" data-cancel>Listo</button>
+      </div>
+    </dialog>
+
+    <dialog id="trim-dialog" class="wide">
+      <form method="dialog">
+        <h2>Elegí el tramo</h2>
+        <p class="hint" data-intro></p>
+        <div class="overview" data-overview>
+          <canvas></canvas>
+          <div class="overview-window"></div>
+        </div>
+        <div class="wave" data-wave>
+          <canvas></canvas>
+          <div class="wave-selection" data-drag="whole"></div>
+          <div class="wave-handle" data-drag="start" role="slider" tabindex="0" aria-label="Inicio del tramo"></div>
+          <div class="wave-handle" data-drag="end" role="slider" tabindex="0" aria-label="Fin del tramo"></div>
+          <div class="wave-playhead" hidden></div>
+        </div>
+        <div class="trim-fields">
+          <label>Inicio <input name="start" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label>Fin <input name="end" type="text" inputmode="decimal" autocomplete="off"></label>
+          <p class="trim-length" data-length></p>
+          <button type="button" data-preview>Escuchar tramo solo yo</button>
+        </div>
+        <label>Nombre <input name="name" type="text" maxlength="60" required autocomplete="off"></label>
+        <div class="dialog-actions">
+          <button type="button" data-cancel>Cancelar</button>
+          <button class="primary" value="ok">Guardar sonido</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

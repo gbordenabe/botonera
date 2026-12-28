@@ -1,0 +1,122 @@
+import { acceleratorLabel, fromKeyEvent } from '../shared/accelerator.js';
+
+export const $ = (selector, root = document) => root.querySelector(selector);
+
+/** Muestra un <dialog> y resuelve con su valor de cierre ('' si se cancela). */
+export function openDialog(dialog) {
+  const cancel = $('[data-cancel]', dialog);
+  const close = () => dialog.close('');
+  cancel.addEventListener('click', close);
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => {
+      cancel.removeEventListener('click', close);
+      resolve(dialog.returnValue);
+    }, { once: true });
+  });
+}
+
+export async function askName({ title, action, value = '' }) {
+  const dialog = $('#name-dialog');
+  $('h2', dialog).textContent = title;
+  $('button[value=ok]', dialog).textContent = action;
+  const input = $('input', dialog);
+  input.value = value;
+  const answer = openDialog(dialog);
+  input.select();
+  return (await answer) === 'ok' ? input.value.trim() : '';
+}
+
+export async function confirmAction({ title, detail, action }) {
+  const dialog = $('#confirm-dialog');
+  $('h2', dialog).textContent = title;
+  $('p', dialog).textContent = detail;
+  $('button[value=ok]', dialog).textContent = action;
+  return (await openDialog(dialog)) === 'ok';
+}
+
+export function toast(message, kind = 'info') {
+  const item = document.createElement('p');
+  item.className = `toast ${kind}`;
+  item.textContent = message;
+  $('#toasts').append(item);
+  setTimeout(() => item.remove(), kind === 'error' ? 9000 : 4000);
+}
+
+/**
+ * Campo para ver, cambiar y quitar un atajo.
+ * `save(shortcut)` guarda y lanza un error con el motivo si no se puede usar.
+ */
+export function mountShortcutField(root, { current, save }) {
+  const shown = document.createElement('span');
+  const change = document.createElement('button');
+  const clear = document.createElement('button');
+  const message = document.createElement('p');
+  shown.className = 'shortcut-value';
+  message.className = 'hint';
+  message.setAttribute('role', 'status');
+  change.type = 'button';
+  clear.type = 'button';
+  clear.textContent = 'Quitar';
+  root.classList.add('shortcut-field');
+  root.replaceChildren(shown, change, clear, message);
+
+  let capturing = false;
+
+  function render(note = '', isError = false) {
+    const shortcut = current();
+    shown.textContent = capturing ? 'Apretá la combinación…' : shortcut ? acceleratorLabel(shortcut) : 'Sin atajo';
+    change.textContent = capturing ? 'Cancelar' : shortcut ? 'Cambiar' : 'Poner atajo';
+    clear.hidden = capturing || !shortcut;
+    root.classList.toggle('capturing', capturing);
+    message.classList.toggle('error', isError);
+    message.textContent = note;
+  }
+
+  // Los atajos globales se pausan al capturar: si no, Windows se queda con la tecla y no llega acá.
+  async function capture(active) {
+    if (capturing === active) return;
+    capturing = active;
+    const listen = active ? 'addEventListener' : 'removeEventListener';
+    window[listen]('keydown', onKey, true);
+    window[listen]('blur', cancel);
+    await window.botonera.captureShortcut(active);
+  }
+
+  async function cancel() {
+    await capture(false);
+    render();
+  }
+
+  async function store(shortcut, note) {
+    try {
+      await save(shortcut);
+      render(note);
+    } catch (error) {
+      render(error.message, true);
+    }
+  }
+
+  async function onKey(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.repeat) return;
+    if (event.key === 'Escape') return void cancel();
+    const result = fromKeyEvent(event);
+    if (result.status === 'incomplete') return;
+    if (result.status === 'invalid') return void render(result.reason, true);
+    await capture(false);
+    const numpad = /num[0-9a-z]+$/.test(result.accelerator) ? 'El teclado numérico anda con Bloq Num activado.' : '';
+    await store(result.accelerator, result.warning ?? numpad);
+  }
+
+  change.addEventListener('click', async () => {
+    if (capturing) return void cancel();
+    await capture(true);
+    render('Usá Ctrl o Alt con una tecla. Las teclas F y el teclado numérico pueden ir solos.');
+  });
+  clear.addEventListener('click', () => store(null, ''));
+  render();
+  return { close: () => capture(false) };
+}

@@ -1,0 +1,73 @@
+import { EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES } from '../shared/limits.js';
+import { detectFormat } from '../shared/signature.js';
+import { encodeWav } from './wav.js';
+
+const READABLE = EXTENSIONS.join(', ');
+
+function splitName(fileName) {
+  const dot = fileName.lastIndexOf('.');
+  const name = (dot > 0 ? fileName.slice(0, dot) : fileName).slice(0, MAX_NAME_LENGTH).trim() || 'Sin nombre';
+  return { name, ext: dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '' };
+}
+
+/** Duración según el encabezado, para no decodificar un archivo enorme. null si no se puede saber. */
+function probeDuration(file) {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const url = URL.createObjectURL(file);
+    const finish = (value) => {
+      clearTimeout(timer);
+      audio.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      resolve(value);
+    };
+    const timer = setTimeout(finish, 5000, null);
+    audio.preload = 'metadata';
+    audio.addEventListener('loadedmetadata', () => finish(Number.isFinite(audio.duration) ? audio.duration : null));
+    audio.addEventListener('error', () => finish(null));
+    audio.src = url;
+  });
+}
+
+export function sliceToWav(buffer, start = 0, end = buffer.duration) {
+  const from = Math.round(start * buffer.sampleRate);
+  const frames = Math.min(Math.round((end - start) * buffer.sampleRate), buffer.length - from);
+  const channels = Array.from({ length: Math.min(buffer.numberOfChannels, 2) }, (_, channel) => (
+    buffer.getChannelData(channel).subarray(from, from + frames)
+  ));
+  return {
+    ext: 'wav',
+    duration: Math.min(frames / buffer.sampleRate, MAX_SECONDS),
+    bytes: new Uint8Array(encodeWav(channels, buffer.sampleRate)),
+  };
+}
+
+/**
+ * Prepara un archivo para guardarlo. `chooseRange(buffer, name)` abre el editor si dura más de
+ * lo permitido y devuelve { name, start, end }, o null si se cancela.
+ */
+export async function prepareSound(file, { decode, chooseRange }) {
+  const { name, ext } = splitName(file.name);
+  if (!EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
+  if (file.size > MAX_IMPORT_BYTES) throw new Error('Pesa más de 200 MB. Cortalo antes de agregarlo.');
+  const seconds = await probeDuration(file);
+  if (seconds > MAX_IMPORT_SECONDS) throw new Error('Dura más de 20 minutos. Cortalo antes de agregarlo.');
+
+  let buffer;
+  try {
+    buffer = await decode(await file.arrayBuffer());
+  } catch {
+    throw new Error('No se pudo leer el audio. Puede estar dañado o usar un códec no admitido.');
+  }
+  if (buffer.length === 0) throw new Error('El archivo no tiene audio.');
+
+  if (buffer.duration > MAX_SECONDS) {
+    const range = await chooseRange(buffer, name);
+    return range && { name: range.name, ...sliceToWav(buffer, range.start, range.end) };
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const format = detectFormat(bytes);
+  // Si el contenido no se reconoce o pesa demasiado, se guarda lo decodificado.
+  if (!format || bytes.byteLength > MAX_STORED_BYTES) return { name, ...sliceToWav(buffer) };
+  return { name, ext: format, duration: buffer.duration, bytes };
+}
