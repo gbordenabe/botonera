@@ -36,7 +36,7 @@ test('por el cable salen la voz y los sonidos, y solo lo que corresponde', async
     };
   });
   if (!names.cable) return t.skip('No está instalado VB-CABLE');
-  assert.equal(await page.locator('#sign.lit').count(), 1);
+  await page.waitForSelector('#sign.lit', { timeout: 10000 });
   await addFiles(page, [fixture('bocina.wav')]);
   const tone = (samples) => toneLevel(samples.subarray(RATE, RATE * 1.5), TONE, RATE);
   const results = {};
@@ -50,6 +50,7 @@ test('por el cable salen la voz y los sonidos, y solo lo que corresponde', async
   }
 
   const [voiceCable, voiceMic] = await capture(() => {});
+  assert.ok(voiceMic.some((sample) => Math.abs(sample) > 0.002), 'El micrófono está mudo: prendelo y hablá mientras corre la prueba');
   results.voz = similarity(voiceMic, voiceCable, RATE * 0.6);
 
   const [soundCable] = await capture(() => pad(page, 'bocina').locator('.pad-key').click());

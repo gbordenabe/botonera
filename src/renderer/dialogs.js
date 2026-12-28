@@ -48,6 +48,20 @@ export function toast(message, kind = 'info') {
   setTimeout(() => item.remove(), kind === 'error' ? 9000 : 4000);
 }
 
+/** Espera a que se suelte la tecla, o a que la ventana pierda el foco y ya no se pueda saber. */
+function released(code) {
+  return new Promise((resolve) => {
+    const done = (event) => {
+      if (event.type === 'keyup' && event.code !== code) return;
+      window.removeEventListener('keyup', done, true);
+      window.removeEventListener('blur', done);
+      resolve();
+    };
+    window.addEventListener('keyup', done, true);
+    window.addEventListener('blur', done);
+  });
+}
+
 /**
  * Campo para ver, cambiar y quitar un atajo.
  * `save(shortcut)` guarda y lanza un error con el motivo si no se puede usar.
@@ -67,6 +81,7 @@ export function mountShortcutField(root, { current, save }) {
   root.replaceChildren(shown, change, clear, message);
 
   let capturing = false;
+  let releasing = false;
 
   function render(note = '', isError = false) {
     const shortcut = current();
@@ -105,11 +120,15 @@ export function mountShortcutField(root, { current, save }) {
   async function onKey(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat) return;
+    if (event.repeat || releasing) return;
     if (event.key === 'Escape') return void cancel();
     const result = fromKeyEvent(event);
     if (result.status === 'incomplete') return;
     if (result.status === 'invalid') return void render(result.reason, true);
+    // Con la tecla todavía apretada, el atajo recién registrado se dispararía solo.
+    releasing = true;
+    await released(event.code);
+    releasing = false;
     await capture(false);
     const numpad = /num[0-9a-z]+$/.test(result.accelerator) ? 'El teclado numérico anda con Bloq Num activado.' : '';
     await store(result.accelerator, result.warning ?? numpad);

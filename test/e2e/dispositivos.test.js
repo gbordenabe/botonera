@@ -8,16 +8,56 @@ const CABLE = 'CABLE Input (VB-Audio Virtual Cable)';
 function simulate() {
   const devices = navigator.mediaDevices;
   const enumerate = devices.enumerateDevices.bind(devices);
+  const getUserMedia = devices.getUserMedia.bind(devices);
   const contexts = [];
+  const world = new AudioContext({ sinkId: { type: 'none' } });
+  const taps = new Map();
   window.AudioContext = class extends AudioContext {
     constructor(options) {
       super(options);
       contexts.push(this);
+      taps.set(this, new MediaStreamAudioDestinationNode(this));
     }
+  };
+  // La otra punta del cable: lo que un contexto manda a su salida se puede escuchar por acá.
+  const { connect } = AudioNode.prototype;
+  AudioNode.prototype.connect = function patched(target, ...rest) {
+    if (target instanceof AudioDestinationNode && taps.has(this.context)) connect.call(this, taps.get(this.context));
+    return connect.call(this, target, ...rest);
+  };
+  devices.getUserMedia = async (constraints) => {
+    if (window.simulation.micTaken) throw new DOMException('Ocupado', 'NotReadableError');
+    if (constraints.audio?.deviceId?.exact !== 'salida-cable') {
+      // Se abre el micrófono real, pero la voz es de mentira: el de verdad puede estar silenciado.
+      const real = await getUserMedia(constraints);
+      real.getTracks().forEach((track) => track.stop());
+      const voice = new OscillatorNode(world, { frequency: 200 });
+      const mic = new MediaStreamAudioDestinationNode(world);
+      connect.call(voice, mic);
+      voice.start();
+      return mic.stream;
+    }
+    const cable = (await devices.enumerateDevices()).find((device) => /^CABLE Input/.test(device.label));
+    const air = contexts.find((context) => context.state !== 'closed' && context.sinkId === cable.deviceId);
+    const heard = new MediaStreamAudioDestinationNode(world);
+    if (air && !window.simulation.taken) connect.call(new MediaStreamAudioSourceNode(world, { mediaStream: taps.get(air).stream }), heard);
+    if (window.simulation.noise) {
+      // Ruido de banda ancha que pasa de casi nada a fuerte cada 0,3 s: como música con platillos.
+      const buffer = new AudioBuffer({ length: 57600, sampleRate: 48000 });
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() - 0.5) * (i % 28800 < 14400 ? 0.002 : 0.2);
+      const music = new AudioBufferSourceNode(world, { buffer, loop: true });
+      connect.call(music, heard);
+      music.start();
+    }
+    return heard.stream;
   };
   window.simulation = {
     contexts,
     cable: false,
+    taken: false,
+    noise: false,
+    micTaken: false,
     micOut: false,
     defaultIsCable: false,
     set(changes) {
@@ -114,6 +154,85 @@ test('el cable se usa al aparecer, se suelta al desconectarse y se retoma al vol
   assert.deepEqual(problems, []);
 });
 
+test('si el audio no llega a la otra punta, no manda nada, avisa y reintenta solo', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await addFiles(page, [fixture('bocina.wav')]);
+  await change(page, { cable: true, taken: true });
+  await page.waitForFunction(() => /no llega/.test(document.querySelector('#notices').textContent));
+  assert.equal(await lit(page), 0);
+  assert.equal((await sinks(page))[0].sink, 'none');
+  await pad(page, 'bocina').locator('.pad-key').click();
+  await page.waitForTimeout(150);
+  assert.equal(await meter(page, '#air-meter'), 0);
+  // El otro programa suelta el cable: Windows no avisa, así que no hay ningún evento.
+  await page.evaluate(() => {
+    window.simulation.taken = false;
+  });
+  await page.waitForFunction(() => document.querySelector('#sign.lit'), null, { timeout: 15000 });
+});
+
+test('si cambian los dispositivos, corta al instante y vuelve a comprobar el cable', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await change(page, { cable: true });
+  await waitStatus(page, 'salen por CABLE Input');
+  assert.equal(await lit(page), 1);
+  const litAfter = await page.evaluate(() => {
+    window.simulation.set({ taken: true });
+    return Boolean(document.querySelector('#sign.lit'));
+  });
+  assert.equal(litAfter, false);
+  await page.waitForFunction(() => /no llega/.test(document.querySelector('#notices').textContent));
+  assert.equal((await sinks(page))[0].sink, 'none');
+});
+
+test('la música de otro programa en el cable no se confunde con la señal de prueba', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await change(page, { cable: true, taken: true, noise: true });
+  await page.waitForFunction(() => /no llega/.test(document.querySelector('#notices').textContent));
+  assert.equal(await lit(page), 0);
+  // Con la misma música de fondo, la señal propia sí se tiene que reconocer.
+  await change(page, { taken: false });
+  await page.waitForFunction(() => document.querySelector('#sign.lit'), null, { timeout: 15000 });
+});
+
+test('un micrófono ocupado se retoma solo cuando se libera, sin tocar la ventana', async (t) => {
+  const { page } = await launch(t, newProfile(t), { init: simulate });
+  await change(page, { micTaken: true, micOut: true });
+  await page.waitForFunction(() => /micrófono/i.test(document.querySelector('#notices').textContent));
+  await change(page, { micOut: false });
+  await page.waitForFunction(() => /No pude abrir/.test(document.querySelector('#notices').textContent));
+  await page.waitForFunction(() => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) === 0);
+  await page.evaluate(() => {
+    window.simulation.micTaken = false;
+  });
+  await page.waitForFunction(
+    () => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) > 0, null, { timeout: 15000 },
+  );
+  assert.doesNotMatch(await notices(page), /micrófono/i);
+});
+
+test('si se traba solo el monitor, lo que escuchan los amigos no se corta', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await addFiles(page, [fixture('bocina.wav')]);
+  await change(page, { cable: true });
+  await waitStatus(page, 'salen por CABLE Input');
+  await page.evaluate(() => window.simulation.contexts[1].close());
+  // El control corre cada 2 s: la bocina, que dura 2 s, tiene que seguir sonando cuando actúe.
+  let rebuilt = false;
+  for (let i = 0; i < 40 && !rebuilt; i += 1) {
+    if (i % 10 === 0) await pad(page, 'bocina').locator('.pad-key').click();
+    await page.waitForTimeout(100);
+    rebuilt = await page.evaluate(() => window.simulation.contexts.length === 3);
+  }
+  assert.ok(rebuilt, 'el monitor no se rearmó');
+  assert.ok(await meter(page, '#air-meter') > 0.3, 'el aire se cortó');
+  assert.equal(await lit(page), 1);
+});
+
 test('la salida del cable no se ofrece como micrófono ni el cable como monitor', async (t) => {
   const { page, hasDigital } = await start(t);
   if (!hasDigital) return;
@@ -180,6 +299,7 @@ test('el limitador no satura en el peor caso y no altera una voz normal', async 
     const render = async (connect) => {
       const context = new OfflineAudioContext(2, 96000, 48000);
       const graph = buildAirGraph(context);
+      graph.output.connect(context.destination);
       connect((target, frequency, amplitude, at = 0) => {
         const tone = new OscillatorNode(context, { frequency, type: 'square' });
         tone.connect(new GainNode(context, { gain: amplitude })).connect(target);

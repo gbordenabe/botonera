@@ -92,6 +92,20 @@ test('en archivos largos la vista general lleva al tramo', async (t) => {
   assert.ok(sound.duration > 8.5 && sound.duration < 9.5);
 });
 
+test('al recortar audio 5.1 no se pierde el canal central, donde van los diálogos', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  const peak = await page.evaluate(async () => {
+    const { sliceToWav } = await import('app://botonera/renderer/importer.js');
+    const buffer = new AudioBuffer({ numberOfChannels: 6, length: 96000, sampleRate: 48000 });
+    buffer.getChannelData(2).fill(0.5, 48000);
+    const { bytes, duration } = await sliceToWav(buffer, 1, 2);
+    const samples = new Int16Array(bytes.buffer, 44);
+    return { duration, channels: new DataView(bytes.buffer).getUint16(22, true), level: samples[1000] / 32768 };
+  });
+  assert.deepEqual([peak.duration, peak.channels], [1, 2]);
+  assert.ok(peak.level > 0.3, String(peak.level));
+});
+
 test('el tramo se puede escuchar antes de guardar, y cancelar no guarda nada', async (t) => {
   const { page, profile } = await openEditor(t, 30);
   await page.click('[data-preview]');

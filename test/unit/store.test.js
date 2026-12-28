@@ -81,6 +81,49 @@ test('si el JSON y el respaldo están dañados arranca de cero, avisa y conserva
   assert.ok(fs.readdirSync(dir).some((name) => name.startsWith('botonera.dañado')));
 });
 
+test('un archivo que no se puede leer no se da por dañado: falla y no toca nada', (t) => {
+  const dir = tempDir(t);
+  openStore(dir).createBoard('Uno');
+  const file = path.join(dir, 'botonera.json');
+  const before = fs.readdirSync(dir).sort();
+  const locked = Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+  const read = t.mock.method(fs, 'readFileSync', () => { throw locked; });
+  assert.throws(() => openStore(dir), /EBUSY/);
+  read.mock.restore();
+  assert.deepEqual(fs.readdirSync(dir).sort(), before);
+  assert.ok(fs.readFileSync(file, 'utf8').includes('Uno'));
+});
+
+test('si no se puede guardar, avisa y no queda nada a medias', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const board = store.createBoard('Memes');
+  const before = structuredClone(store.state);
+  const denied = Object.assign(new Error('EPERM'), { code: 'EPERM' });
+  const rename = t.mock.method(fs, 'renameSync', () => { throw denied; });
+  assert.throws(() => store.addSound(board.id, wav), /No pude guardar/);
+  assert.throws(() => store.renameBoard(board.id, 'Otro'), /No pude guardar/);
+  assert.throws(() => store.updateSettings({ micVolume: 0.2 }), /No pude guardar/);
+  rename.mock.restore();
+  assert.deepEqual(store.state, before);
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'audio')), []);
+  assert.deepEqual(openStore(dir).state, before);
+});
+
+test('un bloqueo pasajero al guardar se reintenta solo', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const real = fs.renameSync;
+  let failures = 2;
+  const rename = t.mock.method(fs, 'renameSync', (...args) => {
+    if (failures-- > 0) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' });
+    return real(...args);
+  });
+  store.createBoard('Uno');
+  rename.mock.restore();
+  assert.ok(openStore(dir).state.boards.some((item) => item.name === 'Uno'));
+});
+
 test('ids inexistentes dan error', (t) => {
   const store = openStore(tempDir(t));
   const ghost = '11111111-1111-4111-8111-111111111111';

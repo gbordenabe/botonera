@@ -114,6 +114,64 @@ test('«Escuchar solo yo» suena en el monitor y no en el aire', async (t) => {
   assert.ok(monitor > 0.1, `monitor ${monitor}`);
 });
 
+test('un ajuste hecho mientras se guarda otra cosa no se pierde', async (t) => {
+  const profile = newProfile(t);
+  const { page } = await launch(t, profile);
+  await page.click('#new-board');
+  await page.fill('#name-dialog input', 'Otro');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Otro');
+  // En el mismo instante: la respuesta del cambio de tablero trae los ajustes de antes de silenciar.
+  await page.evaluate(() => {
+    document.querySelector('#board-list li:first-child button').click();
+    document.querySelector('#mic-mute').click();
+  });
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Mi tablero');
+  await page.locator('#sounds-volume').fill('0.5');
+  await page.waitForTimeout(300);
+  assert.equal(await page.textContent('#mic-mute'), 'Activar mi voz');
+  assert.equal(await meter(page, '#mic-meter'), 0);
+  assert.equal(savedState(profile).settings.micMuted, true);
+});
+
+test('cortar todo también frena un sonido que todavía está cargando', async (t) => {
+  const profile = newProfile(t);
+  const first = await launch(t, profile);
+  await addFiles(first.page, [fixture('risas.mp3')]);
+  await first.close();
+  const { page } = await launch(t, profile, {
+    init: () => {
+      const { decodeAudioData } = BaseAudioContext.prototype;
+      BaseAudioContext.prototype.decodeAudioData = async function slow(bytes) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        return decodeAudioData.call(this, bytes);
+      };
+    },
+  });
+  await page.evaluate(() => {
+    document.querySelector('.pad-key').click();
+    document.querySelector('#stop-all').click();
+  });
+  await page.waitForTimeout(1000);
+  assert.equal(await page.locator('.pad.playing').count(), 0);
+  await page.click('.pad-key');
+  await page.waitForSelector('.pad.playing');
+});
+
+test('un volumen que se está moviendo no vuelve solo a su lugar', async (t) => {
+  const profile = newProfile(t);
+  const { page } = await launch(t, profile);
+  const box = await page.locator('#sounds-volume').boundingBox();
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const { soundsVolume } = savedState(profile).settings;
+  assert.ok(soundsVolume > 0.15 && soundsVolume < 0.35, String(soundsVolume));
+});
+
 test('renombrar y borrar tableros y sonidos pide confirmación y limpia los audios', async (t) => {
   const profile = newProfile(t);
   const { page } = await launch(t, profile);

@@ -113,7 +113,11 @@ export async function chooseRange(engine, buffer, name) {
       stop.abort();
       follow();
     };
-    target.addEventListener('pointerup', finish, { signal: stop.signal });
+    target.addEventListener('pointerup', (released) => {
+      // En un gesto rápido, el último movimiento puede llegar recién con el momento de soltar.
+      onMove(released);
+      finish();
+    }, { signal: stop.signal });
     target.addEventListener('pointercancel', finish, { signal: stop.signal });
   }
 

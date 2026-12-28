@@ -1,6 +1,7 @@
 // Reconoce cables virtuales y clasifica los dispositivos de audio del sistema.
 
-const CABLE = /VB-Audio|\bCABLE(-[A-D])? (Input|Output|In\b)|Voicemeeter|BlackHole|Virtual Audio Cable/i;
+// Voicemeeter también es de VB-Audio, pero es un mezclador: lo que recibe suele salir por los parlantes.
+const CABLE = /VB-Audio ([\w-]+ )?Cable|\bCABLE(-[A-D])? (Input|Output|In\b)|BlackHole|Virtual Audio Cable/i;
 const GENERIC_IDS = new Set(['default', 'communications']);
 
 const CABLES = {
@@ -16,6 +17,14 @@ const withoutRole = (label) => label.replace(/^[^-(]+ - /, '');
 // Windows antepone "2- " al nombre cuando el mismo aparato se enchufa en otro puerto.
 const withoutPort = (label) => label.replace(/\((\d+)- /, '(');
 
+const driverName = (label) => /\((.+)\)$/.exec(label)?.[1] ?? label;
+
+/** Id de la entrada por donde sale lo que se manda al cable. Comparten el nombre del controlador. */
+function otherEnd(cable, inputs) {
+  const match = inputs.find((d) => isCableLabel(d.label) && driverName(d.label) === driverName(cable.label));
+  return match?.deviceId ?? null;
+}
+
 export function classifyDevices(devices) {
   const outputs = devices.filter((d) => d.kind === 'audiooutput');
   const inputs = devices.filter((d) => d.kind === 'audioinput');
@@ -25,7 +34,9 @@ export function classifyDevices(devices) {
   const defaultOutput = outputs.find((d) => d.deviceId === 'default');
   return {
     mics,
-    cables: concrete(outputs).filter((d) => isCableLabel(d.label)),
+    cables: concrete(outputs)
+      .filter((d) => isCableLabel(d.label))
+      .map(({ deviceId, label }) => ({ deviceId, label, otherEnd: otherEnd({ label }, concrete(inputs)) })),
     monitors: concrete(outputs).filter((d) => !isCableLabel(d.label)),
     defaultMic: mics.find((d) => defaultInput && d.label === withoutRole(defaultInput.label)) ?? null,
     defaultOutputIsCable: Boolean(defaultOutput && isCableLabel(defaultOutput.label)),

@@ -6,6 +6,9 @@ const SILENT = { type: 'none' };
 const FADE = 0.005;
 const LIMITER = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.12 };
 
+// Tono para comprobar que el cable lleva audio: tan agudo y bajo (-54 dB) que no se oye.
+const PROBE = { frequency: 18000, level: 0.002, floorDb: -100, marginDb: 12, readings: 4, timeoutMs: 1500 };
+
 // El compresor de Web Audio sube el volumen por su cuenta según esta fórmula de la especificación.
 // Se compensa para que la voz a volumen normal salga igual que entró.
 const automaticMakeup = (1 / 10 ** ((LIMITER.threshold - LIMITER.threshold / LIMITER.ratio) / 20)) ** 0.6;
@@ -20,7 +23,9 @@ const clipCurve = Float32Array.from({ length: 8193 }, (_, i) => {
 });
 
 const gain = (context, value = 1) => new GainNode(context, { gain: value });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Micrófono + sonidos → limitador. Quien lo usa conecta `output` a donde corresponda. */
 export function buildAirGraph(context) {
   const mic = gain(context);
   const sounds = gain(context);
@@ -29,8 +34,20 @@ export function buildAirGraph(context) {
   const output = new WaveShaperNode(context, { curve: clipCurve });
   mic.connect(limiter);
   sounds.connect(limiter);
-  limiter.connect(trim).connect(output).connect(context.destination);
+  limiter.connect(trim).connect(output);
   return { mic, sounds, output };
+}
+
+function openInput(deviceId, noiseSuppression = false) {
+  return navigator.mediaDevices.getUserMedia({
+    audio: {
+      deviceId: { exact: deviceId },
+      channelCount: { ideal: 1 },
+      echoCancellation: false,
+      autoGainControl: false,
+      noiseSuppression,
+    },
+  });
 }
 
 function smooth(param, value, context) {
@@ -67,7 +84,55 @@ function startSource(context, destination, buffer, volume, offset, duration) {
   };
 }
 
-/** Eventos: 'voices' cuando arranca o termina un sonido, 'fault' cuando algo se corta. */
+/** Si el dispositivo no arranca, el reloj del contexto queda quieto y no hay ningún error. */
+async function clockRuns(context) {
+  const start = context.currentTime;
+  for (let i = 0; i < 40; i += 1) {
+    await wait(25);
+    if (context.currentTime > start) return true;
+  }
+  return false;
+}
+
+/** Manda el tono de prueba por la salida y escucha si aparece en la otra punta del cable. */
+async function signalArrives(context, otherEnd) {
+  const stream = await openInput(otherEnd);
+  const source = new MediaStreamAudioSourceNode(context, { mediaStream: stream });
+  const analyser = new AnalyserNode(context, { fftSize: 4096, smoothingTimeConstant: 0 });
+  const tone = new OscillatorNode(context, { frequency: PROBE.frequency });
+  const spectrum = new Float32Array(analyser.frequencyBinCount);
+  const bin = Math.round((PROBE.frequency * analyser.fftSize) / context.sampleRate);
+  // Un tono sobresale de las frecuencias vecinas. La música o el ruido suben todas a la vez.
+  const heard = () => {
+    analyser.getFloatFrequencyData(spectrum);
+    const around = Math.max(...spectrum.subarray(bin - 24, bin - 7), ...spectrum.subarray(bin + 8, bin + 25));
+    return spectrum[bin] > Math.max(PROBE.floorDb, around + PROBE.marginDb);
+  };
+  source.connect(analyser);
+  try {
+    await wait(150);
+    // Si ya hay un tono igual, viene de otro lado y no se podría distinguir del propio.
+    if (heard()) return false;
+    tone.connect(gain(context, PROBE.level)).connect(context.destination);
+    tone.start();
+    let inARow = 0;
+    for (let elapsed = 0; elapsed < PROBE.timeoutMs; elapsed += 40) {
+      await wait(40);
+      inARow = heard() ? inARow + 1 : 0;
+      if (inARow === PROBE.readings) return true;
+    }
+    return false;
+  } finally {
+    tone.disconnect();
+    source.disconnect();
+    stream.getTracks().forEach((track) => track.stop());
+  }
+}
+
+/**
+ * Eventos: 'voices' cuando arranca o termina un sonido, 'air' cuando se abre o se cierra el paso
+ * al cable, y 'fault' cuando algo se corta.
+ */
 export class AudioEngine extends EventTarget {
   #volumes = { mic: 1, sounds: 1, monitor: 1 };
   #muted = false;
@@ -77,6 +142,7 @@ export class AudioEngine extends EventTarget {
   #micKey = null;
   #air;
   #monitor;
+  #decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE);
 
   constructor() {
     super();
@@ -84,32 +150,48 @@ export class AudioEngine extends EventTarget {
     this.#openMonitor();
   }
 
-  #openContext() {
-    // Nace muda: solo suena cuando setSink le asigna un dispositivo.
+  #openBranch() {
+    // Nace muda: solo suena cuando se le asigna un dispositivo.
     const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive', sinkId: SILENT });
-    context.addEventListener('error', () => this.#fault());
     return { context, sink: null, lastTime: 0 };
   }
 
   #openAir() {
-    const branch = this.#openContext();
-    const graph = buildAirGraph(branch.context);
+    const branch = this.#openBranch();
+    const { context } = branch;
+    const graph = buildAirGraph(context);
+    const gate = gain(context, 0);
+    graph.output.connect(gate).connect(context.destination);
     graph.mic.gain.value = this.#muted ? 0 : this.#volumes.mic;
     graph.sounds.gain.value = this.#volumes.sounds;
-    this.#air = {
-      ...branch,
-      ...graph,
-      readMic: createMeter(branch.context, graph.mic),
-      readSounds: createMeter(branch.context, graph.sounds),
-      readOutput: createMeter(branch.context, graph.output),
+    this.#air = Object.assign(branch, graph, {
+      gate,
+      open: false,
+      attempt: 0,
+      readMic: createMeter(context, graph.mic),
+      readSounds: createMeter(context, graph.sounds),
+      readOutput: createMeter(context, gate),
+    });
+    const interrupted = () => {
+      if (this.#air !== branch || !branch.open) return;
+      this.closeAir();
+      this.#fault();
     };
+    context.addEventListener('error', interrupted);
+    context.addEventListener('statechange', () => {
+      if (context.state !== 'running') interrupted();
+    });
   }
 
   #openMonitor() {
-    const branch = this.#openContext();
-    const sounds = gain(branch.context, this.#volumes.monitor);
-    sounds.connect(branch.context.destination);
-    this.#monitor = { ...branch, sounds, readSounds: createMeter(branch.context, sounds) };
+    const branch = this.#openBranch();
+    const { context } = branch;
+    const sounds = gain(context, this.#volumes.monitor);
+    sounds.connect(context.destination);
+    this.#monitor = Object.assign(branch, { sounds, readSounds: createMeter(context, sounds) });
+    context.addEventListener('error', () => {
+      if (this.#monitor === branch) this.#fault();
+    });
   }
 
   #fault() {
@@ -118,53 +200,76 @@ export class AudioEngine extends EventTarget {
 
   /** `deviceId` null deja la salida muda. '' es la salida por defecto del sistema. */
   async #setSink(branch, deviceId) {
-    if (branch.sink === deviceId && branch.context.state === 'running') return;
+    const { context } = branch;
+    if (branch.sink === deviceId && context.state === 'running') return;
     try {
-      await branch.context.setSinkId(deviceId === null ? SILENT : deviceId);
+      await context.setSinkId(deviceId === null ? SILENT : deviceId);
+      if (context.state !== 'running') context.resume().catch(() => {});
+      if (deviceId !== null && !(await clockRuns(context))) throw new Error('La salida no arranca');
       branch.sink = deviceId;
     } catch (error) {
       branch.sink = null;
-      await branch.context.setSinkId(SILENT).catch(() => {});
+      await context.setSinkId(SILENT).catch(() => {});
       throw error;
-    } finally {
-      if (branch.context.state === 'suspended') await branch.context.resume().catch(() => {});
     }
   }
 
-  setAirSink(deviceId) {
-    return this.#setSink(this.#air, deviceId);
+  /** Corta ya mismo todo lo que sale al cable, también si se estaba por abrir. */
+  closeAir() {
+    const { gate, context } = this.#air;
+    gate.gain.cancelScheduledValues(context.currentTime);
+    gate.gain.value = 0;
+    this.#air.attempt += 1;
+    this.#setOpen(false);
+  }
+
+  #setOpen(open) {
+    if (this.#air.open === open) return;
+    this.#air.open = open;
+    this.dispatchEvent(new Event('air'));
+  }
+
+  /** Verdadero solo mientras el audio sale de verdad por el cable. */
+  get airOpen() {
+    return this.#air.open;
+  }
+
+  /**
+   * Abre el paso al cable solo después de comprobar que el audio llega a la otra punta. No alcanza
+   * con que setSinkId funcione: si otro programa tiene tomado el cable, Chromium pasa a la salida
+   * por defecto sin avisar, y la voz terminaría en los parlantes.
+   */
+  async setAirSink(deviceId, otherEnd) {
+    const air = this.#air;
+    if (deviceId !== null && air.open && air.sink === deviceId) return;
+    this.closeAir();
+    const { attempt } = air;
+    await this.#setSink(air, deviceId);
+    if (deviceId === null) return;
+    const arrives = Boolean(otherEnd) && await signalArrives(air.context, otherEnd).catch(() => false);
+    if (arrives && this.#air === air && air.attempt === attempt) {
+      smooth(air.gate.gain, 1, air.context);
+      this.#setOpen(true);
+      return;
+    }
+    await this.#setSink(air, null);
+    throw new Error('El audio no llega a la otra punta del cable');
   }
 
   setMonitorSink(deviceId) {
     return this.#setSink(this.#monitor, deviceId);
   }
 
-  get airSink() {
-    return this.#air.context.state === 'running' ? this.#air.sink : null;
-  }
-
-  get monitorSink() {
-    return this.#monitor.context.state === 'running' ? this.#monitor.sink : null;
-  }
-
-  get micLive() {
+  get #micLive() {
     return this.#micStream?.getAudioTracks()[0].readyState === 'live';
   }
 
   async setMic(deviceId, noiseSuppression) {
     const key = deviceId && `${deviceId}|${noiseSuppression}`;
-    if (key === this.#micKey && (key === null || this.micLive)) return;
+    if (key === this.#micKey && (key === null || this.#micLive)) return;
     this.#closeMic();
     if (!deviceId) return;
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        deviceId: { exact: deviceId },
-        channelCount: { ideal: 1 },
-        echoCancellation: false,
-        autoGainControl: false,
-        noiseSuppression,
-      },
-    });
+    const stream = await openInput(deviceId, noiseSuppression);
     stream.getAudioTracks()[0].addEventListener('ended', () => this.#fault());
     this.#micStream = stream;
     this.#micKey = key;
@@ -204,7 +309,7 @@ export class AudioEngine extends EventTarget {
 
   /** `bytes` queda inutilizable: el navegador se adueña del buffer al decodificar. */
   decode(bytes) {
-    return this.#monitor.context.decodeAudioData(bytes);
+    return this.#decoder.decodeAudioData(bytes);
   }
 
   play(id, buffer, { volume = 1, onlyMonitor = false, offset = 0, duration = buffer.duration } = {}) {
@@ -261,18 +366,27 @@ export class AudioEngine extends EventTarget {
     };
     const airStuck = stuck(this.#air);
     const monitorStuck = stuck(this.#monitor);
-    if (!airStuck && !monitorStuck) return;
+    if (airStuck) this.#rebuildAir();
+    if (monitorStuck) this.#rebuildMonitor();
+    if (airStuck || monitorStuck) this.#fault();
+  }
+
+  #rebuildAir() {
     this.stopAll();
-    if (airStuck) {
-      this.#micNode?.disconnect();
-      this.#air.context.close().catch(() => {});
-      this.#openAir();
-      this.#connectMic();
+    this.closeAir();
+    this.#micNode?.disconnect();
+    this.#air.context.close().catch(() => {});
+    this.#openAir();
+    this.#connectMic();
+  }
+
+  /** Los sonidos que están saliendo al aire siguen: solo se pierden los del monitor. */
+  #rebuildMonitor() {
+    for (const [id, voice] of this.#voices) {
+      if (voice.onlyMonitor) this.stop(id);
+      else voice.outputs.shift();
     }
-    if (monitorStuck) {
-      this.#monitor.context.close().catch(() => {});
-      this.#openMonitor();
-    }
-    this.#fault();
+    this.#monitor.context.close().catch(() => {});
+    this.#openMonitor();
   }
 }

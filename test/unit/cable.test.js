@@ -23,7 +23,26 @@ test('reconoce cables por nombre o por interfaz, aunque estén renombrados', () 
   assert.equal(isCableLabel('BlackHole 2ch (Virtual)'), true);
   assert.equal(isCableLabel('Altavoces (Realtek(R) Audio)'), false);
   assert.equal(isCableLabel('Altavoces (NVIDIA Virtual Audio Device)'), false);
+  assert.equal(isCableLabel('Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)'), true);
   assert.equal(isCableLabel(''), false);
+});
+
+test('Voicemeeter no es un cable: es un mezclador que manda su entrada a los parlantes', () => {
+  assert.equal(isCableLabel('Voicemeeter Input (VB-Audio Voicemeeter VAIO)'), false);
+  const list = [dev('audiooutput', 'v', 'Voicemeeter Input (VB-Audio Voicemeeter VAIO)')];
+  assert.deepEqual(classifyDevices(list).cables, []);
+});
+
+test('cada cable conoce la otra punta, por donde se comprueba que el audio llega', () => {
+  assert.deepEqual(classifyDevices(REAL).cables.map((d) => d.otherEnd), ['m2', 'm2']);
+  const two = [
+    dev('audiooutput', 'a', 'CABLE-A Input (VB-Audio Cable A)'),
+    dev('audiooutput', 'b', 'Discord (VB-Audio Cable B)'),
+    dev('audioinput', 'bo', 'CABLE-B Output (VB-Audio Cable B)'),
+    dev('audioinput', 'bh', 'BlackHole 2ch (Virtual)'),
+    dev('audiooutput', 'h', 'BlackHole 2ch (Virtual)'),
+  ];
+  assert.deepEqual(classifyDevices(two).cables.map((d) => d.otherEnd), [null, 'bo', 'bh']);
 });
 
 test('la salida del cable y las entradas genéricas no se ofrecen como micrófono', () => {

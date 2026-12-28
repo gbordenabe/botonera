@@ -35,7 +35,8 @@ Las tres opciones apagadas y la sensibilidad manual importan: están pensadas pa
 
 ## 3. Usar la app
 
-- **Al aire** se enciende cuando el audio sale de verdad por el cable. La app lo elige sola al detectarlo.
+- **Al aire** se enciende cuando el audio sale de verdad por el cable. La app lo elige sola y lo comprueba con un tono que no se oye. Si no llega, no manda nada, así tu voz nunca termina en los parlantes.
+- Al enchufar o desenchufar un dispositivo de audio, vuelve a comprobarlo y tu voz se corta un instante.
 - Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Si duran más de 10 segundos, elegís el tramo.
 - Los atajos funcionan con un juego adelante y valen para el tablero abierto. Llevan Ctrl o Alt, salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
 - La tecla de un atajo no le llega al juego mientras la app esté abierta.

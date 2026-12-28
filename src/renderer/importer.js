@@ -29,11 +29,23 @@ function probeDuration(file) {
   });
 }
 
-export function sliceToWav(buffer, start = 0, end = buffer.duration) {
+/** Mezcla 5.1 y similares a estéreo. Quedarse con los dos primeros canales perdería los diálogos. */
+function mixToStereo(buffer, from, frames) {
+  const context = new OfflineAudioContext(2, frames, buffer.sampleRate);
+  const source = new AudioBufferSourceNode(context, { buffer });
+  source.connect(context.destination);
+  source.start(0, from / buffer.sampleRate);
+  return context.startRendering();
+}
+
+export async function sliceToWav(buffer, start = 0, end = buffer.duration) {
   const from = Math.round(start * buffer.sampleRate);
   const frames = Math.min(Math.round((end - start) * buffer.sampleRate), buffer.length - from);
-  const channels = Array.from({ length: Math.min(buffer.numberOfChannels, 2) }, (_, channel) => (
-    buffer.getChannelData(channel).subarray(from, from + frames)
+  const surround = buffer.numberOfChannels > 2;
+  const slice = surround ? await mixToStereo(buffer, from, frames) : buffer;
+  const first = surround ? 0 : from;
+  const channels = Array.from({ length: slice.numberOfChannels }, (_, channel) => (
+    slice.getChannelData(channel).subarray(first, first + frames)
   ));
   return {
     ext: 'wav',
@@ -63,11 +75,11 @@ export async function prepareSound(file, { decode, chooseRange }) {
 
   if (buffer.duration > MAX_SECONDS) {
     const range = await chooseRange(buffer, name);
-    return range && { name: range.name, ...sliceToWav(buffer, range.start, range.end) };
+    return range && { name: range.name, ...await sliceToWav(buffer, range.start, range.end) };
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const format = detectFormat(bytes);
   // Si el contenido no se reconoce o pesa demasiado, se guarda lo decodificado.
-  if (!format || bytes.byteLength > MAX_STORED_BYTES) return { name, ...sliceToWav(buffer) };
+  if (!format || bytes.byteLength > MAX_STORED_BYTES) return { name, ...await sliceToWav(buffer) };
   return { name, ext: format, duration: buffer.duration, bytes };
 }

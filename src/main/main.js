@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { app, BrowserWindow, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
+import { app, BrowserWindow, dialog, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
 import { registerIpc } from './ipc.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
@@ -115,7 +115,13 @@ if (app.requestSingleInstanceLock()) {
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  start();
+  start().catch((error) => {
+    dialog.showErrorBox(
+      'Botonera no pudo arrancar',
+      `No pude abrir tus datos en ${app.getPath('userData')}. No se borró nada: cerrá los programas que puedan estar usando esa carpeta y volvé a abrir Botonera.\n\nDetalle: ${error.message}`,
+    );
+    app.exit(1);
+  });
 } else {
   app.quit();
 }

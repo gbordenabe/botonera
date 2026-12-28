@@ -30,7 +30,9 @@ function element(tag, { className = '', text = '', ...props } = {}, ...children)
 
 /** Aplica el estado que devuelve el proceso principal y redibuja sin perder el foco. */
 function update(next) {
-  state = next;
+  // Los ajustes los manda esta ventana: la respuesta puede traer valores de antes del último cambio.
+  const { stopShortcut } = next.settings;
+  state = { ...next, settings: { ...state.settings, stopShortcut } };
   const focused = document.activeElement?.dataset.key;
   render();
   if (focused) $(`[data-key="${focused}"]`)?.focus();
@@ -51,6 +53,7 @@ async function run(action) {
 async function changeSettings(patch) {
   state = { ...state, settings: { ...state.settings, ...patch } };
   engine.setVolumes(toVolumes(state.settings));
+  if ('cable' in patch) engine.closeAir();
   mixer.render();
   renderStatus();
   const touchesDevices = ['mic', 'cable', 'monitor', 'noiseSuppression'].some((key) => key in patch);
@@ -78,9 +81,12 @@ function statusText() {
   if (!status) return 'Buscando dispositivos de audio…';
   if (!status.airReady) {
     if (status.cableOff) return 'La salida al cable está apagada. Nadie te escucha.';
+    if (status.cable) return `Nadie te escucha: el audio no llega por ${shortLabel(status.cable.label)}.`;
+    if (status.cables.length) return 'Nadie te escucha: se desconectó el cable que elegiste.';
     return `Nadie te escucha todavía: falta el cable virtual ${cableInfo.name}.`;
   }
   const output = shortLabel(status.cable.label);
+  if (!engine.airOpen) return `Comprobando que el audio llegue por ${output}…`;
   if (!status.micReady) return `Solo los sonidos salen por ${output}. No hay micrófono.`;
   if (state.settings.micMuted) return `Solo los sonidos salen por ${output}. Tu voz está silenciada.`;
   return `Tu voz y los sonidos salen por ${output}.`;
@@ -106,12 +112,15 @@ function currentNotices() {
       actions: [[`Descargar ${cableInfo.name}`, () => api.openCableDownload().catch(fail)], ['Volver a buscar', rescan]],
     });
   } else if (!status.airReady && !status.cableOff) {
-    list.push({
-      text: status.cable
-        ? `No pude abrir ${shortLabel(status.cable.label)}. Puede que lo esté usando otro programa en modo exclusivo.`
-        : `Se desconectó ${shortLabel(settings.cable.label)}. Lo vuelvo a usar cuando aparezca, o elegí otro cable.`,
-      actions: [['Volver a buscar', rescan]],
-    });
+    let text;
+    if (!status.cable) {
+      text = `Se desconectó ${shortLabel(settings.cable.label)}. Lo vuelvo a usar cuando aparezca, o elegí otro cable.`;
+    } else if (!status.cable.otherEnd) {
+      text = `No encuentro la otra punta del cable, ${cableInfo.output}. Habilitala en los dispositivos de grabación del sistema: Discord también la necesita.`;
+    } else {
+      text = `El audio no llega por ${shortLabel(status.cable.label)}, así que no mando nada. Puede que otro programa lo tenga tomado, o que esté silenciado en el sistema. Reintento cada unos segundos.`;
+    }
+    list.push({ text, actions: [['Volver a buscar', rescan]] });
   }
   if (status.defaultOutputIsCable) {
     const consequence = settings.monitor ? '' : ' Dejé el monitor mudo para que tus amigos no escuchen los sonidos dos veces.';
@@ -137,7 +146,7 @@ function currentNotices() {
 }
 
 function renderStatus() {
-  $('#sign').classList.toggle('lit', Boolean(status?.airReady));
+  $('#sign').classList.toggle('lit', Boolean(status?.airReady && engine.airOpen));
   const text = statusText();
   if ($('#status').textContent !== text) $('#status').textContent = text;
 
@@ -175,11 +184,21 @@ function preload() {
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
 
+let cuts = 0;
+
+function stopAll() {
+  cuts += 1;
+  engine.stopAll();
+}
+
 async function playSound(id, onlyMonitor = false) {
   const sound = findSound(id);
   if (!sound) return;
+  const cutsBefore = cuts;
   try {
-    engine.play(id, await loadBuffer(id), { volume: sound.volume, onlyMonitor });
+    const buffer = await loadBuffer(id);
+    // Mientras cargaba se pudo cortar todo, borrar el sonido o abrir otro tablero.
+    if (cuts === cutsBefore && findSound(id)) engine.play(id, buffer, { volume: findSound(id).volume, onlyMonitor });
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
   }
@@ -339,7 +358,7 @@ function openBoard(id) {
 
 // ---------- Eventos ----------
 
-$('#stop-all').addEventListener('click', () => engine.stopAll());
+$('#stop-all').addEventListener('click', stopAll);
 $('#stop-shortcut').addEventListener('click', async () => {
   const dialog = $('#shortcut-dialog');
   const field = mountShortcutField($('[data-shortcut]', dialog), {
@@ -349,7 +368,7 @@ $('#stop-shortcut').addEventListener('click', async () => {
   await openDialog(dialog);
   await field.close();
 });
-api.onShortcut((target) => (target === 'stop' ? engine.stopAll() : playSound(target)));
+api.onShortcut((target) => (target === 'stop' ? stopAll() : playSound(target)));
 
 $('#new-board').addEventListener('click', async () => {
   const name = await askName({ title: 'Nuevo tablero', action: 'Crear tablero' });
@@ -369,7 +388,7 @@ $('#delete-board').addEventListener('click', async () => {
     action: 'Borrar tablero',
   });
   if (!confirmed) return;
-  engine.stopAll();
+  stopAll();
   run(() => api.deleteBoard(id));
 });
 
@@ -398,6 +417,7 @@ window.addEventListener('drop', (event) => {
 });
 
 engine.addEventListener('voices', drawVoices);
+engine.addEventListener('air', renderStatus);
 
 function animate() {
   mixer.drawMeters();

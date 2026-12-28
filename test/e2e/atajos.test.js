@@ -85,6 +85,15 @@ test('atajos globales con un juego adelante y la app minimizada', { skip }, asyn
     await closeEditor(page);
   });
 
+  await t.test('asignar un atajo manteniendo la tecla no dispara el sonido', async () => {
+    await assign(page, 'gol', 'ControlLeft');
+    await pressKeys('Ctrl+2', { game: false, holdMs: 900 });
+    await page.waitForFunction(() => document.querySelector('#sound-dialog .shortcut-value').textContent === 'Ctrl + 2');
+    assert.deepEqual(await fired(), []);
+    await page.click('#sound-dialog .shortcut-field button:nth-of-type(2)');
+    await closeEditor(page);
+  });
+
   await t.test('un atajo que tiene otro programa figura ocupado', async (st) => {
     const other = await launch(st, newProfile(st, { stopShortcut: 'Ctrl+Shift+F10' }));
     await assign(page, 'gol', 'Control+Shift+F10');
