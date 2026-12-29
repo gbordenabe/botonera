@@ -7,7 +7,7 @@ Mezcla sonidos con tu micrófono para que los escuchen en Discord u otro chat de
 - **Windows** avisa que el instalador no es conocido, porque no está firmado: **Más información → Ejecutar de todas formas**.
 - **Mac**: para instalarla y configurarla, seguí [En Mac](#en-mac).
 
-Para actualizar, instalá la versión nueva encima: tus sonidos quedan.
+Desde la 1.7.0, Botonera avisa cuando hay una versión nueva y se actualiza con un botón. Si tenés una anterior, instalá la nueva encima por última vez. Tus sonidos quedan.
 
 ```
 Micrófono → filtro de ruido ─┐
@@ -45,6 +45,10 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 ## 3. Usar la app
 
 - **Encendido / Apagado**, arriba a la izquierda, dice si te escuchan, y se cambia con un clic. Pasa a Encendido cuando el audio sale de verdad por el cable: la app lo elige sola y lo comprueba con un tono que no se oye. Si no llega, no manda nada, así tu voz nunca termina en los parlantes.
+- **La X no la cierra**: la esconde al lado del reloj, en la flechita **^**, y tu voz y los atajos siguen andando. Para volver, tocá su ícono.
+  - Para cerrarla del todo: clic derecho en el ícono → **Salir**. Ahí sí se corta tu voz, porque la que la manda a Discord es Botonera. Si preferís no tenerla abierta, elegí en Discord tu micrófono de verdad.
+  - **Arrancar con Windows, escondida**, en ese mismo menú, la deja lista al prender la PC.
+- **Buscar actualizaciones**, abajo a la izquierda, se fija si hay una versión nueva. También se fija sola al abrirse y una vez por día. No baja ni instala nada hasta que toques **Actualizar**: ahí la baja, comprueba que sea la publicada, se cierra, se instala y se vuelve a abrir. En ese momento se corta tu voz.
 - Al enchufar o desenchufar un dispositivo de audio, vuelve a comprobarlo y tu voz se corta un instante.
 - **Filtrar ruido de fondo** saca teclado, perros y ventiladores de tu voz antes de mezclarla con los sonidos. No saca otras voces. Tu voz sale 0,07 segundos más tarde, y se corta un instante la primera vez que lo prendés.
 - El volumen de **Sonidos** es el que les llega a tus amigos, y también cambia lo que oís vos. Con el **Monitor** al 100 % los oís igual que ellos. «Solo yo», debajo de cada sonido, sirve para probar sin que lo escuchen.
@@ -54,7 +58,7 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - **Desde un link** trae el audio de un video de YouTube, TikTok, Instagram, X y otras páginas, y lo abre en el editor. También podés pegar el link directo sobre el tablero.
   - El video tiene que ser público. Lo privado, lo que pide edad y lo que está en vivo no se puede.
   - Si el link trae el momento (en YouTube, Compartir → Empezar en), el tramo arranca ahí. Si el video dura más de 20 minutos, elegís desde qué minuto.
-  - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Es lo único para lo que Botonera se conecta a internet.
+  - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Botonera se conecta a internet únicamente para esto y para fijarse si hay una versión nueva.
   - Si dice que la página frenó la descarga, no es por el video: YouTube a veces desconfía de una conexión por un tiempo. Probá más tarde o con otra.
   - Usalo con contenido tuyo o que tengas permiso de usar: los términos de YouTube no permiten descargar por fuera de sus botones.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
@@ -114,6 +118,8 @@ Igual que [en Windows](#2-configurar-discord), pero el **Micrófono** es **Black
 - Si al elegir una combinación no pasa nada, la está usando macOS: probá otra.
 - Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**.
 - Para elegir varios sonidos es **Cmd + clic**.
+- El botón rojo esconde la ventana y tu voz sigue andando: para volver, tocá Botonera en el Dock. Para cerrarla del todo es **Cmd + Q**.
+- **Actualizar** baja la versión nueva y la abre, pero falta un paso a mano: arrastrarla a Aplicaciones, elegir **Reemplazar** y volver a abrirla. macOS solo deja que se actualicen solas las apps firmadas con una cuenta paga de Apple.
 - Todo se guarda en `~/Library/Application Support/Botonera`. Para desinstalar la app, mandala a la papelera: esa carpeta queda.
 
 ### Probarla y mandar un informe
@@ -143,12 +149,13 @@ npm test           # pruebas de lógica
 npm run test:app   # pruebas sobre la app real; abre ventanas
 npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
 npm run test:links # trae audios de links de verdad; depende de internet y de cada página
+npm run test:update # en Windows, actualiza de punta a punta una «Botonera Prueba»; no toca la instalada
 npm run dist       # genera el instalador en dist/
 npm run release    # prueba, genera los instaladores y los publica en GitHub con su etiqueta
 ```
 
-Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.7.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
+Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.8.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
 
 La versión de Mac no se puede armar desde Windows: `npm run release` la pide a dos Mac de GitHub, uno con chip Apple y otro Intel (`.github/workflows/mac.yml`), que la instalan, le corren las pruebas y generan el informe. Son gratis en repos públicos, y corren solo cuando se publica. A veces no hay uno libre: alcanza con que la apruebe el otro.
 
-La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT. El audio de los links lo trae yt-dlp, que no viene en el instalador: la app lo baja de su página oficial y comprueba su suma antes de usarlo.
+La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, y en Windows se actualiza con electron-updater, los tres con licencia MIT. El audio de los links lo trae yt-dlp, que no viene en el instalador: la app lo baja de su página oficial y comprueba su suma antes de usarlo.

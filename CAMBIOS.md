@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.7.0
+
+- **La X ya no corta tu voz**: esconde Botonera al lado del reloj, en la flechita ^, y tu voz y los atajos siguen andando. Para volver, tocá su ícono. Para cerrarla del todo: clic derecho en el ícono → **Salir**.
+- **Arrancar con Windows, escondida**: en el menú de ese ícono. Viene apagado.
+- **Se actualiza con un botón**: avisa cuando hay una versión nueva y, si tocás **Actualizar**, la baja, la instala y se vuelve a abrir con tus sonidos. También podés buscarla a mano abajo a la izquierda, donde ahora dice qué versión tenés. Esta hay que instalarla a mano por última vez.
+- **En Mac**, el botón rojo la esconde y se vuelve desde el Dock; Cmd + Q la cierra. Actualizar baja la versión nueva y la abre, y falta arrastrarla a Aplicaciones.
+- Para saber si hay una versión nueva, se conecta a GitHub al abrirse y una vez por día.
+
 ## 1.6.0
 
 - **Desde un link**: pegá el link de un video público de YouTube, TikTok, Instagram, X u otra página, y su audio se abre en el editor, listo para recortar o dividir. También podés pegarlo directo sobre el tablero.
