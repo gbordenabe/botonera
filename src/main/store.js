@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { liveSounds } from '../shared/library.js';
 import { COLORS } from '../shared/limits.js';
-import { defaultSettings, normalizeState } from './validate.js';
+import { closeEmptyArchive, defaultSettings, normalizeState } from './validate.js';
 
 const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
 
@@ -20,7 +21,7 @@ function withRetry(action) {
 
 function newState() {
   const board = { id: randomUUID(), name: 'Mi tablero', sounds: [] };
-  return { version: 1, activeBoardId: board.id, boards: [board], settings: defaultSettings() };
+  return { version: 1, activeBoardId: board.id, view: 'board', boards: [board], settings: defaultSettings() };
 }
 
 function writeState(file, state) {
@@ -88,12 +89,24 @@ export function openStore(dir) {
   function commit(change) {
     const draft = structuredClone(state);
     const result = change(draft);
+    closeEmptyArchive(draft);
     saving(() => {
       withRetry(() => fs.copyFileSync(file, backup));
       writeState(file, draft);
     });
     state = draft;
     return result;
+  }
+
+  function openBoard(id, draft) {
+    draft.activeBoardId = board(id, draft).id;
+    draft.view = 'board';
+  }
+
+  /** Nombre de lo que ya usa ese atajo, o null. `target` es el id del sonido o 'stop'. */
+  function shortcutOwner(shortcut, target, from = state) {
+    if (target !== 'stop' && from.settings.stopShortcut === shortcut) return 'Cortar todo';
+    return liveSounds(from).find((sound) => sound.id !== target && sound.shortcut === shortcut)?.name ?? null;
   }
 
   const audioPath = (sound) => path.join(audioDir, sound.file);
@@ -109,7 +122,7 @@ export function openStore(dir) {
       return commit((draft) => {
         const created = { id: randomUUID(), name, sounds: [] };
         draft.boards.push(created);
-        draft.activeBoardId = created.id;
+        openBoard(created.id, draft);
         return created;
       });
     },
@@ -119,8 +132,11 @@ export function openStore(dir) {
       });
     },
     activateBoard(id) {
+      commit((draft) => openBoard(id, draft));
+    },
+    showView(view) {
       commit((draft) => {
-        draft.activeBoardId = board(id, draft).id;
+        draft.view = view;
       });
     },
     deleteBoard(id) {
@@ -138,7 +154,9 @@ export function openStore(dir) {
     addSound(boardId, { name, ext, duration, bytes }) {
       const id = randomUUID();
       const color = COLORS[board(boardId).sounds.length % COLORS.length];
-      const sound = { id, name, color, volume: 1, shortcut: null, file: `${id}.${ext}`, duration };
+      const sound = {
+        id, name, color, volume: 1, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration,
+      };
       try {
         saving(() => fs.writeFileSync(audioPath(sound), bytes));
         commit((draft) => {
@@ -150,9 +168,13 @@ export function openStore(dir) {
       }
       return sound;
     },
-    updateSound(id, patch) {
+    updateSounds(ids, patch) {
       commit((draft) => {
-        Object.assign(locate(id, draft).sound, patch);
+        for (const { sound } of ids.map((id) => locate(id, draft))) {
+          Object.assign(sound, patch);
+          // Mientras estuvo archivado, otro sonido pudo quedarse con su atajo.
+          if (patch.archived === false && shortcutOwner(sound.shortcut, sound.id, draft)) sound.shortcut = null;
+        }
       });
     },
     setSoundShortcut(id, shortcut) {
@@ -160,13 +182,13 @@ export function openStore(dir) {
         locate(id, draft).sound.shortcut = shortcut;
       });
     },
-    deleteSound(id) {
-      const removed = commit((draft) => {
+    deleteSounds(ids) {
+      const removed = commit((draft) => ids.map((id) => {
         const { owner, sound } = locate(id, draft);
         owner.sounds.splice(owner.sounds.indexOf(sound), 1);
         return sound;
-      });
-      removeAudio(removed);
+      }));
+      removed.forEach(removeAudio);
     },
     readSound(id) {
       return fs.readFileSync(audioPath(locate(id).sound));
@@ -183,14 +205,6 @@ export function openStore(dir) {
       });
     },
 
-    /** Nombre de lo que ya usa ese atajo, o null. `target` es el id del sonido o 'stop'. */
-    shortcutOwner(shortcut, target) {
-      if (target === 'stop') {
-        return state.boards.flatMap((item) => item.sounds).find((sound) => sound.shortcut === shortcut)?.name ?? null;
-      }
-      if (state.settings.stopShortcut === shortcut) return 'Cortar todo';
-      const { owner } = locate(target);
-      return owner.sounds.find((sound) => sound.id !== target && sound.shortcut === shortcut)?.name ?? null;
-    },
+    shortcutOwner: (shortcut, target) => shortcutOwner(shortcut, target),
   };
 }

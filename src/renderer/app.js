@@ -1,4 +1,5 @@
 import { acceleratorLabel } from '../shared/accelerator.js';
+import * as library from '../shared/library.js';
 import { COLORS } from '../shared/limits.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
@@ -17,8 +18,8 @@ const engine = new AudioEngine();
 const buffers = new Map();
 const broken = new Set();
 
-const activeBoard = () => state.boards.find((board) => board.id === state.activeBoardId);
-const findSound = (id) => activeBoard().sounds.find((sound) => sound.id === id);
+const activeBoard = () => library.activeBoard(state);
+const findSound = (id) => library.findSound(state, id);
 const fail = (error) => toast(error.message, 'error');
 
 function element(tag, { className = '', text = '', ...props } = {}, ...children) {
@@ -185,9 +186,10 @@ function loadBuffer(id) {
   return buffers.get(id);
 }
 
-/** Tiene decodificados solo los sonidos del tablero abierto, para que suenen al instante. */
+/** Tiene decodificados los sonidos a la vista y los que tienen atajo, para que suenen al instante. */
 function preload() {
-  const wanted = new Set(activeBoard().sounds.map((sound) => sound.id));
+  const reachable = [...library.soundsInView(state), ...library.liveSounds(state).filter((sound) => sound.shortcut)];
+  const wanted = new Set(reachable.map((sound) => sound.id));
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
@@ -205,7 +207,7 @@ async function playSound(id, onlyMonitor = false) {
   const cutsBefore = cuts;
   try {
     const buffer = await loadBuffer(id);
-    // Mientras cargaba se pudo cortar todo, borrar el sonido o abrir otro tablero.
+    // Mientras cargaba se pudo cortar todo o borrar el sonido.
     if (cuts === cutsBefore && findSound(id)) engine.play(id, buffer, { volume: findSound(id).volume, onlyMonitor });
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
@@ -253,7 +255,7 @@ async function editSound(id) {
   const sound = findSound(id);
   const name = $('[name=name]', dialog);
   const volume = $('[name=volume]', dialog);
-  const save = (patch) => run(() => api.updateSound(id, patch));
+  const save = (patch) => run(() => api.updateSounds([id], patch));
 
   name.value = sound.name;
   name.onchange = async () => {
@@ -289,7 +291,7 @@ async function editSound(id) {
     if (!confirmed) return;
     engine.stop(id);
     dialog.close('');
-    await run(() => api.deleteSound(id));
+    await run(() => api.deleteSounds([id]));
   };
 
   await openDialog(dialog);

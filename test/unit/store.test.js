@@ -25,7 +25,7 @@ test('lo guardado sigue al reabrir, con el audio copiado adentro', (t) => {
   const store = openStore(dir);
   const board = store.createBoard('Fútbol');
   const sound = store.addSound(board.id, wav);
-  store.updateSound(sound.id, { color: 'verde', volume: 0.4 });
+  store.updateSounds([sound.id], { color: 'verde', volume: 0.4, favorite: true });
   store.setSoundShortcut(sound.id, 'Ctrl+1');
   store.updateSettings({ micVolume: 1.4, micMuted: true });
 
@@ -43,7 +43,7 @@ test('borrar un sonido o un tablero borra también sus audios', (t) => {
   store.addSound(board.id, wav);
   const files = () => fs.readdirSync(path.join(dir, 'audio')).length;
   assert.equal(files(), 2);
-  store.deleteSound(first.id);
+  store.deleteSounds([first.id]);
   assert.equal(files(), 1);
   store.deleteBoard(board.id);
   assert.equal(files(), 0);
@@ -128,22 +128,87 @@ test('ids inexistentes dan error', (t) => {
   const store = openStore(tempDir(t));
   const ghost = '11111111-1111-4111-8111-111111111111';
   assert.throws(() => store.addSound(ghost, wav));
-  assert.throws(() => store.updateSound(ghost, {}));
+  assert.throws(() => store.updateSounds([ghost], {}));
   assert.throws(() => store.readSound(ghost));
   assert.throws(() => store.activateBoard(ghost));
 });
 
-test('atajo repetido: choca en el mismo tablero y con cortar todo, no entre tableros', (t) => {
+test('atajo repetido: choca con cualquier tablero y con cortar todo, no con un archivado', (t) => {
   const store = openStore(tempDir(t));
   const a = store.createBoard('A');
   const one = store.addSound(a.id, wav);
-  const two = store.addSound(a.id, { ...wav, name: 'Risas' });
   store.setSoundShortcut(one.id, 'Ctrl+1');
+  const b = store.createBoard('B');
+  const two = store.addSound(b.id, { ...wav, name: 'Risas' });
   assert.equal(store.shortcutOwner('Ctrl+1', two.id), 'Gol');
   assert.equal(store.shortcutOwner('Ctrl+1', one.id), null);
-  assert.equal(store.shortcutOwner('Ctrl+Shift+F9', two.id), 'Cortar todo');
-  const b = store.createBoard('B');
-  const three = store.addSound(b.id, wav);
-  assert.equal(store.shortcutOwner('Ctrl+1', three.id), null);
   assert.equal(store.shortcutOwner('Ctrl+1', 'stop'), 'Gol');
+  assert.equal(store.shortcutOwner('Ctrl+Shift+F9', two.id), 'Cortar todo');
+  store.updateSounds([one.id], { archived: true });
+  assert.equal(store.shortcutOwner('Ctrl+1', two.id), null);
+  assert.equal(store.shortcutOwner('Ctrl+1', 'stop'), null);
+});
+
+test('al desarchivar se recupera el atajo, salvo que ya lo use otro', (t) => {
+  const store = openStore(tempDir(t));
+  const { id } = store.createBoard('A');
+  const [one, two, three] = ['uno', 'dos', 'tres'].map((name) => store.addSound(id, { ...wav, name }));
+  const shortcutOf = (sound) => store.state.boards.at(-1).sounds.find((item) => item.id === sound.id).shortcut;
+  store.setSoundShortcut(one.id, 'Ctrl+1');
+  store.setSoundShortcut(two.id, 'Ctrl+2');
+  store.updateSounds([one.id, two.id], { archived: true });
+  store.setSoundShortcut(three.id, 'Ctrl+1');
+  store.updateSounds([one.id, two.id], { archived: false });
+  assert.deepEqual([one, two, three].map(shortcutOf), [null, 'Ctrl+2', 'Ctrl+1']);
+
+  store.updateSounds([two.id], { archived: true });
+  store.setStopShortcut('Ctrl+2');
+  store.updateSounds([two.id], { archived: false });
+  assert.equal(shortcutOf(two), null);
+});
+
+test('los cambios y borrados de a varios se guardan juntos: o todos o ninguno', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const { id } = store.createBoard('A');
+  const all = ['uno', 'dos', 'tres'].map((name) => store.addSound(id, { ...wav, name }));
+  const ids = all.map((sound) => sound.id);
+  const sounds = () => store.state.boards.at(-1).sounds;
+  const audios = () => fs.readdirSync(path.join(dir, 'audio')).length;
+  const ghost = '11111111-1111-4111-8111-111111111111';
+
+  const rename = t.mock.method(fs, 'renameSync', fs.renameSync);
+  store.updateSounds(ids, { favorite: true });
+  assert.equal(rename.mock.callCount(), 1);
+  assert.deepEqual(sounds().map((sound) => sound.favorite), [true, true, true]);
+  assert.throws(() => store.updateSounds([ids[0], ghost], { favorite: false }), /ya no existe/);
+  assert.throws(() => store.deleteSounds([ids[0], ghost]), /ya no existe/);
+  assert.equal(sounds()[0].favorite, true);
+  assert.equal(audios(), 3);
+
+  rename.mock.resetCalls();
+  store.deleteSounds(ids.slice(0, 2));
+  assert.equal(rename.mock.callCount(), 1);
+  assert.deepEqual(sounds().map((sound) => sound.name), ['tres']);
+  assert.equal(audios(), 1);
+});
+
+test('la pestaña abierta se recuerda, y Archivados se cierra sola al quedar vacía', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const [board] = store.state.boards;
+  assert.equal(store.state.view, 'board');
+  const sound = store.addSound(board.id, wav);
+  store.showView('favorites');
+  assert.equal(openStore(dir).state.view, 'favorites');
+  store.activateBoard(board.id);
+  assert.equal(store.state.view, 'board');
+  store.updateSounds([sound.id], { archived: true });
+  store.showView('archive');
+  assert.equal(store.state.view, 'archive');
+  store.updateSounds([sound.id], { archived: false });
+  assert.equal(store.state.view, 'board');
+  store.showView('favorites');
+  store.createBoard('Otro');
+  assert.equal(store.state.view, 'board');
 });

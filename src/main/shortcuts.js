@@ -1,5 +1,7 @@
+import { liveSounds } from '../shared/library.js';
+
 /**
- * Mantiene registrados en el sistema los atajos del tablero abierto y el de cortar todo.
+ * Mantiene registrados en el sistema los atajos de todos los sonidos y el de cortar todo.
  * `system` es globalShortcut de Electron. `onTrigger` recibe el id del sonido o 'stop'.
  */
 export function createShortcuts(system, onTrigger) {
@@ -22,10 +24,10 @@ export function createShortcuts(system, onTrigger) {
   }
 
   return {
-    apply({ boards, activeBoardId, settings }) {
-      const open = boards.find((board) => board.id === activeBoardId);
-      wanted = new Map(open.sounds.filter((sound) => sound.shortcut).map((sound) => [sound.shortcut, sound.id]));
-      if (settings.stopShortcut) wanted.set(settings.stopShortcut, 'stop');
+    apply(state) {
+      const { stopShortcut } = state.settings;
+      wanted = new Map(liveSounds(state).filter((sound) => sound.shortcut).map((sound) => [sound.shortcut, sound.id]));
+      if (stopShortcut) wanted.set(stopShortcut, 'stop');
       sync();
     },
     suspend() {

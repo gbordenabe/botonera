@@ -17,42 +17,40 @@ function fakeSystem(taken = []) {
   };
 }
 
-const state = (activeBoardId = 'a') => ({
-  activeBoardId,
+const state = ({ archived = false } = {}) => ({
+  activeBoardId: 'a',
   boards: [
-    { id: 'a', sounds: [{ id: 's1', shortcut: 'Ctrl+1' }, { id: 's2', shortcut: null }, { id: 's3', shortcut: 'F6' }] },
-    { id: 'b', sounds: [{ id: 's4', shortcut: 'Ctrl+1' }] },
+    { id: 'a', sounds: [{ id: 's1', shortcut: 'Ctrl+1' }, { id: 's2', shortcut: null }] },
+    { id: 'b', sounds: [{ id: 's3', shortcut: 'F6', archived }] },
   ],
   settings: { stopShortcut: 'Ctrl+Shift+F9' },
 });
 
-test('registra solo los atajos del tablero abierto y el de cortar todo', () => {
+test('registra los atajos de todos los tableros y el de cortar todo, menos los archivados', () => {
   const system = fakeSystem();
   const fired = [];
   const shortcuts = createShortcuts(system, (id) => fired.push(id));
-  shortcuts.apply(state('a'));
+  shortcuts.apply(state());
   assert.deepEqual([...system.active.keys()].sort(), ['Ctrl+1', 'Ctrl+Shift+F9', 'F6']);
-  system.active.get('Ctrl+1')();
-  shortcuts.apply(state('b'));
+  for (const accelerator of ['Ctrl+1', 'F6', 'Ctrl+Shift+F9']) system.active.get(accelerator)();
+  assert.deepEqual(fired, ['s1', 's3', 'stop']);
+  shortcuts.apply(state({ archived: true }));
   assert.deepEqual([...system.active.keys()].sort(), ['Ctrl+1', 'Ctrl+Shift+F9']);
-  system.active.get('Ctrl+1')();
-  system.active.get('Ctrl+Shift+F9')();
-  assert.deepEqual(fired, ['s1', 's4', 'stop']);
 });
 
 test('informa los atajos que otro programa tiene ocupados', () => {
   const shortcuts = createShortcuts(fakeSystem(['F6']), () => {});
-  shortcuts.apply(state('a'));
+  shortcuts.apply(state());
   assert.deepEqual(shortcuts.busy(), ['F6']);
 });
 
 test('mientras está suspendido no hay ninguno activo y al volver se restauran', () => {
   const system = fakeSystem();
   const shortcuts = createShortcuts(system, () => {});
-  shortcuts.apply(state('a'));
+  shortcuts.apply(state());
   shortcuts.suspend();
   assert.equal(system.active.size, 0);
-  shortcuts.apply(state('b'));
+  shortcuts.apply(state({ archived: true }));
   assert.equal(system.active.size, 0);
   shortcuts.resume();
   assert.deepEqual([...system.active.keys()].sort(), ['Ctrl+1', 'Ctrl+Shift+F9']);
@@ -61,7 +59,7 @@ test('mientras está suspendido no hay ninguno activo y al volver se restauran',
 test('isFree prueba el atajo sin dejarlo registrado', () => {
   const system = fakeSystem(['F7']);
   const shortcuts = createShortcuts(system, () => {});
-  shortcuts.apply(state('a'));
+  shortcuts.apply(state());
   assert.equal(shortcuts.isFree('F7'), false);
   assert.equal(shortcuts.isFree('F8'), true);
   assert.equal(shortcuts.isFree('F6'), true);
@@ -71,6 +69,6 @@ test('isFree prueba el atajo sin dejarlo registrado', () => {
 test('un registro que lanza una excepción cuenta como ocupado', () => {
   const system = { ...fakeSystem(), register() { throw new Error('inválido'); } };
   const shortcuts = createShortcuts(system, () => {});
-  shortcuts.apply(state('b'));
+  shortcuts.apply(state({ archived: true }));
   assert.deepEqual(shortcuts.busy().sort(), ['Ctrl+1', 'Ctrl+Shift+F9']);
 });

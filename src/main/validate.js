@@ -3,9 +3,11 @@ import { isValidAccelerator } from '../shared/accelerator.js';
 import {
   COLORS, DEFAULT_STOP_SHORTCUT, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, VOLUME_MAX,
 } from '../shared/limits.js';
+import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { detectFormat } from '../shared/signature.js';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const MAX_SELECTED = 10000;
+const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function check(condition, message) {
   if (!condition) throw new TypeError(message);
@@ -18,6 +20,16 @@ function asRecord(value) {
 
 export function asId(value) {
   check(typeof value === 'string' && UUID.test(value), 'Identificador inválido');
+  return value;
+}
+
+export function asIds(value) {
+  check(Array.isArray(value) && value.length > 0 && value.length <= MAX_SELECTED, 'Selección inválida');
+  return [...new Set(value.map(asId))];
+}
+
+export function asView(value) {
+  check(VIEWS.includes(value), 'Pestaña inválida');
   return value;
 }
 
@@ -71,7 +83,13 @@ const SETTINGS = {
   micMuted: asBoolean,
   noiseSuppression: asBoolean,
 };
-const SOUND = { name: asName, color: asColor, volume: asVolume(VOLUME_MAX.sound) };
+const SOUND = {
+  name: asName,
+  color: asColor,
+  volume: asVolume(VOLUME_MAX.sound),
+  favorite: asBoolean,
+  archived: asBoolean,
+};
 
 export const defaultSettings = () => ({
   mic: null,
@@ -133,9 +151,27 @@ function normalizeSound(raw) {
     color: valueOr(asColor, raw.color, COLORS[0]),
     volume: valueOr(SOUND.volume, raw.volume, 1),
     shortcut: valueOr(asShortcut, raw.shortcut, null),
+    favorite: valueOr(asBoolean, raw.favorite, false),
+    archived: valueOr(asBoolean, raw.archived, false),
     file: `${id}.${ext}`,
     duration: asDuration(raw.duration),
   };
+}
+
+/** Cada atajo es de un solo sonido. Hasta la versión 1.1 se podía repetir entre tableros. */
+function dropRepeatedShortcuts(state) {
+  const used = new Set([state.settings.stopShortcut]);
+  // El tablero abierto va primero: si hay que elegir, sus atajos son los que se estaban usando.
+  const boards = state.boards.toSorted((a, b) => (b.id === state.activeBoardId) - (a.id === state.activeBoardId));
+  for (const sound of liveSounds({ boards })) {
+    if (used.has(sound.shortcut)) sound.shortcut = null;
+    used.add(sound.shortcut);
+  }
+}
+
+/** Archivados solo se ve si hay algo: al vaciarse se vuelve al tablero. */
+export function closeEmptyArchive(state) {
+  if (state.view === 'archive' && archivedSounds(state).length === 0) state.view = 'board';
 }
 
 /** Rearma el estado leído del disco. Lanza si no hay ningún tablero utilizable. */
@@ -163,5 +199,8 @@ export function normalizeState(raw) {
     if (Object.hasOwn(saved, key)) settings[key] = valueOr(parse, saved[key], settings[key]);
   }
   const active = boards.find((board) => board.id === raw.activeBoardId) ?? boards[0];
-  return { version: 1, activeBoardId: active.id, boards, settings };
+  const state = { version: 1, activeBoardId: active.id, view: valueOr(asView, raw.view, 'board'), boards, settings };
+  dropRepeatedShortcuts(state);
+  closeEmptyArchive(state);
+  return state;
 }

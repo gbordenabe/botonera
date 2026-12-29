@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asId, asName, asSettingsPatch, asSoundPatch, asSoundImport, normalizeState } from '../../src/main/validate.js';
+import { asId, asIds, asName, asSettingsPatch, asSoundPatch, asSoundImport, asView, normalizeState } from '../../src/main/validate.js';
 
 const ID = '3f0e8a52-6f0f-4a5e-9f5e-0d6a1f0c1b2a';
 const bytes = (head) => Uint8Array.from([...head].map((c) => c.charCodeAt(0)).concat(Array(20).fill(0)));
@@ -33,9 +33,21 @@ test('claves peligrosas no pasan como campos conocidos', () => {
   assert.throws(() => asSoundPatch({ toString: 1 }));
 });
 
-test('sonido: edita nombre, color y volumen, pero no archivo ni atajo', () => {
+test('listas de ids: sin repetidos, no vacías y con tope', () => {
+  const other = '11111111-1111-4111-8111-111111111111';
+  assert.deepEqual(asIds([ID, other, ID]), [ID, other]);
+  for (const bad of [[], [ID, '../x'], ID, null, Array(10001).fill(ID)]) assert.throws(() => asIds(bad));
+});
+
+test('pestaña: solo las que existen', () => {
+  assert.equal(asView('favorites'), 'favorites');
+  for (const bad of ['otra', '', null, {}]) assert.throws(() => asView(bad));
+});
+
+test('sonido: edita nombre, color, volumen, favorito y archivado, pero no archivo ni atajo', () => {
   assert.deepEqual(asSoundPatch({ name: ' Gol ', color: 'azul', volume: 0.5 }), { name: 'Gol', color: 'azul', volume: 0.5 });
-  for (const bad of [{ color: 'fucsia' }, { volume: -1 }, { file: '../x' }, { shortcut: 'F6' }]) {
+  assert.deepEqual(asSoundPatch({ favorite: true, archived: false }), { favorite: true, archived: false });
+  for (const bad of [{ color: 'fucsia' }, { volume: -1 }, { file: '../x' }, { shortcut: 'F6' }, { archived: 1 }]) {
     assert.throws(() => asSoundPatch(bad), undefined, JSON.stringify(bad));
   }
 });
@@ -82,6 +94,28 @@ test('estado en disco: completa lo que falta y descarta lo que no sirve', () => 
   assert.equal(state.settings.micVolume, 1);
   assert.equal(state.settings.monitorVolume, 0.3);
   assert.equal(state.settings.stopShortcut, 'Ctrl+Shift+F9');
+  // Datos de una versión anterior: no tienen estos campos.
+  assert.equal(state.view, 'board');
+  assert.deepEqual([odd.favorite, odd.archived], [false, false]);
+});
+
+test('estado en disco: un atajo repetido queda en el tablero abierto, y Archivados vacío no se abre', () => {
+  const uuid = (n) => `${String(n).repeat(8)}-1111-4111-8111-111111111111`;
+  const sound = (n, extra) => ({ id: uuid(n), name: `s${n}`, shortcut: 'Ctrl+1', file: `${uuid(n)}.wav`, duration: 1, ...extra });
+  const state = normalizeState({
+    view: 'archive',
+    activeBoardId: uuid(6),
+    boards: [
+      { id: uuid(5), name: 'Uno', sounds: [sound(1), sound(2, { archived: 'sí' })] },
+      { id: uuid(6), name: 'Dos', sounds: [sound(3), sound(4, { shortcut: 'Ctrl+Shift+F9', favorite: true })] },
+    ],
+  });
+  assert.deepEqual(state.boards.flatMap((board) => board.sounds).map((item) => item.shortcut), [null, null, 'Ctrl+1', null]);
+  assert.equal(state.boards[1].sounds[1].favorite, true);
+  assert.equal(state.view, 'board');
+  const archived = normalizeState({ view: 'archive', boards: [{ id: uuid(5), sounds: [sound(1), sound(2, { archived: true })] }] });
+  assert.equal(archived.view, 'archive');
+  assert.deepEqual(archived.boards[0].sounds.map((item) => item.shortcut), ['Ctrl+1', 'Ctrl+1']);
 });
 
 test('estado en disco: sin tableros utilizables no es un estado válido', () => {

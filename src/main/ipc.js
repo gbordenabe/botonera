@@ -1,11 +1,14 @@
 import { ipcMain, shell } from 'electron';
 import { cableInfo } from '../shared/cable.js';
-import { asBoolean, asId, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch } from './validate.js';
+import {
+  asBoolean, asId, asIds, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
+} from './validate.js';
 
 export function registerIpc({ origin, store, shortcuts }) {
   const snapshot = () => ({
     boards: store.state.boards,
     activeBoardId: store.state.activeBoardId,
+    view: store.state.view,
     settings: store.state.settings,
     busyShortcuts: shortcuts.busy(),
   });
@@ -44,9 +47,11 @@ export function registerIpc({ origin, store, shortcuts }) {
   mutate('board:activate', (id) => store.activateBoard(asId(id)));
   mutate('board:delete', (id) => store.deleteBoard(asId(id)));
 
+  mutate('view:show', (view) => store.showView(asView(view)));
+
   mutate('sound:add', (boardId, sound) => store.addSound(asId(boardId), asSoundImport(sound)));
-  mutate('sound:update', (id, patch) => store.updateSound(asId(id), asSoundPatch(patch)));
-  mutate('sound:delete', (id) => store.deleteSound(asId(id)));
+  mutate('sounds:update', (ids, patch) => store.updateSounds(asIds(ids), asSoundPatch(patch)));
+  mutate('sounds:delete', (ids) => store.deleteSounds(asIds(ids)));
   handle('sound:read', (id) => store.readSound(asId(id)));
 
   handle('shortcut:capture', (active) => (asBoolean(active) ? shortcuts.suspend() : shortcuts.resume()));

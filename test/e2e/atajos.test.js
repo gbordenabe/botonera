@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { addFiles, fixture, launch, newProfile, pad, waitForPads } from './helpers.js';
+import { addFiles, fixture, launch, meter, newProfile, pad, waitForPads } from './helpers.js';
 
 const skip = process.platform !== 'win32' && 'Solo en Windows';
 
@@ -102,15 +102,20 @@ test('atajos globales con un juego adelante y la app minimizada', { skip }, asyn
     await other.close();
   });
 
-  await t.test('en otro tablero no aplican, y al reabrir la app siguen guardados', async () => {
+  await t.test('andan con otro tablero abierto, no si están archivados, y al reabrir siguen guardados', async () => {
     await page.click('#new-board');
     await page.fill('#name-dialog input', 'Otro');
     await page.keyboard.press('Enter');
     await waitForPads(page, 0);
-    const received = await pressKeys('F6');
+    assert.ok(!(await pressKeys('F6')).includes('F6'));
+    assert.deepEqual(await fired(), [ids[1]]);
+    assert.ok(await meter(page, '#sounds-meter') > 0, 'suena aunque su tablero no esté abierto');
+
+    await page.evaluate((id) => window.botonera.updateSounds([id], { archived: true }), ids[1]);
+    assert.deepEqual(await pressKeys('F6'), ['F6'], 'sin atajo, la tecla vuelve a llegar al juego');
     assert.deepEqual(await fired(), []);
-    assert.deepEqual(received, ['F6'], 'sin atajo, la tecla vuelve a llegar al juego');
-    await page.click('#board-list li:first-child button');
+    await page.evaluate((id) => window.botonera.updateSounds([id], { archived: false }), ids[1]);
+    await page.getByRole('button', { name: 'Mi tablero' }).click();
     await waitForPads(page, 4);
     assert.deepEqual(problems, []);
     await close();
