@@ -83,6 +83,7 @@ function asDuration(value) {
 const SETTINGS = {
   mic: asDevice,
   cable: asDevice,
+  lastCable: asDevice,
   monitor: asDevice,
   micVolume: asVolume(VOLUME_MAX.mic),
   soundsVolume: asVolume(VOLUME_MAX.sounds),
@@ -102,6 +103,8 @@ const SOUND = {
 export const defaultSettings = (mac = onMac) => ({
   mic: null,
   cable: null,
+  // El que estaba elegido antes de apagar la salida, para volver a él al encenderla.
+  lastCable: null,
   monitor: null,
   micVolume: 1,
   soundsVolume: 0.8,

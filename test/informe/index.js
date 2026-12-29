@@ -94,7 +94,7 @@ async function readScreen(page) {
     const devices = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind.startsWith('audio'));
     return {
       app: [
-        ['Al aire', document.querySelector('#sign.lit') ? 'sí' : 'no'],
+        ['Encendido', document.querySelector('#sign.lit') ? 'sí' : 'no'],
         ['Estado', document.querySelector('#status').textContent],
         ['Avisos', [...document.querySelectorAll('.notice p')].map((node) => node.textContent).join(' / ') || 'ninguno'],
         ['Micrófono', chosen('#mic-select')],
@@ -113,7 +113,7 @@ async function readSystem(app) {
     version: process.versions.electron,
     permission: systemPreferences.getMediaAccessStatus?.('microphone') ?? 'no se sabe',
     // Algunas versiones de macOS rechazan los que llevan solo Option.
-    shortcuts: ['Alt+1', 'Ctrl+1', 'Ctrl+Alt+1', 'F6', 'num4'].map((keys) => {
+    shortcuts: ['Cmd+Shift+0', 'Cmd+1', 'Alt+1', 'Ctrl+1', 'Ctrl+Alt+1', 'F6', 'num4'].map((keys) => {
       const free = globalShortcut.register(keys, () => {});
       if (free) globalShortcut.unregister(keys);
       return `${keys}: ${free ? 'sí' : 'no'}`;

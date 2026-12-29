@@ -3,7 +3,7 @@ import { COLORS, MAX_PRELOAD_SECONDS, STOP_NAME } from '../shared/limits.js';
 import { createQueue } from '../shared/queue.js';
 import { shadeOf } from '../shared/split.js';
 import { AudioEngine } from './audio-engine.js';
-import { DeviceManager } from './devices.js';
+import { CABLE_OFF, DeviceManager, isCableOff } from './devices.js';
 import {
   $, askName, confirmAction, element, mountShortcutField, onMac, openDialog, shortcutLabel, toast,
 } from './dialogs.js';
@@ -49,7 +49,9 @@ async function run(action) {
 
 // ---------- Ajustes y dispositivos ----------
 
-async function changeSettings(patch) {
+async function changeSettings(changes) {
+  const turnsOff = changes.cable === CABLE_OFF && !isCableOff(state.settings);
+  const patch = turnsOff ? { ...changes, lastCable: state.settings.cable } : changes;
   state = { ...state, settings: { ...state.settings, ...patch } };
   engine.setVolumes(toVolumes(state.settings));
   if ('cable' in patch) engine.closeAir();
@@ -76,10 +78,22 @@ const devices = new DeviceManager({
   },
 });
 
+/** Encendido de verdad: se comprobó que el audio llega por el cable. */
+const isOnAir = () => Boolean(status?.airReady && engine.airOpen);
+
+function switchPower(on) {
+  const off = isCableOff(state.settings);
+  if (!on && !off) changeSettings({ cable: CABLE_OFF });
+  if (on && off) changeSettings({ cable: state.settings.lastCable });
+  if (on && !off && !isOnAir()) rescan();
+}
+
 function statusText() {
   if (!status) return 'Buscando dispositivos de audio…';
+  if (isCableOff(state.settings)) return 'La salida al cable está apagada. Nadie te escucha.';
   if (!status.airReady) {
-    if (status.cableOff) return 'La salida al cable está apagada. Nadie te escucha.';
+    // Se acaba de encender: lo que se sabe es de antes.
+    if (status.cableOff) return 'Buscando el cable…';
     if (status.cable) return `Nadie te escucha: el audio no llega por ${shortLabel(status.cable.label)}.`;
     if (status.cables.length) return 'Nadie te escucha: se desconectó el cable que elegiste.';
     return `Nadie te escucha todavía: falta el cable virtual ${cableInfo.name}.`;
@@ -157,7 +171,9 @@ function currentNotices() {
 }
 
 function renderStatus() {
-  $('#sign').classList.toggle('lit', Boolean(status?.airReady && engine.airOpen));
+  $('#sign').classList.toggle('lit', isOnAir());
+  $('#power-on').setAttribute('aria-pressed', isOnAir());
+  $('#power-off').setAttribute('aria-pressed', !isOnAir());
   const text = statusText();
   if ($('#status').textContent !== text) $('#status').textContent = text;
 
@@ -218,7 +234,7 @@ async function playSound(id, onlyMonitor = false) {
   const cutsBefore = cuts;
   try {
     const buffer = await loadBuffer(id);
-    // Mientras cargaba se pudo cortar todo o borrar el sonido.
+    // Mientras cargaba se pudo detener todo o borrar el sonido.
     if (cuts === cutsBefore && findSound(id)) engine.play(id, buffer, { volume: findSound(id).volume, onlyMonitor });
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
@@ -469,8 +485,9 @@ function renderBoardActions() {
 function renderStopShortcut() {
   const { stopShortcut } = state.settings;
   const busy = state.busyShortcuts.includes(stopShortcut);
-  const label = stopShortcut ? shortcutLabel(stopShortcut) : 'Poner atajo';
-  $('#stop-shortcut').textContent = busy ? `${label} (ocupado)` : label;
+  const label = stopShortcut ? shortcutLabel(stopShortcut) : 'Sin atajo';
+  $('#stop-shortcut').classList.toggle('busy', busy);
+  $('#stop-shortcut [data-keys]').textContent = busy ? `${label} (ocupado)` : label;
   $('#stop-shortcut').title = busy ? 'Otro programa está usando este atajo. Cambialo.' : 'Cambiar los atajos';
 }
 
@@ -487,6 +504,8 @@ function openBoard(id) {
 
 // ---------- Eventos ----------
 
+$('#power-on').addEventListener('click', () => switchPower(true));
+$('#power-off').addEventListener('click', () => switchPower(false));
 $('#stop-all').addEventListener('click', stopAll);
 $('#queue').addEventListener('click', () => {
   changeSettings({ queueSounds: !state.settings.queueSounds });

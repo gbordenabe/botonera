@@ -26,7 +26,7 @@ const state = ({ archived = false } = {}) => ({
   settings: { stopShortcut: 'Ctrl+Shift+F9' },
 });
 
-test('registra los atajos de todos los tableros y el de cortar todo, menos los archivados', () => {
+test('registra los atajos de todos los tableros y el de detener, menos los archivados', () => {
   const system = fakeSystem();
   const fired = [];
   const shortcuts = createShortcuts(system, (id) => fired.push(id));

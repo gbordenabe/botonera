@@ -1,6 +1,9 @@
 import { classifyDevices, findDevice, preferredCable } from '../shared/cable.js';
 
 export const NO_CABLE = 'none';
+/** Lo que se guarda como cable elegido cuando la salida está apagada. */
+export const CABLE_OFF = { id: NO_CABLE, label: '' };
+export const isCableOff = (settings) => settings.cable?.id === NO_CABLE;
 const HEALTH_MS = 2000;
 // Chromium tarda 5 s en olvidar una apertura fallida: antes de eso, reintentar no sirve.
 const RETRY_MS = 8000;
@@ -62,7 +65,7 @@ export class DeviceManager {
     const devices = classifyDevices(await navigator.mediaDevices.enumerateDevices());
     const { mics, cables, monitors, defaultMic, defaultOutputIsCable } = devices;
 
-    const cableOff = settings.cable?.id === NO_CABLE;
+    const cableOff = isCableOff(settings);
     const chosenCable = settings.cable ? findDevice(settings.cable, cables) : preferredCable(cables);
     const cable = cableOff ? null : chosenCable;
     const mic = settings.mic ? findDevice(settings.mic, mics) : defaultMic ?? mics[0] ?? null;

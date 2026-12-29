@@ -160,10 +160,11 @@ export const notices = async (page) => (await page.locator('.notice p').allTextC
 
 /** Pone el cable en automático recién con la simulación andando: así nunca se abre el real. */
 export async function launchSimulated(t, settings) {
-  const session = await launch(t, newProfile(t, settings), { init: simulate });
+  const profile = newProfile(t, settings);
+  const session = await launch(t, profile, { init: simulate });
   await session.page.selectOption('#cable-select', '');
   await waitStatus(session.page, 'falta el cable');
-  return session;
+  return { ...session, profile };
 }
 
 /** Como launchSimulated, pero saltea la prueba si no hay una salida que pueda hacer de cable. */

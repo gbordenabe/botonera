@@ -70,26 +70,26 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 
 /* Cabecera */
 .top { display: flex; align-items: center; gap: 1rem; padding: 0.85rem 1.25rem; }
-.sign {
-  padding: 0.3rem 1.1rem 0.4rem;
-  border-radius: 5px;
-  font-size: 1.75rem;
+.sign { display: flex; gap: 3px; padding: 4px; border-radius: 7px; background: var(--ranura); }
+.sign button {
+  padding: 0.4rem 0.95rem 0.5rem;
+  background: none;
+  color: #8b9a9c;
+  font-size: 1.375rem;
   font-weight: 700;
   line-height: 1.1;
-  white-space: nowrap;
-  background: #4a2c30;
-  color: #a9777a;
-  box-shadow: inset 0 0 0 3px var(--ranura), inset 0 2px 10px rgb(0 0 0 / 0.45);
 }
-.sign.lit {
-  background: var(--aire);
-  color: #fff;
-  box-shadow: inset 0 0 0 3px #ff7f78, 0 0 26px rgb(229 56 59 / 0.6);
-}
+.sign button:hover { color: var(--texto); }
+.sign [aria-pressed=true] { color: #fff; background: #c62f33; box-shadow: inset 0 0 0 2px #ec6a69; }
+.sign.lit [aria-pressed=true] { color: #10210f; background: var(--verde); box-shadow: inset 0 0 0 2px #b4e6b6, 0 0 22px rgb(123 196 127 / 0.5); }
 .status { flex: 1; font-size: 1.125rem; text-wrap: balance; }
-#queue { min-width: 6.6rem; padding-block: 0.65rem; }
+.top-action { display: grid; justify-items: center; gap: 0.2rem; }
+.top-action > :last-child { padding: 0.05rem 0.4rem; font-size: 0.9375rem; }
+#queue { min-width: 6.6rem; padding-block: 0.55rem; }
 #queue[aria-pressed=true] { background: var(--texto); color: var(--ranura); }
-.stop { padding: 0.65rem 1.4rem; font-size: 1.125rem; font-weight: 700; background: var(--ambar); color: var(--ranura); }
+.stop { padding: 0.45rem 1.25rem 0.5rem; font-size: 1.125rem; font-weight: 700; background: var(--ambar); color: var(--ranura); }
+#stop-shortcut.busy { color: var(--ambar); }
+.link { margin-left: 0.35rem; color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
 
 .notices { display: grid; gap: 1px; }
 .notice { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1.25rem; background: #594a26; }
@@ -362,6 +362,10 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .toast.error { background: #ffd9a0; }
 
 @media (max-width: 960px) {
+  /* Lo que se toca queda arriba y el estado pasa abajo, entero. */
+  .top { flex-wrap: wrap; gap: 0.4rem 1rem; }
+  .status { order: 1; flex: 1 0 100%; }
+  .sign { margin-right: auto; }
   .work { grid-template-columns: 180px minmax(0, 1fr); }
   .board-head button { padding-inline: 0.45rem; }
 }

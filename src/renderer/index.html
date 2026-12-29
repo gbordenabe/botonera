@@ -8,11 +8,19 @@
   </head>
   <body>
     <header class="top">
-      <div class="sign" id="sign">Al aire</div>
+      <div class="sign" id="sign" role="group" aria-label="Lo que escuchan tus amigos">
+        <button id="power-on" type="button" aria-pressed="false" title="Mandar tu voz y los sonidos por el cable">Encendido</button>
+        <button id="power-off" type="button" aria-pressed="true" title="No mandar nada: nadie te escucha">Apagado</button>
+      </div>
       <p class="status" id="status" role="status">Buscando dispositivos de audio…</p>
-      <button id="queue" type="button" aria-pressed="false" title="Prendido, cada sonido que toques espera a que termine el anterior."></button>
-      <button class="stop" id="stop-all" type="button">Cortar todo</button>
-      <button class="quiet" id="stop-shortcut" type="button"></button>
+      <div class="top-action">
+        <button id="queue" type="button" aria-pressed="false" aria-describedby="queue-hint" title="Prendido, cada sonido que toques espera a que termine el anterior."></button>
+        <p class="hint" id="queue-hint">Suenan de a uno, en orden</p>
+      </div>
+      <div class="top-action">
+        <button class="stop" id="stop-all" type="button">Detener audio actual</button>
+        <button class="quiet" id="stop-shortcut" type="button"><span data-keys></span> <span class="link">Cambiar</span></button>
+      </div>
     </header>
 
     <div class="notices" id="notices" aria-live="polite"></div>

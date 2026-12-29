@@ -1,4 +1,4 @@
-import { NO_CABLE } from './devices.js';
+import { CABLE_OFF, NO_CABLE } from './devices.js';
 import { $ } from './dialogs.js';
 
 const METERS = { mic: '#mic-meter', sounds: '#sounds-meter', monitor: '#monitor-meter', air: '#air-meter' };
@@ -40,7 +40,7 @@ export function createMixer({ engine, getSettings, change, rescan }) {
   for (const [key, [selector, listName]] of Object.entries(pickers)) {
     $(selector).addEventListener('change', ({ target }) => {
       if (target.value === '') return change({ [key]: null });
-      if (target.value === NO_CABLE) return change({ [key]: { id: NO_CABLE, label: '' } });
+      if (target.value === NO_CABLE) return change({ [key]: CABLE_OFF });
       const device = status[listName].find((item) => item.deviceId === target.value);
       return change({ [key]: device ? { id: device.deviceId, label: device.label } : getSettings()[key] });
     });
@@ -50,8 +50,10 @@ export function createMixer({ engine, getSettings, change, rescan }) {
   function options(automatic, list, saved, current) {
     const items = [['', automatic], ...list.map((device) => [device.deviceId, withoutUsbId(device.label)])];
     if (!saved) return [items, ''];
-    if (current) return [items, current.deviceId];
+    // Recién apagada o encendida, `current` todavía es el de antes.
     if (saved.id === NO_CABLE) return [items, NO_CABLE];
+    const device = current ?? list.find((item) => item.deviceId === saved.id);
+    if (device) return [items, device.deviceId];
     items.push([saved.id, `${withoutUsbId(saved.label)} (desconectado)`]);
     return [items, saved.id];
   }

@@ -76,7 +76,7 @@ test('arrastrar archivos los agrega y los que no sirven avisan sin frenar al res
   assert.equal(await page.locator('.board.dropping').count(), 0);
 });
 
-test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los frena', async (t) => {
+test('reproducir de nuevo reinicia, distintos se superponen y detener los frena', async (t) => {
   const { page } = await launch(t, newProfile(t));
   await useRealMonitor(page);
   await addFiles(page, [fixture('bocina.wav'), fixture('grillo.ogg')]);
@@ -137,7 +137,7 @@ test('en cola, cada sonido espera a que termine el anterior', async (t) => {
   const { app, page, problems, close } = await launch(t, profile);
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
   const key = (name) => pad(page, name).locator('.pad-key');
-  await page.click('#queue');
+  await page.getByRole('button', { name: 'En cola', description: 'Suenan de a uno, en orden' }).click();
   assert.equal(await page.getAttribute('#queue', 'aria-pressed'), 'true');
   // Todo lo que suena junto en algún momento: nunca tiene que haber dos.
   await page.evaluate(() => {
@@ -168,7 +168,7 @@ test('en cola, cada sonido espera a que termine el anterior', async (t) => {
   assert.equal(await again.page.getAttribute('#queue', 'aria-pressed'), 'true', 'el modo queda guardado');
 });
 
-test('cortar todo vacía la cola, apagarla deja salir a los que esperaban y «Solo yo» no espera', async (t) => {
+test('detener vacía la cola, apagarla deja salir a los que esperaban y «Solo yo» no espera', async (t) => {
   const { page } = await launch(t, newProfile(t));
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
   const key = (name) => pad(page, name).locator('.pad-key');
@@ -177,7 +177,7 @@ test('cortar todo vacía la cola, apagarla deja salir a los que esperaban y «So
   await key('risas').click();
   await pad(page, 'grillo').getByText('Solo yo').click();
   await waitPlaying(page, 'bocina,grillo');
-  await page.click('#stop-all');
+  await page.getByRole('button', { name: 'Detener audio actual' }).click();
   await page.waitForTimeout(400);
   assert.deepEqual(await playingNames(page), []);
   assert.deepEqual(await turns(page), {});
@@ -267,7 +267,7 @@ test('un ajuste hecho mientras se guarda otra cosa no se pierde', async (t) => {
   assert.equal(savedState(profile).settings.micMuted, true);
 });
 
-test('cortar todo también frena un sonido que todavía está cargando', async (t) => {
+test('detener también frena un sonido que todavía está cargando', async (t) => {
   const profile = newProfile(t);
   const first = await launch(t, profile);
   await addFiles(first.page, [fixture('risas.mp3')]);
