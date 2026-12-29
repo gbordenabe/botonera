@@ -1,27 +1,9 @@
 // El filtro de ruido actúa solo sobre el micrófono, antes de mezclarlo con los sonidos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { addFiles, fixture, pad } from './helpers.js';
-import { change, lit, notices, start, waitStatus } from './simulation.js';
-
-const VOICE = fs.readFileSync(fixture('voz.mp3')).toString('base64');
-
-/** Pone en el micrófono una voz grabada, golpes de teclado o silencio. */
-const speak = (page, what) => page.evaluate(async ({ kind, voice }) => {
-  let samples = new Float32Array(48000);
-  if (kind === 'voz') {
-    const bytes = Uint8Array.from(atob(voice), (char) => char.charCodeAt(0));
-    samples = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes.buffer)).getChannelData(0);
-  }
-  if (kind === 'teclado') {
-    // Una tecla cada 0,15 s: un golpe seco de ruido que se apaga en unos milisegundos.
-    samples = Float32Array.from({ length: 48000 * 1.5 }, (_, i) => (Math.random() - 0.5) * 0.8 * Math.exp(-(i % 7200) / 240));
-  }
-  window.simulation.speak(samples);
-}, { kind: what, voice: VOICE });
-
-const listen = (page, seconds) => page.evaluate((value) => window.simulation.listen(value), seconds);
+import { lit, notices } from './simulation.js';
+import { listen, onAir, speak } from './voice.js';
 
 /** Espera a que el medidor del micrófono marque fuerte (más de -30 dB). */
 const waitSound = (page) => page.waitForFunction(
@@ -38,14 +20,6 @@ async function waitSilence(page) {
     window.quietSince = level > 0.3 ? null : window.quietSince ?? performance.now();
     return window.quietSince !== null && performance.now() - window.quietSince > 500;
   }, null, { timeout: 10000 });
-}
-
-async function onAir(t, settings) {
-  const session = await start(t, settings);
-  if (!session.hasDigital) return session;
-  await change(session.page, { cable: true });
-  await waitStatus(session.page, 'salen por CABLE Input');
-  return session;
 }
 
 test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async (t) => {
@@ -79,31 +53,6 @@ test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async 
   assert.ok(Math.abs(before.sound - after.sound) < 1, `sonido: de ${before.sound} a ${after.sound} dB`);
   assert.equal(await lit(page), 1);
   assert.deepEqual(problems, []);
-});
-
-test('con la ventana minimizada, como al jugar, o cerrada con la X, la voz filtrada sale entera', async (t) => {
-  const { app, page, hasDigital } = await onAir(t, { noiseSuppression: true });
-  if (!hasDigital) return;
-  await speak(page, 'voz');
-  await page.waitForTimeout(400);
-  const levels = { visible: await listen(page, 8) };
-  // Otra vez visible, al final: si ahí también baja, es la computadora que no llega y no la ventana.
-  const steps = {
-    minimizada: ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize(),
-    cerrada: ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close(),
-    'visible otra vez': ({ app: self }) => self.emit('second-instance'),
-  };
-  for (const [name, step] of Object.entries(steps)) {
-    await app.evaluate(step);
-    await page.waitForTimeout(1000);
-    const shown = await app.evaluate(({ BrowserWindow }) => {
-      const [window] = BrowserWindow.getAllWindows();
-      return window.isVisible() && !window.isMinimized();
-    });
-    assert.equal(shown, name === 'visible otra vez', name);
-    levels[name] = await listen(page, 8);
-  }
-  for (const level of Object.values(levels)) assert.ok(Math.abs(levels.visible - level) < 1, JSON.stringify(levels));
 });
 
 test('prender y apagar varias veces queda como dice la casilla y no reabre el micrófono', async (t) => {
