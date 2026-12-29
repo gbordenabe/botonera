@@ -1,7 +1,7 @@
 // Reconoce cables virtuales y clasifica los dispositivos de audio del sistema.
 
 // Voicemeeter también es de VB-Audio, pero es un mezclador: lo que recibe suele salir por los parlantes.
-const CABLE = /VB-Audio ([\w-]+ )?Cable|\bCABLE(-[A-D])? (Input|Output|In\b)|BlackHole|Virtual Audio Cable/i;
+const CABLE = /VB-Audio ([\w-]+ )?Cable|\bCABLE(-[A-D])? (Input|Output|In\b)|\bVB-Cable\b|BlackHole|Virtual Audio Cable/i;
 const GENERIC_IDS = new Set(['default', 'communications']);
 
 const CABLES = {
@@ -19,9 +19,13 @@ const withoutPort = (label) => label.replace(/\((\d+)- /, '(');
 
 const driverName = (label) => /\((.+)\)$/.exec(label)?.[1] ?? label;
 
-/** Id de la entrada por donde sale lo que se manda al cable. Comparten el nombre del controlador. */
+/**
+ * Id de la entrada por donde sale lo que se manda al cable. En Mac las dos puntas se llaman igual.
+ * En Windows comparten el nombre del controlador.
+ */
 function otherEnd(cable, inputs) {
-  const match = inputs.find((d) => isCableLabel(d.label) && driverName(d.label) === driverName(cable.label));
+  const match = inputs.find((d) => isCableLabel(d.label) && d.label === cable.label)
+    ?? inputs.find((d) => isCableLabel(d.label) && driverName(d.label) === driverName(cable.label));
   return match?.deviceId ?? null;
 }
 

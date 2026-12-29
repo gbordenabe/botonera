@@ -45,6 +45,33 @@ test('cada cable conoce la otra punta, por donde se comprueba que el audio llega
   assert.deepEqual(classifyDevices(two).cables.map((d) => d.otherEnd), [null, 'bo', 'bh']);
 });
 
+const MAC = [
+  dev('audioinput', 'default', 'Default - MacBook Pro Microphone (Built-in)'),
+  dev('audioinput', 'i16', 'BlackHole 16ch (Virtual)'),
+  dev('audioinput', 'i2', 'BlackHole 2ch (Virtual)'),
+  dev('audioinput', 'ivb', 'VB-Cable (Virtual)'),
+  dev('audioinput', 'mic', 'MacBook Pro Microphone (Built-in)'),
+  dev('audiooutput', 'default', 'Default - MacBook Pro Speakers (Built-in)'),
+  dev('audiooutput', 'o2', 'BlackHole 2ch (Virtual)'),
+  dev('audiooutput', 'o16', 'BlackHole 16ch (Virtual)'),
+  dev('audiooutput', 'ovb', 'VB-Cable (Virtual)'),
+  dev('audiooutput', 'spk', 'MacBook Pro Speakers (Built-in)'),
+];
+
+test('en Mac todos los cables terminan en (Virtual), y cada uno encuentra su propia punta', () => {
+  assert.deepEqual(
+    classifyDevices(MAC).cables.map((d) => [d.deviceId, d.otherEnd]),
+    [['o2', 'i2'], ['o16', 'i16'], ['ovb', 'ivb']],
+  );
+});
+
+test('en Mac ningún cable se ofrece como micrófono ni como monitor', () => {
+  const { mics, monitors, defaultMic } = classifyDevices(MAC);
+  assert.deepEqual(mics.map((d) => d.deviceId), ['mic']);
+  assert.deepEqual(monitors.map((d) => d.deviceId), ['spk']);
+  assert.equal(defaultMic.deviceId, 'mic');
+});
+
 test('la salida del cable y las entradas genéricas no se ofrecen como micrófono', () => {
   assert.deepEqual(classifyDevices(REAL).mics.map((d) => d.deviceId), ['m1']);
 });

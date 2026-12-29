@@ -34,6 +34,7 @@ const LABELS = {
   PageDown: 'Av Pág',
   Insert: 'Insert',
 };
+const MAC_LABELS = { Ctrl: 'Control', Alt: 'Option' };
 const COMMON_USE = {
   A: 'seleccionar todo',
   C: 'copiar',
@@ -58,21 +59,31 @@ const isFunctionKey = (key) => /^F([1-9]|1[0-9]|2[0-4])$/.test(key);
 const isNumpad = (key) => /^num([0-9]|dec|add|sub|mult|div)$/.test(key);
 const isPlainKey = (key) => /^[A-Z0-9]$/.test(key) || Object.values(NAVIGATION).includes(key);
 
-/** Devuelve por qué no se puede usar la combinación, o null si sirve. */
-function problemWith(mods, key) {
+/** Los modificadores que se pueden pedir, con el nombre que tienen en el teclado. */
+export const modifierNames = (mac) => (mac ? 'Control u Option' : 'Ctrl o Alt');
+
+/** Devuelve por qué no se puede usar la combinación, o null si sirve. Las reglas son las mismas en los dos sistemas. */
+function problemWith(mods, key, mac) {
+  const closesWindows = key === 'F4' && mods.includes('Alt');
+  if (mac && (key === 'F12' || closesWindows)) return 'Esa combinación no se puede usar. Probá con otra.';
   if (key === 'F12') return 'Windows reserva F12. Probá con otra tecla.';
-  if (key === 'F4' && mods.includes('Alt')) return 'Alt + F4 cierra ventanas. Probá con otra combinación.';
+  if (closesWindows) return 'Alt + F4 cierra ventanas. Probá con otra combinación.';
   if (isNumpad(key) && mods.includes('Shift')) {
-    return 'Shift cambia lo que hace el teclado numérico. Usalo solo, o con Ctrl o Alt.';
+    return `Shift cambia lo que hace el teclado numérico. Usalo solo, o con ${modifierNames(mac)}.`;
   }
   if (isPlainKey(key) && !mods.includes('Ctrl') && !mods.includes('Alt')) {
-    return 'Sumale Ctrl o Alt. Solo las teclas F y el teclado numérico pueden ir sin modificador.';
+    return `Sumale ${modifierNames(mac)}. Solo las teclas F y el teclado numérico pueden ir sin modificador.`;
   }
   return null;
 }
 
-function warningFor(mods, key) {
+function warningFor(mods, key, mac) {
+  if (mac && isFunctionKey(key)) return 'Si tu teclado usa las teclas F para brillo y volumen, apretala junto con fn.';
   if (!/^[A-Z0-9]$/.test(key)) return undefined;
+  if (mac) {
+    return mods.includes('Ctrl') ? undefined
+      : 'Option escribe símbolos: puede que no puedas escribir el de esa tecla (por ejemplo, @).';
+  }
   if (mods.includes('Ctrl') && mods.includes('Alt')) {
     return 'Ctrl + Alt equivale a AltGr: puede que no puedas escribir el símbolo de esa tecla (por ejemplo, @).';
   }
@@ -82,16 +93,25 @@ function warningFor(mods, key) {
   return undefined;
 }
 
-export function fromKeyEvent({ code, ctrlKey, altKey, shiftKey, metaKey }) {
+/** `mac` solo cambia los textos: el atajo que se guarda es igual en los dos sistemas. */
+export function fromKeyEvent({ code, ctrlKey, altKey, shiftKey, metaKey }, mac = false) {
   if (MODIFIER_CODES.test(code)) return { status: 'incomplete' };
-  if (metaKey) return { status: 'invalid', reason: 'La tecla Windows no se puede usar en atajos.' };
+  if (metaKey) return { status: 'invalid', reason: `La tecla ${mac ? 'Comando' : 'Windows'} no se puede usar en atajos.` };
   const key = keyFromCode(code);
   if (!key) return { status: 'invalid', reason: 'Esa tecla no se puede usar en atajos.' };
   const pressed = { Ctrl: ctrlKey, Alt: altKey, Shift: shiftKey };
   const mods = MODIFIERS.filter((name) => pressed[name]);
-  const reason = problemWith(mods, key);
+  const reason = problemWith(mods, key, mac);
   if (reason) return { status: 'invalid', reason };
-  return { status: 'ok', accelerator: [...mods, key].join('+'), warning: warningFor(mods, key) };
+  return { status: 'ok', accelerator: [...mods, key].join('+'), warning: warningFor(mods, key, mac) };
+}
+
+/** Por qué el sistema no dejó registrar un atajo válido. */
+export function takenReason(accelerator, mac = false) {
+  if (!mac) return 'Ese atajo lo tiene ocupado otro programa o Windows.';
+  // Desde macOS 15, algunas versiones rechazan los atajos que solo llevan Option.
+  const onlyOption = accelerator.includes('Alt+') && !accelerator.includes('Ctrl+');
+  return onlyOption ? 'macOS no deja usar ese atajo. Sumale Control.' : 'Ese atajo lo tiene ocupado otro programa o macOS.';
 }
 
 export function isValidAccelerator(value) {
@@ -105,9 +125,9 @@ export function isValidAccelerator(value) {
   return problemWith(parts, key) === null;
 }
 
-export function acceleratorLabel(accelerator) {
+export function acceleratorLabel(accelerator, mac = false) {
   return accelerator
     .split('+')
-    .map((part) => LABELS[part] ?? part.replace(/^num([0-9])$/, 'Num $1'))
+    .map((part) => (mac && MAC_LABELS[part]) || (LABELS[part] ?? part.replace(/^num([0-9])$/, 'Num $1')))
     .join(' + ');
 }
