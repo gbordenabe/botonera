@@ -109,6 +109,57 @@ test('el atajo se pone desde el pad y no se repite entre tableros', async (t) =>
   await page.waitForFunction(() => /ya lo usa «bocina»/.test(document.querySelector('#shortcut-dialog .hint').textContent));
 });
 
+test('la ventana Atajos junta todos, y desde ahí se cambia también el de detener', async (t) => {
+  const profile = newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' });
+  const { app, page, problems } = await launch(t, profile);
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
+  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
+  await page.click('#shortcut-dialog [data-cancel]');
+
+  await button(page, 'Atajos').click();
+  const dialog = page.locator('#shortcuts-dialog');
+  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'risas']);
+  const row = (name) => dialog.locator('li').filter({ hasText: name });
+  const capturing = () => dialog.locator('li:has(.capturing) strong').allTextContents();
+  await row('Detener').getByRole('button', { name: /^Cambiar/ }).click();
+  assert.deepEqual(await capturing(), ['Detener audio actual']);
+  // De a una: si no, la misma combinación iría a las dos.
+  await row('risas').getByRole('button', { name: /^Cambiar/ }).click();
+  await page.waitForFunction(() => document.querySelector('li:has(.capturing)').textContent.includes('risas'));
+  assert.deepEqual(await capturing(), ['risas']);
+  await row('Detener').getByRole('button', { name: /^Cambiar/ }).click();
+  await page.waitForFunction(() => document.querySelector('li:has(.capturing)').textContent.includes('Detener'));
+  await page.keyboard.press('Control+Alt+Shift+F8');
+  await page.waitForFunction(() => /F8/.test(document.querySelector('#shortcuts-dialog .shortcut-value').textContent));
+  assert.deepEqual([await registered(app, 'Ctrl+Alt+Shift+F5'), await registered(app, 'Ctrl+Alt+Shift+F8')], [false, true]);
+  assert.equal(savedState(profile).settings.stopShortcut, 'Ctrl+Alt+Shift+F8');
+
+  await row('risas').getByRole('button', { name: /^Cambiar/ }).click();
+  await page.keyboard.press('Control+Alt+Shift+F8');
+  await row('risas').getByText('ya lo usa «Detener audio actual»').waitFor();
+  await row('risas').getByRole('button', { name: /^Quitar/ }).click();
+  await row('risas').getByText('Sin atajo').waitFor();
+  assert.equal(await registered(app, 'Ctrl+Alt+Shift+F7'), false);
+  await dialog.getByRole('button', { name: 'Listo' }).click();
+
+  // También se llega desde la tecla que está debajo de Detener.
+  assert.match(await page.textContent('#stop-shortcut'), /F8/);
+  await page.click('#stop-shortcut');
+  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual']);
+  assert.deepEqual(problems, []);
+});
+
+test('un atajo ocupado por otro programa se ve en la ventana Atajos', async (t) => {
+  const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
+  await app.evaluate(({ globalShortcut }) => {
+    globalShortcut.register = () => false;
+  });
+  await newBoard(page, 'Otro');
+  await page.click('#stop-shortcut');
+  await page.locator('#shortcuts-dialog').getByText('Lo tiene ocupado otro programa').waitFor();
+});
+
 test('elegir varios: el clic marca en vez de sonar, y se borran juntos con una sola confirmación', async (t) => {
   const { page, profile, problems } = await collection(t);
   const key = (name) => pad(page, name).locator('.pad-key');

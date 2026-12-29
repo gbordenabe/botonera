@@ -62,7 +62,8 @@ export function toast(message, kind = 'info') {
 function released(code) {
   return new Promise((resolve) => {
     const done = (event) => {
-      if (event.type === 'keyup' && event.code !== code) return;
+      // En Mac, con Cmd apretado no llega el aviso de que se soltó la otra tecla: vale el de Cmd.
+      if (event.type === 'keyup' && event.code !== code && event.key !== 'Meta') return;
       window.removeEventListener('keyup', done, true);
       window.removeEventListener('blur', done);
       resolve();
@@ -72,11 +73,15 @@ function released(code) {
   });
 }
 
+/** Deja de esperar teclas en el campo que las esté esperando: hay una sola captura a la vez. */
+let stopCapturing = null;
+
 /**
  * Campo para ver, cambiar y quitar un atajo.
- * `save(shortcut)` guarda y lanza un error con el motivo si no se puede usar.
+ * `save(shortcut)` guarda y lanza un error con el motivo si no se puede usar. `isBusy()` dice si lo
+ * tiene tomado otro programa. `name` es de qué es el atajo, para distinguirlo cuando hay varios.
  */
-export function mountShortcutField(root, { current, save }) {
+export function mountShortcutField(root, { current, save, isBusy, name }) {
   const shown = document.createElement('span');
   const change = document.createElement('button');
   const clear = document.createElement('button');
@@ -98,14 +103,18 @@ export function mountShortcutField(root, { current, save }) {
     shown.textContent = capturing ? 'Apretá la combinación…' : shortcut ? shortcutLabel(shortcut) : 'Sin atajo';
     change.textContent = capturing ? 'Cancelar' : shortcut ? 'Cambiar' : 'Poner atajo';
     clear.hidden = capturing || !shortcut;
+    for (const button of [change, clear]) button.setAttribute('aria-label', `${button.textContent}: ${name}`);
     root.classList.toggle('capturing', capturing);
-    message.classList.toggle('error', isError);
-    message.textContent = note;
+    const taken = !capturing && !note && isBusy();
+    message.classList.toggle('error', isError || taken);
+    message.textContent = taken ? 'Lo tiene ocupado otro programa. Elegí otra combinación.' : note;
   }
 
   // Los atajos globales se pausan al capturar: si no, el sistema se queda con la tecla y no llega acá.
   async function capture(active) {
     if (capturing === active) return;
+    if (active) await stopCapturing?.();
+    stopCapturing = active ? cancel : null;
     capturing = active;
     const listen = active ? 'addEventListener' : 'removeEventListener';
     window[listen]('keydown', onKey, true);
@@ -147,7 +156,9 @@ export function mountShortcutField(root, { current, save }) {
   change.addEventListener('click', async () => {
     if (capturing) return void cancel();
     await capture(true);
-    render(`Usá ${modifierNames(onMac)} con una tecla. Las teclas F y el teclado numérico pueden ir solos.`);
+    // Las que macOS se guarda para sí ni siquiera llegan a la ventana.
+    const reserved = onMac ? ' Si la apretás y no pasa nada, la usa macOS: probá otra.' : '';
+    render(`Usá ${modifierNames(onMac)} con una tecla. Las teclas F y el teclado numérico pueden ir solos.${reserved}`);
   });
   clear.addEventListener('click', () => store(null, ''));
   render();

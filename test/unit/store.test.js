@@ -133,7 +133,7 @@ test('ids inexistentes dan error', (t) => {
   assert.throws(() => store.activateBoard(ghost));
 });
 
-test('atajo repetido: choca con cualquier tablero y con cortar todo, no con un archivado', (t) => {
+test('atajo repetido: choca con cualquier tablero y con el de detener, no con un archivado', (t) => {
   const store = openStore(tempDir(t));
   const a = store.createBoard('A');
   const one = store.addSound(a.id, wav);
@@ -143,7 +143,7 @@ test('atajo repetido: choca con cualquier tablero y con cortar todo, no con un a
   assert.equal(store.shortcutOwner('Ctrl+1', two.id), 'Gol');
   assert.equal(store.shortcutOwner('Ctrl+1', one.id), null);
   assert.equal(store.shortcutOwner('Ctrl+1', 'stop'), 'Gol');
-  assert.equal(store.shortcutOwner('Ctrl+Shift+F9', two.id), 'Cortar todo');
+  assert.equal(store.shortcutOwner(store.state.settings.stopShortcut, two.id), 'Detener audio actual');
   store.updateSounds([one.id], { archived: true });
   assert.equal(store.shortcutOwner('Ctrl+1', two.id), null);
   assert.equal(store.shortcutOwner('Ctrl+1', 'stop'), null);

@@ -24,6 +24,7 @@
         <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
         <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
         <div class="share">
+          <button class="quiet" id="shortcuts" type="button" title="Ver y cambiar todas las teclas en un solo lugar.">Atajos</button>
           <button class="quiet" id="import-packs" type="button" title="Sumar los sonidos de un .zip. Los que ya tenés no se repiten.">Importar</button>
           <button class="quiet" id="export-all" type="button" title="Guardar todos tus sonidos en un .zip para pasárselos a otra persona.">Exportar todo</button>
           <input id="pack-input" type="file" multiple hidden accept=".zip">
@@ -129,6 +130,13 @@
     <dialog id="shortcut-dialog">
       <h2></h2>
       <div data-shortcut></div>
+      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
+    </dialog>
+
+    <dialog id="shortcuts-dialog">
+      <h2>Atajos</h2>
+      <p class="hint">Andan aunque estés en otro programa. Para ponerle uno a un sonido, tocá «Atajo» debajo de él.</p>
+      <ul class="shortcut-list" data-list></ul>
       <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 

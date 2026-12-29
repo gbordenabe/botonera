@@ -125,7 +125,8 @@ async function start() {
     defaultPath: 'Sonidos de Botonera.zip',
     filters: [{ name: 'Archivo .zip', extensions: ['zip'] }],
   });
-  registerIpc({ origin: ORIGIN, store, shortcuts, choosePackFile });
+  const ignoreMenu = (ignore) => window?.webContents.setIgnoreMenuShortcuts(ignore);
+  registerIpc({ origin: ORIGIN, store, shortcuts, choosePackFile, ignoreMenu });
   createWindow();
 }
 

@@ -1,11 +1,12 @@
 // Todo lo que llega por IPC o se lee del disco pasa por acá antes de usarse.
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
-  COLORS, DEFAULT_STOP_SHORTCUT, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
+  COLORS, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { detectFormat } from '../shared/signature.js';
 
+const onMac = process.platform === 'darwin';
 const MAX_SELECTED = 10000;
 const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -47,7 +48,7 @@ export function asName(value) {
 }
 
 export function asShortcut(value) {
-  check(value === null || isValidAccelerator(value), 'Atajo inválido');
+  check(value === null || isValidAccelerator(value, onMac), 'Atajo inválido');
   return value;
 }
 
@@ -98,7 +99,7 @@ const SOUND = {
   archived: asBoolean,
 };
 
-export const defaultSettings = () => ({
+export const defaultSettings = (mac = onMac) => ({
   mic: null,
   cable: null,
   monitor: null,
@@ -108,7 +109,8 @@ export const defaultSettings = () => ({
   micMuted: false,
   noiseSuppression: false,
   queueSounds: false,
-  stopShortcut: DEFAULT_STOP_SHORTCUT,
+  // En los teclados de Mac, las teclas F necesitan fn.
+  stopShortcut: mac ? 'Cmd+Shift+0' : 'Ctrl+Shift+F9',
 });
 
 function asPatch(value, fields) {

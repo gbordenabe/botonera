@@ -1,5 +1,5 @@
 import * as library from '../shared/library.js';
-import { COLORS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
+import { COLORS, MAX_PRELOAD_SECONDS, STOP_NAME } from '../shared/limits.js';
 import { createQueue } from '../shared/queue.js';
 import { shadeOf } from '../shared/split.js';
 import { AudioEngine } from './audio-engine.js';
@@ -335,18 +335,39 @@ async function archiveSounds(ids, archived) {
   return true;
 }
 
-async function editShortcut(title, field) {
-  const dialog = $('#shortcut-dialog');
-  $('h2', dialog).textContent = title;
-  const mounted = mountShortcutField($('[data-shortcut]', dialog), field);
-  await openDialog(dialog);
-  await mounted.close();
+/** Campo del atajo de un sonido, o el de 'stop'. */
+function shortcutField(target) {
+  const current = () => (target === 'stop' ? state.settings.stopShortcut : findSound(target)?.shortcut);
+  return {
+    name: target === 'stop' ? STOP_NAME : findSound(target).name,
+    current,
+    isBusy: () => state.busyShortcuts.includes(current()),
+    save: async (shortcut) => update(await api.setShortcut(target, shortcut)),
+  };
 }
 
-const shortcutField = (id) => ({
-  current: () => findSound(id)?.shortcut,
-  save: async (shortcut) => update(await api.setShortcut(id, shortcut)),
-});
+async function editShortcut(id) {
+  const dialog = $('#shortcut-dialog');
+  $('h2', dialog).textContent = `Atajo de «${findSound(id).name}»`;
+  const field = mountShortcutField($('[data-shortcut]', dialog), shortcutField(id));
+  await openDialog(dialog);
+  await field.close();
+}
+
+/** Todos los atajos juntos: el de detener y los de los sonidos que tienen uno. */
+async function openShortcuts() {
+  const dialog = $('#shortcuts-dialog');
+  const withShortcut = library.liveSounds(state).filter((sound) => sound.shortcut).map((sound) => sound.id);
+  const mounted = [];
+  $('[data-list]', dialog).replaceChildren(...['stop', ...withShortcut].map((target) => {
+    const field = shortcutField(target);
+    const root = element('div');
+    mounted.push(mountShortcutField(root, field));
+    return element('li', {}, element('strong', { text: field.name }), root);
+  }));
+  await openDialog(dialog);
+  await Promise.all(mounted.map((field) => field.close()));
+}
 
 const pads = createPads({
   getState: () => state,
@@ -356,7 +377,7 @@ const pads = createPads({
   play: trigger,
   edit: editSound,
   async editShortcut(id) {
-    await editShortcut(`Atajo de «${findSound(id).name}»`, shortcutField(id));
+    await editShortcut(id);
     $(`[data-key="shortcut-${id}"]`)?.focus();
   },
   actions: {
@@ -397,7 +418,7 @@ async function editSound(id) {
       return input;
     }),
   );
-  const field = mountShortcutField($('[data-shortcut]', dialog), shortcutField(id));
+  const shortcut = mountShortcutField($('[data-shortcut]', dialog), shortcutField(id));
   $('[data-delete]', dialog).onclick = async () => {
     if (await removeSounds([id])) dialog.close('');
   };
@@ -406,7 +427,7 @@ async function editSound(id) {
   };
 
   await openDialog(dialog);
-  await field.close();
+  await shortcut.close();
   $(`[data-key="edit-${id}"]`)?.focus();
 }
 
@@ -450,7 +471,7 @@ function renderStopShortcut() {
   const busy = state.busyShortcuts.includes(stopShortcut);
   const label = stopShortcut ? shortcutLabel(stopShortcut) : 'Poner atajo';
   $('#stop-shortcut').textContent = busy ? `${label} (ocupado)` : label;
-  $('#stop-shortcut').title = busy ? 'Otro programa está usando este atajo. Cambialo.' : 'Cambiar el atajo para cortar todo';
+  $('#stop-shortcut').title = busy ? 'Otro programa está usando este atajo. Cambialo.' : 'Cambiar los atajos';
 }
 
 function render() {
@@ -471,10 +492,7 @@ $('#queue').addEventListener('click', () => {
   changeSettings({ queueSounds: !state.settings.queueSounds });
   drawQueue();
 });
-$('#stop-shortcut').addEventListener('click', () => editShortcut('Atajo para cortar todo', {
-  current: () => state.settings.stopShortcut,
-  save: async (shortcut) => update(await api.setShortcut('stop', shortcut)),
-}));
+for (const id of ['#stop-shortcut', '#shortcuts']) $(id).addEventListener('click', openShortcuts);
 api.onShortcut((target) => (target === 'stop' ? stopAll() : trigger(target)));
 
 $('#favorites-tab').addEventListener('click', () => run(() => api.showView('favorites')));

@@ -1,7 +1,7 @@
 import { liveSounds } from '../shared/library.js';
 
 /**
- * Mantiene registrados en el sistema los atajos de todos los sonidos y el de cortar todo.
+ * Mantiene registrados en el sistema los atajos de todos los sonidos y el de detenerlos.
  * `system` es globalShortcut de Electron. `onTrigger` recibe el id del sonido o 'stop'.
  */
 export function createShortcuts(system, onTrigger) {

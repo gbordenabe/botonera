@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { allSounds, liveSounds, nextColor } from '../shared/library.js';
+import { STOP_NAME } from '../shared/limits.js';
 import { closeEmptyArchive, defaultSettings, normalizeState } from './validate.js';
 
 const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
@@ -104,7 +105,7 @@ export function openStore(dir) {
 
   /** Nombre de lo que ya usa ese atajo, o null. `target` es el id del sonido o 'stop'. */
   function shortcutOwner(shortcut, target, from = state) {
-    if (target !== 'stop' && from.settings.stopShortcut === shortcut) return 'Cortar todo';
+    if (target !== 'stop' && from.settings.stopShortcut === shortcut) return STOP_NAME;
     return liveSounds(from).find((sound) => sound.id !== target && sound.shortcut === shortcut)?.name ?? null;
   }
 

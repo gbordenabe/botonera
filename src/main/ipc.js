@@ -7,8 +7,11 @@ import {
   asBoolean, asId, asIds, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
 } from './validate.js';
 
-/** `choosePackFile` le pregunta a la persona dónde guardar un .zip. */
-export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
+/**
+ * `choosePackFile` le pregunta a la persona dónde guardar un .zip. `ignoreMenu(sí o no)` apaga las
+ * teclas del menú de la app, que solo existe en Mac.
+ */
+export function registerIpc({ origin, store, shortcuts, choosePackFile, ignoreMenu }) {
   const snapshot = () => ({
     boards: store.state.boards,
     activeBoardId: store.state.activeBoardId,
@@ -39,9 +42,16 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
     });
   }
 
+  /** Mientras se elige un atajo, ninguna combinación tiene que hacer otra cosa: ni sonar ni cerrar la app. */
+  function capture(active) {
+    if (active) shortcuts.suspend();
+    else shortcuts.resume();
+    ignoreMenu(active);
+  }
+
   handle('state:get', () => {
-    // Si la interfaz se recargó mientras capturaba un atajo, los globales quedaron suspendidos.
-    shortcuts.resume();
+    // La interfaz se pudo recargar mientras se elegía un atajo.
+    capture(false);
     return { ...snapshot(), notice: store.notice, cable: cableInfo(process.platform) };
   });
   handle('settings:update', (patch) => store.updateSettings(asSettingsPatch(patch)));
@@ -102,7 +112,7 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
     return snapshot();
   });
 
-  handle('shortcut:capture', (active) => (asBoolean(active) ? shortcuts.suspend() : shortcuts.resume()));
+  handle('shortcut:capture', (active) => capture(asBoolean(active)));
   mutate('shortcut:set', (target, value) => {
     const shortcut = asShortcut(value);
     const id = target === 'stop' ? target : asId(target);

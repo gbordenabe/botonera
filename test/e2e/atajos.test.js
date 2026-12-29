@@ -51,7 +51,7 @@ test('atajos globales con un juego adelante y la app minimizada', { skip }, asyn
   await assign(page, 'gol', 'KeyG');
   assert.match(await message(page), /Ctrl o Alt/);
   await page.keyboard.press('Control+Shift+F9');
-  await page.waitForFunction(() => /ya lo usa «Cortar todo»/.test(document.querySelector('#sound-dialog .hint').textContent));
+  await page.waitForFunction(() => /ya lo usa «Detener audio actual»/.test(document.querySelector('#sound-dialog .hint').textContent));
   await closeEditor(page);
 
   await t.test('disparan sin que la tecla llegue al juego', async () => {

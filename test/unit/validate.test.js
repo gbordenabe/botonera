@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { asId, asIds, asName, asSettingsPatch, asSoundPatch, asSoundImport, asView, normalizeState } from '../../src/main/validate.js';
+import {
+  asId, asIds, asName, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings, normalizeState,
+} from '../../src/main/validate.js';
+import { isValidAccelerator } from '../../src/shared/accelerator.js';
 
 const ID = '3f0e8a52-6f0f-4a5e-9f5e-0d6a1f0c1b2a';
 const bytes = (head) => Uint8Array.from([...head].map((c) => c.charCodeAt(0)).concat(Array(20).fill(0)));
@@ -101,10 +104,17 @@ test('estado en disco: completa lo que falta y descarta lo que no sirve', () => 
   assert.deepEqual([odd.color, odd.volume, odd.shortcut], ['amarillo', 1, null]);
   assert.equal(state.settings.micVolume, 1);
   assert.equal(state.settings.monitorVolume, 0.3);
-  assert.equal(state.settings.stopShortcut, 'Ctrl+Shift+F9');
+  assert.equal(state.settings.stopShortcut, defaultSettings().stopShortcut);
   // Datos de una versión anterior: no tienen estos campos.
   assert.equal(state.view, 'board');
   assert.deepEqual([odd.favorite, odd.archived, odd.shade], [false, false, 0]);
+});
+
+test('el atajo de fábrica para detener se puede usar en cada sistema', () => {
+  assert.equal(defaultSettings(false).stopShortcut, 'Ctrl+Shift+F9');
+  // En Mac, F9 necesita fn, y el modificador de siempre es Cmd.
+  assert.equal(defaultSettings(true).stopShortcut, 'Cmd+Shift+0');
+  for (const mac of [true, false]) assert.equal(isValidAccelerator(defaultSettings(mac).stopShortcut, mac), true);
 });
 
 test('estado en disco: un atajo repetido queda en el tablero abierto, y Archivados vacío no se abre', () => {
@@ -115,7 +125,7 @@ test('estado en disco: un atajo repetido queda en el tablero abierto, y Archivad
     activeBoardId: uuid(6),
     boards: [
       { id: uuid(5), name: 'Uno', sounds: [sound(1), sound(2, { archived: 'sí' })] },
-      { id: uuid(6), name: 'Dos', sounds: [sound(3), sound(4, { shortcut: 'Ctrl+Shift+F9', favorite: true })] },
+      { id: uuid(6), name: 'Dos', sounds: [sound(3), sound(4, { shortcut: defaultSettings().stopShortcut, favorite: true })] },
     ],
   });
   assert.deepEqual(state.boards.flatMap((board) => board.sounds).map((item) => item.shortcut), [null, null, 'Ctrl+1', null]);

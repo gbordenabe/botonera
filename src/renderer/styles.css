@@ -281,6 +281,12 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .shortcut-field .hint.error { color: #ffc46b; }
 .shortcut-value { padding: 0.4rem 0.6rem; border-radius: 4px; background: var(--ranura); font-weight: 600; }
 .capturing .shortcut-value { background: var(--ambar); color: var(--ranura); }
+#shortcuts-dialog { width: min(520px, 92vw); }
+.shortcut-list { display: grid; gap: 0.9rem; max-height: 52vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }
+.shortcut-list li { display: grid; gap: 0.3rem; }
+.shortcut-list strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shortcut-list .hint { min-height: 0; }
+.shortcut-list .hint:empty { display: none; }
 
 /* Editor de recorte */
 .overview, .wave { position: relative; border-radius: 4px; background: var(--ranura); touch-action: none; }
