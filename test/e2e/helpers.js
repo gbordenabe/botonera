@@ -63,6 +63,18 @@ export async function launch(t, profile, { args = [], executablePath = process.e
   };
   onEnd(t, close);
   const page = await app.firstWindow();
+  // El mouse de verdad, si pasa por encima, suelta el botón que la prueba tiene apretado.
+  await app.evaluate(({ BrowserWindow }) => {
+    const [window] = BrowserWindow.getAllWindows();
+    window.setIgnoreMouseEvents(true);
+    window.webContents.on('render-process-gone', (_, details) => {
+      globalThis.crash = details;
+    });
+  });
+  page.on('crash', async () => {
+    const details = await app.evaluate(() => globalThis.crash).catch(() => null);
+    t.diagnostic(`Se cayó la interfaz: ${JSON.stringify(details)}`);
+  });
   page.setDefaultTimeout(6000);
   const problems = [];
   page.on('pageerror', (error) => problems.push(error.message));
