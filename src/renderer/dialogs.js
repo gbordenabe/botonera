@@ -1,6 +1,9 @@
-import { acceleratorLabel, fromKeyEvent } from '../shared/accelerator.js';
+import { acceleratorLabel, fromKeyEvent, modifierNames } from '../shared/accelerator.js';
 
-export const $ = (selector, root = document) => root.querySelector(selector);
+export const onMac = navigator.platform.startsWith('Mac');
+export const shortcutLabel = (accelerator) => acceleratorLabel(accelerator, onMac);
+
+export const $ =(selector, root = document) => root.querySelector(selector);
 
 export function element(tag, { className = '', text = '', ...props } = {}, ...children) {
   const node = Object.assign(document.createElement(tag), { className, ...props });
@@ -92,7 +95,7 @@ export function mountShortcutField(root, { current, save }) {
 
   function render(note = '', isError = false) {
     const shortcut = current();
-    shown.textContent = capturing ? 'Apretá la combinación…' : shortcut ? acceleratorLabel(shortcut) : 'Sin atajo';
+    shown.textContent = capturing ? 'Apretá la combinación…' : shortcut ? shortcutLabel(shortcut) : 'Sin atajo';
     change.textContent = capturing ? 'Cancelar' : shortcut ? 'Cambiar' : 'Poner atajo';
     clear.hidden = capturing || !shortcut;
     root.classList.toggle('capturing', capturing);
@@ -100,7 +103,7 @@ export function mountShortcutField(root, { current, save }) {
     message.textContent = note;
   }
 
-  // Los atajos globales se pausan al capturar: si no, Windows se queda con la tecla y no llega acá.
+  // Los atajos globales se pausan al capturar: si no, el sistema se queda con la tecla y no llega acá.
   async function capture(active) {
     if (capturing === active) return;
     capturing = active;
@@ -129,7 +132,7 @@ export function mountShortcutField(root, { current, save }) {
     event.stopPropagation();
     if (event.repeat || releasing) return;
     if (event.key === 'Escape') return void cancel();
-    const result = fromKeyEvent(event);
+    const result = fromKeyEvent(event, onMac);
     if (result.status === 'incomplete') return;
     if (result.status === 'invalid') return void render(result.reason, true);
     // Con la tecla todavía apretada, el atajo recién registrado se dispararía solo.
@@ -137,14 +140,14 @@ export function mountShortcutField(root, { current, save }) {
     await released(event.code);
     releasing = false;
     await capture(false);
-    const numpad = /num[0-9a-z]+$/.test(result.accelerator) ? 'El teclado numérico anda con Bloq Num activado.' : '';
-    await store(result.accelerator, result.warning ?? numpad);
+    const needsNumLock = !onMac && /num[0-9a-z]+$/.test(result.accelerator);
+    await store(result.accelerator, result.warning ?? (needsNumLock ? 'El teclado numérico anda con Bloq Num activado.' : ''));
   }
 
   change.addEventListener('click', async () => {
     if (capturing) return void cancel();
     await capture(true);
-    render('Usá Ctrl o Alt con una tecla. Las teclas F y el teclado numérico pueden ir solos.');
+    render(`Usá ${modifierNames(onMac)} con una tecla. Las teclas F y el teclado numérico pueden ir solos.`);
   });
   clear.addEventListener('click', () => store(null, ''));
   render();

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cableInfo } from '../../src/shared/cable.js';
 import { addFiles, fixture, launch, meter, newProfile, pad } from './helpers.js';
 import { change, launchSimulated, lit, notices, start, waitStatus } from './simulation.js';
 
@@ -13,8 +14,9 @@ test('sin cable el aire queda mudo, se avisa y no se ofrece ninguna salida real'
   const { page, problems } = await launchSimulated(t);
   assert.deepEqual(await sinks(page), [{ sink: 'none', state: 'running' }, { sink: '', state: 'running' }]);
   assert.equal(await lit(page), 0);
-  assert.match(await notices(page), /VB-CABLE/);
-  assert.equal(await page.getByRole('button', { name: 'Descargar VB-CABLE' }).count(), 1);
+  const { name } = cableInfo(process.platform);
+  assert.ok((await notices(page)).includes(name));
+  assert.equal(await page.getByRole('button', { name: `Descargar ${name}` }).count(), 1);
   assert.deepEqual(
     await page.locator('#cable-select option').allTextContents(),
     ['No hay ningún cable instalado', 'Apagada: no mandar nada'],
@@ -118,6 +120,18 @@ test('un micrófono ocupado se retoma solo cuando se libera, sin tocar la ventan
     () => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) > 0, null, { timeout: 15000 },
   );
   assert.doesNotMatch(await notices(page), /micrófono/i);
+});
+
+test('sin permiso de micrófono lo dice, y no le echa la culpa al cable', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await change(page, { micDenied: true, micOut: true });
+  await page.waitForFunction(() => /micrófono/i.test(document.querySelector('#notices').textContent));
+  // Para comprobar el cable hay que escuchar la otra punta, y eso también necesita el permiso.
+  await change(page, { micOut: false, cable: true });
+  await page.waitForFunction(() => /no me deja usar el micrófono/.test(document.querySelector('#notices').textContent));
+  assert.doesNotMatch(await notices(page), /otro programa|no llega/);
+  assert.equal(await lit(page), 0);
 });
 
 test('si se traba solo el monitor, lo que escuchan los amigos no se corta', async (t) => {

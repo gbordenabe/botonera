@@ -98,7 +98,10 @@ test('el atajo se pone desde el pad y no se repite entre tableros', async (t) =>
   assert.match(await page.textContent('#shortcut-dialog h2'), /bocina/);
   await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F8'));
   await page.click('#shortcut-dialog [data-cancel]');
-  assert.equal(await pad(page, 'bocina').locator('.pad-shortcut').textContent(), 'Ctrl + Alt + Shift + F8');
+  assert.equal(
+    await pad(page, 'bocina').locator('.pad-shortcut').textContent(),
+    process.platform === 'darwin' ? 'Control + Option + Shift + F8' : 'Ctrl + Alt + Shift + F8',
+  );
   await button(page, 'Otro').click();
   await waitForPads(page, 1);
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F8'), true);
@@ -136,7 +139,7 @@ test('elegir varios: el clic marca en vez de sonar, y se borran juntos con una s
 
 test('Ctrl + clic empieza a elegir, Escape sale, y lo elegido va junto a Favoritos o Archivados', async (t) => {
   const { page, profile } = await collection(t);
-  await pad(page, 'gol').locator('.pad-key').click({ modifiers: ['Control'] });
+  await pad(page, 'gol').locator('.pad-key').click({ modifiers: ['ControlOrMeta'] });
   assert.equal(await page.textContent('#selection-count'), '1 elegido');
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#selection-bar').isVisible(), false);

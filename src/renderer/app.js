@@ -1,10 +1,11 @@
-import { acceleratorLabel } from '../shared/accelerator.js';
 import * as library from '../shared/library.js';
 import { COLORS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
 import { createQueue } from '../shared/queue.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
-import { $, askName, confirmAction, element, mountShortcutField, openDialog, toast } from './dialogs.js';
+import {
+  $, askName, confirmAction, element, mountShortcutField, onMac, openDialog, shortcutLabel, toast,
+} from './dialogs.js';
 import { chooseRanges } from './editor.js';
 import { prepareSounds } from './importer.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
@@ -108,7 +109,8 @@ function currentNotices() {
       text: `Para que te escuchen en Discord hace falta un cable virtual, y no encontré ${cableInfo.name}. Es gratis; después de instalarlo, reiniciá la computadora.`,
       actions: [[`Descargar ${cableInfo.name}`, () => api.openCableDownload().catch(fail)], ['Volver a buscar', rescan]],
     });
-  } else if (!status.airReady && !status.cableOff) {
+  } else if (!status.airReady && !status.cableOff && !status.micDenied) {
+    // Sin permiso de micrófono tampoco se puede comprobar el cable: alcanza con el aviso del permiso.
     let text;
     if (!status.cable) {
       text = `Se desconectó ${shortLabel(settings.cable.label)}. Lo vuelvo a usar cuando aparezca, o elegí otro cable.`;
@@ -128,8 +130,11 @@ function currentNotices() {
   }
   if (!status.micReady) {
     let text = 'No encontré ningún micrófono. Enchufá uno y lo uso apenas aparezca.';
-    if (status.micDenied) text = 'El sistema no me deja usar el micrófono. Habilitalo en la configuración de privacidad.';
-    else if (status.mic) text = `No pude abrir ${shortLabel(status.mic.label)}. Puede que lo esté usando otro programa.`;
+    if (status.micDenied) {
+      text = onMac
+        ? 'macOS no me deja usar el micrófono, y sin eso no puedo mandar nada. Habilitá Botonera en Configuración del Sistema → Privacidad y seguridad → Micrófono, y volvé a abrirla.'
+        : 'El sistema no me deja usar el micrófono. Habilitalo en la configuración de privacidad.';
+    } else if (status.mic) text = `No pude abrir ${shortLabel(status.mic.label)}. Puede que lo esté usando otro programa.`;
     else if (settings.mic) text = `Se desconectó tu micrófono, ${shortLabel(settings.mic.label)}. Lo vuelvo a usar cuando aparezca.`;
     list.push({ text, actions: [] });
   }
@@ -438,7 +443,7 @@ function renderBoardActions() {
 function renderStopShortcut() {
   const { stopShortcut } = state.settings;
   const busy = state.busyShortcuts.includes(stopShortcut);
-  const label = stopShortcut ? acceleratorLabel(stopShortcut) : 'Poner atajo';
+  const label = stopShortcut ? shortcutLabel(stopShortcut) : 'Poner atajo';
   $('#stop-shortcut').textContent = busy ? `${label} (ocupado)` : label;
   $('#stop-shortcut').title = busy ? 'Otro programa está usando este atajo. Cambialo.' : 'Cambiar el atajo para cortar todo';
 }

@@ -77,6 +77,17 @@ export async function launch(t, profile, { args = [], executablePath = process.e
   return { app, page, problems, close };
 }
 
+/**
+ * Para las pruebas que miden cuánto dura algo. Si la salida por defecto de esta computadora es el
+ * cable, la app enmudece el monitor, y sin una salida real el reloj del audio es impreciso.
+ */
+export async function useRealMonitor(page) {
+  await page.waitForFunction(() => document.querySelector('#monitor-select').options.length > 0);
+  if (!/por defecto del sistema quedó en el cable/.test(await page.textContent('#notices'))) return;
+  await page.selectOption('#monitor-select', { index: 1 });
+  await page.waitForFunction(() => !/monitor/.test(document.querySelector('#notices').textContent));
+}
+
 export async function addFiles(page, files) {
   const before = await page.locator('.pad').count();
   await page.setInputFiles('#file-input', files);

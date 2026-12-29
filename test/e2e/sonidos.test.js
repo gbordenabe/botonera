@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, waitForPads } from './helpers.js';
+import {
+  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads,
+} from './helpers.js';
 
 test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
   const profile = newProfile(t);
@@ -75,6 +77,7 @@ test('arrastrar archivos los agrega y los que no sirven avisan sin frenar al res
 
 test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los frena', async (t) => {
   const { page } = await launch(t, newProfile(t));
+  await useRealMonitor(page);
   await addFiles(page, [fixture('bocina.wav'), fixture('grillo.ogg')]);
   const key = pad(page, 'bocina').locator('.pad-key');
   const progress = () => pad(page, 'bocina').evaluate((node) => Number(node.style.getPropertyValue('--progress')));
@@ -115,6 +118,7 @@ test('sin cable, un sonido termina cuando se deja de escuchar, aunque la salida 
       };
     },
   });
+  await useRealMonitor(page);
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
   await page.click('#queue');
   await pad(page, 'bocina').locator('.pad-key').click();

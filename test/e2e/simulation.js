@@ -52,6 +52,7 @@ function simulate() {
   };
 
   devices.getUserMedia = async (constraints) => {
+    if (window.simulation.micDenied) throw new DOMException('Sin permiso', 'NotAllowedError');
     if (window.simulation.micTaken) throw new DOMException('Ocupado', 'NotReadableError');
     if (constraints.audio?.deviceId?.exact !== 'salida-cable') {
       // Se abre el micrófono real, pero la voz es de mentira: el de verdad puede estar silenciado.
@@ -86,6 +87,7 @@ function simulate() {
     taken: false,
     noise: false,
     micTaken: false,
+    micDenied: false,
     micOut: false,
     micOpened: 0,
     defaultIsCable: false,
@@ -121,15 +123,17 @@ function simulate() {
   devices.enumerateDevices = async () => {
     const { cable, micOut, defaultIsCable } = window.simulation;
     const label = 'CABLE Input (VB-Audio Virtual Cable)';
-    // Hace de cable la salida digital, que no tiene parlantes: el micrófono no se escucha en la pieza.
+    // Hace de cable una salida sin parlantes: el micrófono no se escucha en la pieza. En Windows es
+    // la digital. En Mac no hay, y se usa el cable real: no tiene que haber una llamada en curso.
+    const mute = ({ kind, label: name }) => kind === 'audiooutput' && /Digital Output|^BlackHole 2ch/i.test(name);
     const real = (await enumerate())
       .map(({ kind, deviceId, label: name }) => ({ kind, deviceId, label: name }))
       // Si el cable real quedó por defecto en esta computadora, las pruebas no se tienen que enterar.
       .map((device) => (['default', 'communications'].includes(device.deviceId)
-        ? { ...device, label: device.label.replace(/ - .*VB-Audio.*/i, ' - Dispositivo común') } : device))
-      .filter((device) => !/VB-Audio/i.test(device.label));
+        ? { ...device, label: device.label.replace(/ - .*(VB-Audio|VB-Cable|BlackHole).*/i, ' - Dispositivo común') } : device))
+      .filter((device) => mute(device) || !/VB-Audio|VB-Cable|BlackHole/i.test(device.label));
     const list = real
-      .map((device) => (/Digital Output/i.test(device.label) ? { ...device, label } : device))
+      .map((device) => (mute(device) ? { ...device, label } : device))
       .map((device) => (defaultIsCable && device.kind === 'audiooutput' && device.deviceId === 'default'
         ? { ...device, label: `Default - ${label}` } : device));
     if (cable) list.push({ kind: 'audioinput', deviceId: 'salida-cable', label: 'CABLE Output (VB-Audio Virtual Cable)' });
@@ -167,6 +171,6 @@ export async function start(t, settings) {
     if (digital) await window.simulation.world.setSinkId(digital.deviceId);
     return Boolean(digital);
   });
-  if (!hasDigital) t.skip('Esta computadora no tiene una salida digital para hacer de cable');
+  if (!hasDigital) t.skip('Esta computadora no tiene una salida muda para hacer de cable');
   return { ...session, hasDigital };
 }

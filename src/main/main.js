@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
 import { registerIpc } from './ipc.js';
+import { MAC_MENU } from './menu.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
@@ -109,8 +110,9 @@ async function start() {
   await app.whenReady();
   protocol.handle('app', serve);
   restrictPermissions();
-  if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone');
-  else Menu.setApplicationMenu(null);
+  const onMac = process.platform === 'darwin';
+  Menu.setApplicationMenu(onMac ? Menu.buildFromTemplate(MAC_MENU) : null);
+  if (onMac) await systemPreferences.askForMediaAccess('microphone');
 
   const store = openStore(app.getPath('userData'));
   const fire = createRepeatFilter((target) => window?.webContents.send('shortcut:fired', target));

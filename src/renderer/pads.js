@@ -1,6 +1,8 @@
-import { acceleratorLabel } from '../shared/accelerator.js';
 import { activeBoard, soundsInView } from '../shared/library.js';
-import { $, element } from './dialogs.js';
+import { $, element, onMac, shortcutLabel } from './dialogs.js';
+
+// En Mac, Ctrl + clic es clic derecho.
+const wantsToSelect = (event) => (onMac ? event.metaKey : event.ctrlKey);
 
 /**
  * Los sonidos de la pestaña abierta y el modo para elegir varios.
@@ -47,13 +49,13 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
     const key = element('button', {
       type: 'button',
       className: 'pad-key',
-      onclick: (event) => (selecting || event.ctrlKey ? toggle(sound.id) : play(sound.id)),
+      onclick: (event) => (selecting || wantsToSelect(event) ?toggle(sound.id) : play(sound.id)),
     }, element('span', { className: 'pad-name', text: sound.name }));
     key.dataset.key = `play-${sound.id}`;
     if (isBroken(sound.id)) key.append(element('span', { className: 'pad-problem', text: 'Falta el audio' }));
     if (sound.shortcut && !sound.archived) {
       const busy = getState().busyShortcuts.includes(sound.shortcut);
-      const label = acceleratorLabel(sound.shortcut);
+      const label = shortcutLabel(sound.shortcut);
       key.append(element('span', {
         className: busy ? 'pad-shortcut busy' : 'pad-shortcut',
         text: busy ? `${label} (ocupado)` : label,

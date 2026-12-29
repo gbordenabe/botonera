@@ -93,7 +93,7 @@ test('exportar lo elegido lleva solo eso, y cancelar no hace nada ni pierde lo e
   await button(page, 'Exportar todo').click();
   await lastToast(page, 'Todavía no hay sonidos para exportar');
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
-  for (const name of ['bocina', 'grillo']) await pad(page, name).locator('.pad-key').click({ modifiers: ['Control'] });
+  for (const name of ['bocina', 'grillo']) await pad(page, name).locator('.pad-key').click({ modifiers: ['ControlOrMeta'] });
   await saveTo(app, '');
   await button(page, 'Exportar').click();
   await page.waitForTimeout(200);
@@ -121,7 +121,7 @@ test('mientras exporta se puede seguir eligiendo, y un doble clic no exporta dos
       return { canceled: false, filePath };
     };
   }, path.join(dir, 'uno.zip'));
-  await pad(page, 'bocina').locator('.pad-key').click({ modifiers: ['Control'] });
+  await pad(page, 'bocina').locator('.pad-key').click({ modifiers: ['ControlOrMeta'] });
   await page.evaluate(() => {
     const exportButton = document.querySelector('[data-bulk=export]');
     exportButton.click();

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { ipcMain, shell } from 'electron';
+import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
 import { openPack, writePack } from './packs.js';
 import {
@@ -108,7 +109,7 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
     if (shortcut) {
       const owner = store.shortcutOwner(shortcut, id);
       if (owner) throw new Error(`Ese atajo ya lo usa «${owner}».`);
-      if (!shortcuts.isFree(shortcut)) throw new Error('Ese atajo lo tiene ocupado otro programa o Windows.');
+      if (!shortcuts.isFree(shortcut)) throw new Error(takenReason(shortcut, process.platform === 'darwin'));
     }
     if (id === 'stop') store.setStopShortcut(shortcut);
     else store.setSoundShortcut(id, shortcut);
