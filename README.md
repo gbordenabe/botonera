@@ -51,6 +51,12 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Cada uno dura hasta 1 minuto. Si el archivo pasa los 10 segundos, se abre el editor:
   - **Un tramo**: lo guardás entero, si no pasa el minuto, o te quedás con un pedazo.
   - **Varias partes**: lo divide completo, en partes iguales (5 segundos, 10, 15 o los que quieras) o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan. Comparten color, de más claro a más oscuro.
+- **Desde un link** trae el audio de un video de YouTube, TikTok, Instagram, X y otras páginas, y lo abre en el editor. También podés pegar el link directo sobre el tablero.
+  - El video tiene que ser público. Lo privado, lo que pide edad y lo que está en vivo no se puede.
+  - Si el link trae el momento (en YouTube, Compartir → Empezar en), el tramo arranca ahí. Si el video dura más de 20 minutos, elegís desde qué minuto.
+  - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Es lo único para lo que Botonera se conecta a internet.
+  - Si dice que la página frenó la descarga, no es por el video: YouTube a veces desconfía de una conexión por un tiempo. Probá más tarde o con otra.
+  - Usalo con contenido tuyo o que tengas permiso de usar: los términos de YouTube no permiten descargar por fuera de sus botones.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
 - **Atajos**, a la izquierda, los muestra todos juntos para cambiarlos o quitarlos, también el de detener.
 - La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
@@ -136,12 +142,13 @@ npm start          # corre la app
 npm test           # pruebas de lógica
 npm run test:app   # pruebas sobre la app real; abre ventanas
 npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
+npm run test:links # trae audios de links de verdad; depende de internet y de cada página
 npm run dist       # genera el instalador en dist/
 npm run release    # prueba, genera los instaladores y los publica en GitHub con su etiqueta
 ```
 
-Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.6.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
+Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.7.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
 
 La versión de Mac no se puede armar desde Windows: `npm run release` la pide a dos Mac de GitHub, uno con chip Apple y otro Intel (`.github/workflows/mac.yml`), que la instalan, le corren las pruebas y generan el informe. Son gratis en repos públicos, y corren solo cuando se publica. A veces no hay uno libre: alcanza con que la apruebe el otro.
 
-La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT.
+La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT. El audio de los links lo trae yt-dlp, que no viene en el instalador: la app lo baja de su página oficial y comprueba su suma antes de usarlo.

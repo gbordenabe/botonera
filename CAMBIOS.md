@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.6.0
+
+- **Desde un link**: pegá el link de un video público de YouTube, TikTok, Instagram, X u otra página, y su audio se abre en el editor, listo para recortar o dividir. También podés pegarlo directo sobre el tablero.
+- Si el link trae el momento, el tramo arranca ahí. De un video de más de 20 minutos elegís desde qué minuto.
+- La primera vez baja yt-dlp, el programa que trae los audios, y después lo mantiene al día sola. Botonera se conecta a internet solo para esto.
+- YouTube a veces frena las descargas de una conexión por un tiempo. Si pasa, la app lo avisa: probá más tarde o con otra conexión.
+
 ## 1.5.0
 
 - **Encendido / Apagado**, arriba a la izquierda, reemplaza a «Al aire»: muestra si te escuchan, y se cambia con un clic.
