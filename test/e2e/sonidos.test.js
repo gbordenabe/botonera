@@ -99,6 +99,85 @@ test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los fr
   assert.equal(await page.locator('.pad.playing').count(), 0, 'tiene que terminar solo');
 });
 
+const playingNames = (page) => page.locator('.pad.playing .pad-name').allTextContents();
+const waitPlaying = (page, name) => page.waitForFunction(
+  (expected) => [...document.querySelectorAll('.pad.playing .pad-name')].map((node) => node.textContent).join() === expected, name,
+);
+const turns = (page) => page.locator('.pad').evaluateAll((pads) => Object.fromEntries(pads
+  .filter((node) => !node.querySelector('.pad-turn').hidden)
+  .map((node) => [node.querySelector('.pad-name').textContent, node.querySelector('.pad-turn').textContent])));
+
+test('en cola, cada sonido espera a que termine el anterior', async (t) => {
+  const profile = newProfile(t);
+  const { app, page, problems, close } = await launch(t, profile);
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
+  const key = (name) => pad(page, name).locator('.pad-key');
+  await page.click('#queue');
+  assert.equal(await page.getAttribute('#queue', 'aria-pressed'), 'true');
+  // Todo lo que suena junto en algún momento: nunca tiene que haber dos.
+  await page.evaluate(() => {
+    window.most = 0;
+    setInterval(() => { window.most = Math.max(window.most, document.querySelectorAll('.pad.playing').length); }, 10);
+  });
+  await key('bocina').click();
+  await key('risas').click();
+  // Un atajo también espera.
+  const grillo = savedState(profile).boards[0].sounds[2].id;
+  await app.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send('shortcut:fired', id), grillo);
+  await key('risas').click();
+  await page.waitForFunction(() => document.querySelector('#queue').textContent.includes('3'));
+  assert.deepEqual(await playingNames(page), ['bocina']);
+  assert.deepEqual(await turns(page), { risas: '1, 3', grillo: '2' });
+
+  await waitPlaying(page, 'risas');
+  assert.deepEqual(await turns(page), { risas: '2', grillo: '1' });
+  await waitPlaying(page, 'grillo');
+  await waitPlaying(page, 'risas');
+  assert.deepEqual(await turns(page), {});
+  assert.equal(await page.evaluate(() => window.most), 1);
+  await page.waitForFunction(() => !document.querySelector('.pad.playing'));
+  assert.deepEqual(problems, []);
+  await close();
+
+  const again = await launch(t, profile);
+  assert.equal(await again.page.getAttribute('#queue', 'aria-pressed'), 'true', 'el modo queda guardado');
+});
+
+test('cortar todo vacía la cola, apagarla deja salir a los que esperaban y «Solo yo» no espera', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
+  const key = (name) => pad(page, name).locator('.pad-key');
+  await page.click('#queue');
+  await key('bocina').click();
+  await key('risas').click();
+  await pad(page, 'grillo').getByText('Solo yo').click();
+  await waitPlaying(page, 'bocina,grillo');
+  await page.click('#stop-all');
+  await page.waitForTimeout(400);
+  assert.deepEqual(await playingNames(page), []);
+  assert.deepEqual(await turns(page), {});
+
+  await key('bocina').click();
+  await key('risas').click();
+  await page.click('#queue');
+  await key('grillo').click();
+  await waitPlaying(page, 'bocina,grillo');
+  assert.deepEqual(await turns(page), { risas: '1' });
+  await waitPlaying(page, 'risas');
+
+  // Borrar uno que espera lo saca de la cola.
+  await page.click('#stop-all');
+  await page.click('#queue');
+  await key('bocina').click();
+  await key('risas').click();
+  await key('grillo').click();
+  await pad(page, 'risas').getByText('Editar').click();
+  await page.click('#sound-dialog [data-archive]');
+  await waitForPads(page, 2);
+  assert.deepEqual(await turns(page), { grillo: '1' });
+  await waitPlaying(page, 'grillo');
+});
+
 test('«Solo yo» suena en el monitor y no en el aire', async (t) => {
   const { page } = await launch(t, newProfile(t));
   await addFiles(page, [fixture('bocina.wav')]);

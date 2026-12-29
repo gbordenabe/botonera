@@ -44,7 +44,9 @@ Las tres opciones apagadas y la sensibilidad manual importan: están pensadas pa
   - **Varias partes**: lo divide completo, en partes iguales o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
 - La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
-- **Ctrl + Shift + F9** corta todo. Se cambia haciendo clic en el atajo, arriba a la derecha.
+- Si tocás un sonido que ya está sonando, vuelve a empezar. Los que son distintos se superponen.
+- **En cola**, arriba, hace que suenen en orden: cada sonido que toques, con clic o con su atajo, espera a que termine el anterior. El número en cada sonido es su turno. Si tocás uno que ya suena, se suma otra vez al final. «Solo yo» no espera.
+- **Cortar todo**, o **Ctrl + Shift + F9**, frena lo que suena y vacía la cola. La tecla se cambia haciendo clic en ella, arriba a la derecha.
 - La **estrella** suma el sonido a Favoritos, que junta los de todos los tableros.
 - **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
 - **Archivar** esconde un sonido sin borrarlo, y su atajo deja de andar. Está en Editar y al seleccionar. Desde Archivados se puede devolver a su tablero.

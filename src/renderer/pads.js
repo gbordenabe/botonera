@@ -6,7 +6,7 @@ import { $, element } from './dialogs.js';
  * Los sonidos de la pestaña abierta y el modo para elegir varios.
  * `actions` recibe siempre una lista de ids; las que cambian algo devuelven si se hizo.
  */
-export function createPads({ getState, playing, isBroken, play, edit, editShortcut, actions }) {
+export function createPads({ getState, playing, waiting, isBroken, play, edit, editShortcut, actions }) {
   const selected = new Set();
   let selecting = false;
   let working = false;
@@ -60,6 +60,7 @@ export function createPads({ getState, playing, isBroken, play, edit, editShortc
         title: busy ? 'Otro programa está usando este atajo. Cambialo en Atajo.' : '',
       }));
     }
+    key.append(element('span', { className: 'pad-turn', title: 'Turno en la cola', hidden: true }));
     const pad = element('article', { className: 'pad' }, key, element('div', { className: 'pad-actions' }, ...padActions(sound)));
     pad.dataset.color = sound.color;
     pad.dataset.id = sound.id;
@@ -84,11 +85,16 @@ export function createPads({ getState, playing, isBroken, play, edit, editShortc
 
   function drawVoices() {
     const voices = playing();
+    const turns = Map.groupBy(waiting().entries(), ([, id]) => id);
     for (const pad of document.querySelectorAll('.pad')) {
       const voice = voices.get(pad.dataset.id);
       pad.classList.toggle('playing', Boolean(voice));
       pad.classList.toggle('private', Boolean(voice?.onlyMonitor));
       pad.style.setProperty('--progress', voice ? voice.progress.toFixed(3) : 0);
+      const turn = $('.pad-turn', pad);
+      const text = (turns.get(pad.dataset.id) ?? []).map(([index]) => index + 1).join(', ');
+      if (turn.textContent !== text) turn.textContent = text;
+      turn.hidden = !text;
     }
   }
 

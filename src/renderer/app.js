@@ -1,6 +1,7 @@
 import { acceleratorLabel } from '../shared/accelerator.js';
 import * as library from '../shared/library.js';
 import { COLORS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
+import { createQueue } from '../shared/queue.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
 import { $, askName, confirmAction, element, mountShortcutField, openDialog, toast } from './dialogs.js';
@@ -183,7 +184,8 @@ function loadBuffer(id) {
 
 /** Tiene decodificados los sonidos que más se usan, para que suenen al instante. El resto se carga al tocarlo. */
 function preload() {
-  const wanted = new Set(library.soundsToPreload(state, MAX_PRELOAD_SECONDS).map((sound) => sound.id));
+  const likely = library.soundsToPreload(state, MAX_PRELOAD_SECONDS).map((sound) => sound.id);
+  const wanted = new Set([...likely, ...queue.waiting()]);
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
@@ -192,7 +194,16 @@ let cuts = 0;
 
 function stopAll() {
   cuts += 1;
+  queue.clear();
   engine.stopAll();
+  drawQueue();
+}
+
+/** Corta esos sonidos y los saca de la cola, porque dejan de estar disponibles. */
+function silence(ids) {
+  queue.remove(ids);
+  ids.forEach((id) => engine.stop(id));
+  drawQueue();
 }
 
 async function playSound(id, onlyMonitor = false) {
@@ -206,6 +217,30 @@ async function playSound(id, onlyMonitor = false) {
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
   }
+}
+
+const queue = createQueue({
+  // Lo que se escucha solo en el monitor no ocupa turno.
+  isBusy: () => [...engine.playing().values()].some((voice) => !voice.onlyMonitor),
+  play: (id) => playSound(id),
+});
+
+/** Lo que pasa al tocar un sonido o su atajo: en cola, espera a que termine el anterior. */
+function trigger(id, onlyMonitor = false) {
+  if (onlyMonitor || !state.settings.queueSounds) return void playSound(id, onlyMonitor);
+  if (!findSound(id)) return;
+  queue.add(id);
+  if (queue.waiting().includes(id)) loadBuffer(id).catch(() => {});
+  drawQueue();
+}
+
+function drawQueue() {
+  const button = $('#queue');
+  const { length } = queue.waiting();
+  const label = length ? `En cola (${length})` : 'En cola';
+  if (button.textContent !== label) button.textContent = label;
+  button.setAttribute('aria-pressed', state.settings.queueSounds);
+  pads.drawVoices();
 }
 
 let importing = Promise.resolve();
@@ -278,13 +313,13 @@ async function removeSounds(ids) {
     action: ids.length === 1 ? 'Borrar sonido' : 'Borrar sonidos',
   });
   if (!confirmed) return false;
-  ids.forEach((id) => engine.stop(id));
+  silence(ids);
   return run(() => api.deleteSounds(ids));
 }
 
 async function archiveSounds(ids, archived) {
   const withShortcut = ids.map(findSound).filter((sound) => sound.shortcut);
-  if (archived) ids.forEach((id) => engine.stop(id));
+  if (archived) silence(ids);
   if (!(await run(() => api.updateSounds(ids, { archived })))) return false;
   const lost = withShortcut.filter((sound) => !findSound(sound.id)?.shortcut);
   if (lost.length === 1) toast(`«${lost[0].name}» volvió sin su atajo, porque ahora lo usa otro.`);
@@ -308,8 +343,9 @@ const shortcutField = (id) => ({
 const pads = createPads({
   getState: () => state,
   playing: () => engine.playing(),
+  waiting: () => queue.waiting(),
   isBroken: (id) => broken.has(id),
-  play: playSound,
+  play: trigger,
   edit: editSound,
   async editShortcut(id) {
     await editShortcut(`Atajo de «${findSound(id).name}»`, shortcutField(id));
@@ -421,11 +457,15 @@ function openBoard(id) {
 // ---------- Eventos ----------
 
 $('#stop-all').addEventListener('click', stopAll);
+$('#queue').addEventListener('click', () => {
+  changeSettings({ queueSounds: !state.settings.queueSounds });
+  drawQueue();
+});
 $('#stop-shortcut').addEventListener('click', () => editShortcut('Atajo para cortar todo', {
   current: () => state.settings.stopShortcut,
   save: async (shortcut) => update(await api.setShortcut('stop', shortcut)),
 }));
-api.onShortcut((target) => (target === 'stop' ? stopAll() : playSound(target)));
+api.onShortcut((target) => (target === 'stop' ? stopAll() : trigger(target)));
 
 $('#favorites-tab').addEventListener('click', () => run(() => api.showView('favorites')));
 $('#archive-tab').addEventListener('click', () => run(() => api.showView('archive')));
@@ -478,13 +518,17 @@ window.addEventListener('drop', (event) => {
   if (carriesFiles(event) && !modalOpen()) receiveFiles([...event.dataTransfer.files]);
 });
 
-engine.addEventListener('voices', pads.drawVoices);
+engine.addEventListener('voices', () => {
+  drawQueue();
+  // Al terminar de atender lo que pasó: reiniciar un sonido lo corta y lo arranca en el mismo momento.
+  queueMicrotask(queue.advance);
+});
 engine.addEventListener('air', renderStatus);
 engine.addEventListener('filter', renderStatus);
 
 function animate() {
   mixer.drawMeters();
-  pads.drawVoices();
+  drawQueue();
   requestAnimationFrame(animate);
 }
 

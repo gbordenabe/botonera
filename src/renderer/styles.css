@@ -87,6 +87,8 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   box-shadow: inset 0 0 0 3px #ff7f78, 0 0 26px rgb(229 56 59 / 0.6);
 }
 .status { flex: 1; font-size: 1.125rem; text-wrap: balance; }
+#queue { min-width: 6.6rem; padding-block: 0.65rem; }
+#queue[aria-pressed=true] { background: var(--texto); color: var(--ranura); }
 .stop { padding: 0.65rem 1.4rem; font-size: 1.125rem; font-weight: 700; background: var(--ambar); color: var(--ranura); }
 
 .notices { display: grid; gap: 1px; }
@@ -158,6 +160,18 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 }
 .pad-shortcut, .pad-problem { font-weight: 600; font-size: 0.9375rem; line-height: 1.2; }
 .pad-shortcut.busy, .pad-problem { padding: 0 0.35rem; border-radius: 3px; background: var(--ranura); color: var(--ambar); }
+.pad-turn {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.75rem;
+  padding: 0 0.5rem;
+  border-radius: 4px;
+  background: #151b1e;
+  color: #fff;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.selecting .pad-turn { display: none; }
 .pad.playing .pad-key {
   background: var(--gel);
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.65), 0 0 20px color-mix(in srgb, var(--gel) 55%, transparent);

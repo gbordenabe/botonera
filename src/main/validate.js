@@ -83,6 +83,7 @@ const SETTINGS = {
   monitorVolume: asVolume(VOLUME_MAX.monitor),
   micMuted: asBoolean,
   noiseSuppression: asBoolean,
+  queueSounds: asBoolean,
 };
 const SOUND = {
   name: asName,
@@ -101,6 +102,7 @@ export const defaultSettings = () => ({
   monitorVolume: 0.5,
   micMuted: false,
   noiseSuppression: false,
+  queueSounds: false,
   stopShortcut: DEFAULT_STOP_SHORTCUT,
 });
 
