@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/seguridad.test.js && node --test test/e2e/atajos.test.js",
+    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js && node --test test/e2e/atajos.test.js",
     "dist": "electron-builder"
   },
   "devDependencies": {
