@@ -136,6 +136,14 @@ function currentNotices() {
     else if (settings.mic) text = `Se desconectó tu micrófono, ${shortLabel(settings.mic.label)}. Lo vuelvo a usar cuando aparezca.`;
     list.push({ text, actions: [] });
   }
+  if (settings.noiseSuppression && engine.filterProblem) {
+    list.push({
+      text: engine.filterProblem === 'failed'
+        ? 'No pude usar el filtro de ruido, así que tu voz sale sin filtrar. Apagalo y volvé a prenderlo para reintentar.'
+        : 'La computadora no llega a usar el filtro de ruido y tu voz puede salir entrecortada. Si pasa, apagalo.',
+      actions: [],
+    });
+  }
   if (!status.monitorReady && !(status.defaultOutputIsCable && !settings.monitor)) {
     const text = settings.monitor && !status.monitor
       ? `Se desconectó ${shortLabel(settings.monitor.label)}. No vas a escuchar los sonidos hasta que vuelva o elijas otra salida.`
@@ -418,6 +426,7 @@ window.addEventListener('drop', (event) => {
 
 engine.addEventListener('voices', drawVoices);
 engine.addEventListener('air', renderStatus);
+engine.addEventListener('filter', renderStatus);
 
 function animate() {
   mixer.drawMeters();

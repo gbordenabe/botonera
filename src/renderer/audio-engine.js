@@ -1,5 +1,6 @@
 // Dos salidas independientes. El micrófono solo existe en la de aire: Web Audio no permite
 // conectar nodos de contextos distintos, así que la voz no puede llegar al monitor.
+import { createNoiseFilter } from './noise-filter.js';
 
 export const SAMPLE_RATE = 48000;
 const SILENT = { type: 'none' };
@@ -38,14 +39,15 @@ export function buildAirGraph(context) {
   return { mic, sounds, output };
 }
 
-function openInput(deviceId, noiseSuppression = false) {
+/** Sin los retoques de Chromium: el filtro de ruido propio va aparte y es mucho mejor. */
+function openInput(deviceId) {
   return navigator.mediaDevices.getUserMedia({
     audio: {
       deviceId: { exact: deviceId },
       channelCount: { ideal: 1 },
       echoCancellation: false,
       autoGainControl: false,
-      noiseSuppression,
+      noiseSuppression: false,
     },
   });
 }
@@ -131,7 +133,7 @@ async function signalArrives(context, otherEnd) {
 
 /**
  * Eventos: 'voices' cuando arranca o termina un sonido, 'air' cuando se abre o se cierra el paso
- * al cable, y 'fault' cuando algo se corta.
+ * al cable, 'filter' cuando cambia `filterProblem`, y 'fault' cuando algo se corta.
  */
 export class AudioEngine extends EventTarget {
   #volumes = { mic: 1, sounds: 1, monitor: 1 };
@@ -139,7 +141,10 @@ export class AudioEngine extends EventTarget {
   #voices = new Map();
   #micStream = null;
   #micNode = null;
-  #micKey = null;
+  #micId = null;
+  #micTarget = null;
+  #filterNoise = false;
+  #filterProblem = null;
   #air;
   #monitor;
   #decoder = new OfflineAudioContext(2, 1, SAMPLE_RATE);
@@ -168,6 +173,7 @@ export class AudioEngine extends EventTarget {
       gate,
       open: false,
       attempt: 0,
+      filter: null,
       readMic: createMeter(context, graph.mic),
       readSounds: createMeter(context, graph.sounds),
       readOutput: createMeter(context, gate),
@@ -264,22 +270,72 @@ export class AudioEngine extends EventTarget {
     return this.#micStream?.getAudioTracks()[0].readyState === 'live';
   }
 
-  async setMic(deviceId, noiseSuppression) {
-    const key = deviceId && `${deviceId}|${noiseSuppression}`;
-    if (key === this.#micKey && (key === null || this.#micLive)) return;
-    this.#closeMic();
-    if (!deviceId) return;
-    const stream = await openInput(deviceId, noiseSuppression);
-    stream.getAudioTracks()[0].addEventListener('ended', () => this.#fault());
-    this.#micStream = stream;
-    this.#micKey = key;
-    this.#connectMic();
+  async setMic(deviceId, filterNoise) {
+    this.#filterNoise = filterNoise;
+    // Apagar el filtro y volver a prenderlo sirve para reintentar.
+    if (!filterNoise) this.#setFilterProblem(null);
+    if (deviceId !== this.#micId || !this.#micLive) {
+      this.#closeMic();
+      if (!deviceId) return;
+      const stream = await openInput(deviceId);
+      stream.getAudioTracks()[0].addEventListener('ended', () => this.#fault());
+      this.#micStream = stream;
+      this.#micId = deviceId;
+      this.#attachMic();
+    }
+    await this.#routeMic();
   }
 
-  #connectMic() {
-    if (!this.#micStream) return;
-    this.#micNode = new MediaStreamAudioSourceNode(this.#air.context, { mediaStream: this.#micStream });
-    this.#micNode.connect(this.#air.mic);
+  /** Trae el micrófono al contexto de aire. Todavía no suena: falta #routeMic. */
+  #attachMic() {
+    this.#micTarget = null;
+    this.#micNode = this.#micStream
+      && new MediaStreamAudioSourceNode(this.#air.context, { mediaStream: this.#micStream });
+  }
+
+  /** Conecta el micrófono directo o por el filtro. Si el filtro no anda, la voz sale igual. */
+  async #routeMic() {
+    const air = this.#air;
+    const source = this.#micNode;
+    if (!source) return;
+    const filter = this.#filterNoise && this.#filterProblem !== 'failed' ? await this.#loadFilter(air) : null;
+    if (this.#air !== air || this.#micNode !== source) return;
+    const target = filter ?? air.mic;
+    if (this.#micTarget === target) return;
+    source.disconnect();
+    source.connect(target);
+    this.#micTarget = target;
+  }
+
+  /** Se arma una sola vez por contexto. Apagado queda desconectado, y así no consume nada. */
+  async #loadFilter(air) {
+    const onProblem = (problem) => {
+      if (this.#air !== air) return;
+      if (problem === 'failed') air.filter = null;
+      this.#setFilterProblem(problem);
+      this.#routeMic();
+    };
+    air.filter ??= createNoiseFilter(air.context, onProblem).then((node) => {
+      node.connect(air.mic);
+      return node;
+    });
+    try {
+      return await air.filter;
+    } catch {
+      onProblem('failed');
+      return null;
+    }
+  }
+
+  #setFilterProblem(problem) {
+    if (this.#filterProblem === problem) return;
+    this.#filterProblem = problem;
+    this.dispatchEvent(new Event('filter'));
+  }
+
+  /** 'failed' si el filtro no anda y la voz sale sin filtrar, 'slow' si no llega a tiempo, o null. */
+  get filterProblem() {
+    return this.#filterProblem;
   }
 
   #closeMic() {
@@ -287,7 +343,7 @@ export class AudioEngine extends EventTarget {
     this.#micStream?.getTracks().forEach((track) => track.stop());
     this.#micNode = null;
     this.#micStream = null;
-    this.#micKey = null;
+    this.#micId = null;
   }
 
   setVolumes({ mic, sounds, monitor, muted }) {
@@ -377,7 +433,9 @@ export class AudioEngine extends EventTarget {
     this.#micNode?.disconnect();
     this.#air.context.close().catch(() => {});
     this.#openAir();
-    this.#connectMic();
+    // El aviso de falla hace que se vuelvan a asignar los dispositivos, y ahí se conecta.
+    this.#attachMic();
+    this.#setFilterProblem(null);
   }
 
   /** Los sonidos que están saliendo al aire siguen: solo se pierden los del monitor. */

@@ -14,10 +14,14 @@ const MIME = {
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2',
+  '.wasm': 'application/wasm',
+  '.gz': 'application/gzip',
 };
 const CSP = [
   "default-src 'none'",
-  "script-src 'self'",
+  // El filtro de ruido es WebAssembly y carga su modelo desde la propia app.
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "connect-src 'self'",
   "style-src 'self'",
   "font-src 'self'",
   "img-src 'self'",
@@ -29,7 +33,7 @@ const CSP = [
 
 let window = null;
 
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 // Con la ventana minimizada o tapada por un juego, el audio y los atajos tienen que seguir igual.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 

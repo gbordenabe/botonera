@@ -16,6 +16,16 @@ test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
       setTimeout(() => resolve(Boolean(window.inyectado)), 50);
     }),
     network: await fetch('https://example.com').then(() => 'permitida', () => 'bloqueada'),
+    eval: await new Promise((resolve) => {
+      // El filtro de ruido necesita WebAssembly; eso no tiene que habilitar código armado como texto.
+      document.addEventListener('securitypolicyviolation', () => resolve('bloqueado'), { once: true });
+      try {
+        new Function('return 1')();
+        resolve('permitido');
+      } catch {
+        resolve('bloqueado');
+      }
+    }),
   }));
   assert.deepEqual(seen, {
     node: ['undefined', 'undefined', 'undefined'],
@@ -24,6 +34,7 @@ test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
     popup: true,
     inline: false,
     network: 'bloqueada',
+    eval: 'bloqueado',
   });
   await page.evaluate(() => {
     window.location.href = 'https://example.com';

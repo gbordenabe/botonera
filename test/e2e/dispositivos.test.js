@@ -1,115 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addFiles, fixture, launch, meter, newProfile, pad } from './helpers.js';
+import { change, launchSimulated, lit, notices, start, waitStatus } from './simulation.js';
 
 const CABLE = 'CABLE Input (VB-Audio Virtual Cable)';
-
-/** Corre en la página antes que la app: permite enchufar y desenchufar dispositivos de mentira. */
-function simulate() {
-  const devices = navigator.mediaDevices;
-  const enumerate = devices.enumerateDevices.bind(devices);
-  const getUserMedia = devices.getUserMedia.bind(devices);
-  const contexts = [];
-  const world = new AudioContext({ sinkId: { type: 'none' } });
-  const taps = new Map();
-  window.AudioContext = class extends AudioContext {
-    constructor(options) {
-      super(options);
-      contexts.push(this);
-      taps.set(this, new MediaStreamAudioDestinationNode(this));
-    }
-  };
-  // La otra punta del cable: lo que un contexto manda a su salida se puede escuchar por acá.
-  const { connect } = AudioNode.prototype;
-  AudioNode.prototype.connect = function patched(target, ...rest) {
-    if (target instanceof AudioDestinationNode && taps.has(this.context)) connect.call(this, taps.get(this.context));
-    return connect.call(this, target, ...rest);
-  };
-  devices.getUserMedia = async (constraints) => {
-    if (window.simulation.micTaken) throw new DOMException('Ocupado', 'NotReadableError');
-    if (constraints.audio?.deviceId?.exact !== 'salida-cable') {
-      // Se abre el micrófono real, pero la voz es de mentira: el de verdad puede estar silenciado.
-      const real = await getUserMedia(constraints);
-      real.getTracks().forEach((track) => track.stop());
-      const voice = new OscillatorNode(world, { frequency: 200 });
-      const mic = new MediaStreamAudioDestinationNode(world);
-      connect.call(voice, mic);
-      voice.start();
-      return mic.stream;
-    }
-    const cable = (await devices.enumerateDevices()).find((device) => /^CABLE Input/.test(device.label));
-    const air = contexts.find((context) => context.state !== 'closed' && context.sinkId === cable.deviceId);
-    const heard = new MediaStreamAudioDestinationNode(world);
-    if (air && !window.simulation.taken) connect.call(new MediaStreamAudioSourceNode(world, { mediaStream: taps.get(air).stream }), heard);
-    if (window.simulation.noise) {
-      // Ruido de banda ancha que pasa de casi nada a fuerte cada 0,3 s: como música con platillos.
-      const buffer = new AudioBuffer({ length: 57600, sampleRate: 48000 });
-      const samples = buffer.getChannelData(0);
-      for (let i = 0; i < samples.length; i += 1) samples[i] = (Math.random() - 0.5) * (i % 28800 < 14400 ? 0.002 : 0.2);
-      const music = new AudioBufferSourceNode(world, { buffer, loop: true });
-      connect.call(music, heard);
-      music.start();
-    }
-    return heard.stream;
-  };
-  window.simulation = {
-    contexts,
-    cable: false,
-    taken: false,
-    noise: false,
-    micTaken: false,
-    micOut: false,
-    defaultIsCable: false,
-    set(changes) {
-      Object.assign(this, changes);
-      devices.dispatchEvent(new Event('devicechange'));
-    },
-  };
-  devices.enumerateDevices = async () => {
-    const { cable, micOut, defaultIsCable } = window.simulation;
-    const label = 'CABLE Input (VB-Audio Virtual Cable)';
-    // Hace de cable la salida digital, que no tiene parlantes: el micrófono no se escucha en la pieza.
-    const real = (await enumerate())
-      .map(({ kind, deviceId, label: name }) => ({ kind, deviceId, label: name }))
-      .filter((device) => !/VB-Audio/i.test(device.label));
-    const list = real
-      .map((device) => (/Digital Output/i.test(device.label) ? { ...device, label } : device))
-      .map((device) => (defaultIsCable && device.kind === 'audiooutput' && device.deviceId === 'default'
-        ? { ...device, label: `Default - ${label}` } : device));
-    if (cable) list.push({ kind: 'audioinput', deviceId: 'salida-cable', label: 'CABLE Output (VB-Audio Virtual Cable)' });
-    return list.filter((device) => (cable || device.label !== label) && !(micOut && device.kind === 'audioinput'));
-  };
-}
 
 const sinks = (page) => page.evaluate(() => window.simulation.contexts
   .filter((context) => context.state !== 'closed')
   .map(({ sinkId, state }) => ({ sink: typeof sinkId === 'string' ? sinkId : sinkId.type, state })));
-const change = (page, changes) => page.evaluate((value) => window.simulation.set(value), changes);
-const waitStatus = (page, text) => page.waitForFunction(
-  (expected) => document.querySelector('#status').textContent.includes(expected), text, { timeout: 8000 },
-);
-const lit = (page) => page.locator('#sign.lit').count();
-const notices = async (page) => (await page.locator('.notice p').allTextContents()).join(' | ');
-
-/** Pone el cable en automático recién con la simulación andando: así nunca se abre el real. */
-async function launchSimulated(t, settings) {
-  const session = await launch(t, newProfile(t, settings), { init: simulate });
-  await session.page.selectOption('#cable-select', '');
-  await waitStatus(session.page, 'falta el cable');
-  return session;
-}
-
-async function start(t, settings) {
-  const session = await launchSimulated(t, settings);
-  const hasDigital = await session.page.evaluate(async () => {
-    window.simulation.cable = true;
-    const list = await navigator.mediaDevices.enumerateDevices();
-    window.simulation.cable = false;
-    return list.some((device) => device.kind === 'audiooutput' && device.label.startsWith('CABLE Input'));
-  });
-  if (!hasDigital) t.skip('Esta computadora no tiene una salida digital para hacer de cable');
-  return { ...session, hasDigital };
-}
 
 test('sin cable el aire queda mudo, se avisa y no se ofrece ninguna salida real', async (t) => {
   const { page, problems } = await launchSimulated(t);
