@@ -25,18 +25,21 @@ Micrófono → filtro de ruido ─┐
 
 ## 2. Configurar Discord
 
-En Ajustes de usuario → Voz y video:
+En Ajustes de usuario → Voz y video (Voice & Video):
 
 | Opción | Valor |
 |---|---|
-| Dispositivo de entrada | **CABLE Output (VB-Audio Virtual Cable)** |
-| Dispositivo de salida | Tus auriculares, nunca el cable |
-| Supresión de ruido | Ninguna |
-| Cancelación de eco | Apagada |
-| Control automático de ganancia | Apagado |
-| Sensibilidad de entrada | Automática **apagada**, con el control bien a la izquierda |
+| Micrófono (Microphone) | **CABLE Output (VB-Audio Virtual Cable)**. Si queda en Windows Default o en tu micrófono, los sonidos no llegan |
+| Altavoz (Speaker) | Tus auriculares, nunca el cable |
+| Perfil de entrada (Input Profile) | **Studio** |
 
-Las tres opciones apagadas y la sensibilidad manual importan: están pensadas para voz y se comen los sonidos. Para sacar el ruido de tu micrófono usá el filtro de Botonera, que no los toca.
+![Perfil de entrada de Discord con Studio elegido](docs/discord-studio.png)
+
+**Studio** manda el audio tal cual. **Voice Isolation** toma los sonidos por ruido y los corta, aunque en Botonera se escuchen bien.
+
+**¿Querés que no se escuche tu teclado o los perros?** No lo prendas en Discord: activá **Filtrar ruido de fondo** en Botonera, abajo a la izquierda. Limpia solo tu voz y no toca los sonidos.
+
+Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación de eco y el control automático de ganancia, y poné la sensibilidad de entrada manual, con el control bien a la izquierda.
 
 ## 3. Usar la app
 
