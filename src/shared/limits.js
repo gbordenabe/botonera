@@ -7,6 +7,10 @@ export const EDITOR_SECONDS = 10;
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 export const MAX_IMPORT_SECONDS = 20 * 60;
 
+// Lo que puede pesar un audio de un link antes de cortarlo: unas ocho horas.
+export const MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024;
+export const MAX_LINK_LENGTH = 2048;
+
 // Tope de lo que se guarda. Lo que pese más se convierte a WAV: un minuto ocupa la mitad de esto.
 export const MAX_STORED_BYTES = 25 * 1024 * 1024;
 

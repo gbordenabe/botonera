@@ -3,8 +3,12 @@ import { EDITOR_SECONDS, MAX_SECONDS, MIN_SECONDS } from './limits.js';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-/** Todo el audio si entra. Un mp3 de un minuto suele durar unas centésimas más, y también cuenta. */
-export function initialSelection(duration) {
+/**
+ * Todo el audio si entra. Un mp3 de un minuto suele durar unas centésimas más, y también cuenta.
+ * Con `at`, el momento que traía un link, un tramo que empieza ahí.
+ */
+export function initialSelection(duration, at = null) {
+  if (at > 0 && at <= duration - MIN_SECONDS) return { start: at, end: Math.min(at + EDITOR_SECONDS, duration) };
   return { start: 0, end: duration < MAX_SECONDS + 1 ? Math.min(duration, MAX_SECONDS) : EDITOR_SECONDS };
 }
 
@@ -45,6 +49,23 @@ export function parseSeconds(text) {
   const seconds = Number(`${whole}.${decimals}`);
   if (minutes === undefined) return seconds;
   return seconds < 60 ? Number(minutes) * 60 + seconds : null;
+}
+
+/** Un momento de un video largo, en segundos: «1:02:30», «12:34», o «15» para el minuto 15. */
+export function parseMoment(text) {
+  const match = /^(?:(\d{1,2}):(?=\d{1,2}:))?(\d{1,3})(?::(\d{2}))?$/.exec(text.trim());
+  if (!match) return null;
+  const [hours, minutes, seconds] = match.slice(1).map((part) => Number(part ?? 0));
+  if (seconds >= 60 || (match[1] !== undefined && minutes >= 60)) return null;
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+/** Como el reloj de un video, sin decimales. */
+export function formatClock(value) {
+  const seconds = Math.floor(value);
+  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60];
+  const pad = (number) => String(number).padStart(2, '0');
+  return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(seconds % 60)}`;
 }
 
 /** Para lo que dura un tramo, que se muestra seguido de «s». */

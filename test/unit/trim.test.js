@@ -4,6 +4,7 @@ import * as trim from '../../src/shared/trim.js';
 
 const {
   initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatLength, formatSeconds,
+  parseMoment, formatClock,
 } = trim;
 
 test('hasta un minuto arranca elegido entero, y si es más largo, los primeros 10 segundos', () => {
@@ -60,4 +61,28 @@ test('formatSeconds usa coma y muestra minutos solo si hacen falta', () => {
 test('lo que dura un tramo se dice siempre en segundos', () => {
   assert.equal(formatLength(1.5), '1,50');
   assert.equal(formatLength(60), '60,00');
+});
+
+test('un link que trae el momento elige desde ahí', () => {
+  assert.deepEqual(initialSelection(180, 75), { start: 75, end: 85 });
+  assert.deepEqual(initialSelection(40, 35), { start: 35, end: 40 }, 'cerca del final, hasta donde llegue');
+  assert.deepEqual(initialSelection(40, 0), { start: 0, end: 40 });
+  assert.deepEqual(initialSelection(40, null), { start: 0, end: 40 });
+  assert.deepEqual(initialSelection(40, 90), { start: 0, end: 40 }, 'un momento que no existe no cuenta');
+});
+
+test('el momento de un video se escribe como lo muestra YouTube, y un número solo son minutos', () => {
+  assert.equal(parseMoment('1:02:30'), 3750);
+  assert.equal(parseMoment('12:34'), 754);
+  assert.equal(parseMoment(' 15 '), 900);
+  assert.equal(parseMoment('0:00'), 0);
+  assert.equal(parseMoment('90:05'), 5405);
+  for (const bad of ['', 'abc', '1:75', '1:60:00', '-3', '1:2:3:4', '1,5', ':30', '5:']) assert.equal(parseMoment(bad), null, bad);
+});
+
+test('formatClock muestra horas solo si hacen falta', () => {
+  assert.equal(formatClock(8070), '2:14:30');
+  assert.equal(formatClock(754.6), '12:34');
+  assert.equal(formatClock(5), '0:05');
+  for (const text of ['0:05', '12:34', '1:02:30']) assert.equal(formatClock(parseMoment(text)), text);
 });

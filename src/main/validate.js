@@ -4,10 +4,12 @@ import {
   COLORS, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
+import { toLink } from '../shared/link.js';
 import { detectFormat } from '../shared/signature.js';
 
 const onMac = process.platform === 'darwin';
 const MAX_SELECTED = 10000;
+const MAX_MOMENT = 100 * 60 * 60;
 const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 function check(condition, message) {
@@ -45,6 +47,18 @@ export function asName(value) {
   const name = value.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, MAX_NAME_LENGTH).replace(/\p{Cs}/gu, '').trim();
   check(name.length > 0, 'El nombre no puede quedar vacío');
   return name;
+}
+
+export function asLink(value) {
+  const link = typeof value === 'string' ? toLink(value) : null;
+  check(link, 'Eso no es un link. Copialo de la barra de direcciones o del botón Compartir.');
+  return link;
+}
+
+/** Un momento de un video, en segundos. */
+export function asMoment(value) {
+  check(Number.isFinite(value) && value >= 0 && value <= MAX_MOMENT, 'Momento inválido');
+  return value;
 }
 
 export function asShortcut(value) {
