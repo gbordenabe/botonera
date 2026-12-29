@@ -1,0 +1,107 @@
+// La ventana «Agregar desde un link». El audio lo trae el proceso principal: esta ventana no tiene internet.
+import { MAX_IMPORT_SECONDS } from '../shared/limits.js';
+import { formatClock, parseMoment } from '../shared/trim.js';
+import { $, openDialog } from './dialogs.js';
+
+const STEPS = { program: 'Preparando el descargador…', data: 'Buscando el video…', audio: 'Bajando el audio…' };
+
+export function createLinks({ api }) {
+  const dialog = $('#link-dialog');
+  const linkField = $('[name=link]', dialog);
+  const momentField = $('[name=moment]', dialog);
+  const long = $('[data-long]', dialog);
+  const progress = $('[data-progress]', dialog);
+  const bar = $('progress', dialog);
+  const error = $('[data-error]', dialog);
+  const button = $('button[value=ok]', dialog);
+
+  function showProgress({ step, percent }) {
+    progress.textContent = percent === null ? STEPS[step] : `${STEPS[step]} ${percent} %`;
+    if (percent === null) bar.removeAttribute('value');
+    else bar.value = percent;
+  }
+  api.onLinkProgress(showProgress);
+
+  function setWorking(working) {
+    for (const node of [linkField, momentField, button]) node.disabled = working;
+    progress.hidden = !working;
+    bar.hidden = !working;
+    if (working) {
+      error.textContent = '';
+      showProgress({ step: 'data', percent: null });
+    }
+  }
+
+  /**
+   * Pide un link y trae su audio: { title, bytes, ext, convert, at }, o null si se cancela. Si el video
+   * no entra en el editor y el link no dice el momento, pregunta desde cuál.
+   */
+  async function ask(link) {
+    // El video largo del que falta elegir el momento.
+    let video = null;
+    let audio = null;
+    let closed = false;
+
+    function showLong(found) {
+      video = found;
+      long.hidden = !found;
+      if (!found) return;
+      $('[data-video]', dialog).textContent = `«${found.title}» dura ${formatClock(found.duration)}. Entran 20 minutos por vez.`;
+      momentField.value = '0:00';
+    }
+
+    async function bring(found, from) {
+      audio = { title: found.title, ...await api.downloadLink(from) };
+      if (!closed) dialog.close('ok');
+    }
+
+    async function search() {
+      const found = await api.inspectLink(linkField.value);
+      const fits = !(found.duration > MAX_IMPORT_SECONDS);
+      if (fits || (found.start !== null && found.start < found.duration)) await bring(found, fits ? 0 : found.start);
+      else showLong(found);
+    }
+
+    async function submit(event) {
+      event.preventDefault();
+      const from = video && parseMoment(momentField.value);
+      if (video && (from === null || from >= video.duration)) {
+        error.textContent = from === null
+          ? 'Escribí el momento como en YouTube: 12:34 o 1:02:30.'
+          : `El video dura ${formatClock(video.duration)}. Elegí un momento anterior.`;
+        return;
+      }
+      setWorking(true);
+      try {
+        await (video ? bring(video, from) : search());
+      } catch (problem) {
+        if (closed) return;
+        showLong(null);
+        error.textContent = problem.message;
+      }
+      if (closed) return;
+      setWorking(false);
+      if (video) momentField.select();
+    }
+
+    linkField.value = link;
+    error.textContent = '';
+    showLong(null);
+    setWorking(false);
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    $('form', dialog).addEventListener('submit', submit, { signal });
+    linkField.addEventListener('input', () => showLong(null), { signal });
+
+    const answer = openDialog(dialog);
+    linkField.select();
+    const result = await answer;
+    closed = true;
+    listeners.abort();
+    if (result === 'ok') return audio;
+    api.cancelLink().catch(() => {});
+    return null;
+  }
+
+  return { ask };
+}

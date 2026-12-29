@@ -123,6 +123,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .board-head .quiet { padding-inline: 0.6rem; }
 .board-head .push { margin-left: auto; }
 .board-head button + button:not(.quiet, .push) { margin-left: 0.25rem; }
+.narrow { display: none; }
 #selection-bar { position: sticky; z-index: 1; top: -1rem; margin: -0.5rem -4px 0.5rem; padding: 0.5rem 4px; background: var(--panel); }
 #selection-count { min-width: 5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .star[aria-pressed=true] { color: var(--ambar); }
@@ -269,6 +270,18 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.25rem; }
 .dialog-actions .push { margin-right: auto; }
 
+#link-dialog { width: min(520px, 92vw); }
+#link-dialog [data-video] { overflow-wrap: anywhere; }
+#link-dialog [name=moment] { width: 6rem; }
+.problem { color: #ffc46b; }
+.problem:empty { display: none; }
+progress { appearance: none; width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--ranura); overflow: hidden; }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: var(--ambar); }
+progress:indeterminate { background: linear-gradient(90deg, transparent, var(--ambar), transparent) 0 / 40% 100% no-repeat var(--ranura); animation: searching 1.4s ease-in-out infinite alternate; }
+progress:indeterminate::-webkit-progress-value { background: none; }
+@keyframes searching { to { background-position-x: 100%; } }
+
 .swatches { display: flex; gap: 0.5rem; padding: 0; border: 0; }
 .swatches legend { margin-bottom: 0.3rem; }
 .swatches input {
@@ -373,6 +386,9 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
   .sign { margin-right: auto; }
   .work { grid-template-columns: 180px minmax(0, 1fr); }
   .board-head button { padding-inline: 0.45rem; }
+  /* Para que entre el nombre del tablero. */
+  .roomy { display: none; }
+  .narrow { display: inline; }
 }
 @media (max-height: 700px) {
   .pad-key { height: 86px; }
@@ -385,4 +401,5 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }
+  progress:indeterminate { animation: none; background-size: 100% 100%; }
 }

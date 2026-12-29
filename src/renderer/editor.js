@@ -6,16 +6,16 @@ import { createWave } from './wave.js';
 
 /**
  * Abre el editor de un audio largo y devuelve los tramos a guardar, cada uno { name, start, end }.
- * La lista vuelve vacía si se cancela.
+ * La lista vuelve vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se sabe.
  */
-export async function chooseRanges(engine, buffer, name) {
+export async function chooseRanges(engine, buffer, name, at = null) {
   const dialog = $('#trim-dialog');
   const nameField = $('[name=name]', dialog);
   const listeners = new AbortController();
   const { signal } = listeners;
   const wave = createWave({ dialog, engine, buffer, signal });
   const modes = {
-    range: createTrimmer({ dialog, wave, signal }),
+    range: createTrimmer({ dialog, wave, signal, at }),
     parts: createSplitter({ dialog, wave, signal }),
   };
   const { duration } = buffer;

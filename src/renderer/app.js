@@ -1,5 +1,6 @@
 import * as library from '../shared/library.js';
 import { COLORS, MAX_PRELOAD_SECONDS, STOP_NAME } from '../shared/limits.js';
+import { toLink } from '../shared/link.js';
 import { createQueue } from '../shared/queue.js';
 import { shadeOf } from '../shared/split.js';
 import { AudioEngine } from './audio-engine.js';
@@ -9,6 +10,7 @@ import {
 } from './dialogs.js';
 import { chooseRanges } from './editor.js';
 import { prepareSounds } from './importer.js';
+import { createLinks } from './links.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
@@ -276,8 +278,36 @@ function drawQueue() {
 let importing = Promise.resolve();
 let importingPacks = false;
 
-function addFiles(files) {
-  const boardId = state.activeBoardId;
+/**
+ * Suma un audio al tablero, entero o en los tramos que se elijan. `at` es desde dónde ofrecer el
+ * tramo, y `options`, lo que haga falta para leerlo (ver prepareSounds).
+ */
+async function addAudio(boardId, { file, label = file.name, at = null, options = {} }) {
+  // Las partes de un mismo audio comparten color, de más claro a más oscuro.
+  const color = library.nextColor(state.boards.find((board) => board.id === boardId)?.sounds ?? []);
+  let total = 1;
+  let saved = 0;
+  try {
+    const sounds = prepareSounds(file, {
+      ...options,
+      decode: (bytes) => engine.decode(bytes),
+      async chooseRanges(buffer, name) {
+        const ranges = await chooseRanges(engine, buffer, name, at);
+        total = ranges.length;
+        return ranges;
+      },
+    });
+    for await (const sound of sounds) {
+      update(await api.addSound(boardId, { ...sound, color, shade: shadeOf(saved, total) }));
+      saved += 1;
+    }
+  } catch (error) {
+    const progress = saved ? `guardé ${saved} de ${total} sonidos y no pude seguir. ` : '';
+    toast(`«${label}»: ${progress}${error.message}`, 'error');
+  }
+}
+
+function addAudios(boardId, audios) {
   // Desde Favoritos o Archivados van al último tablero: se abre para que se vea dónde quedan.
   openBoard(boardId);
   // En fila: si hay varios archivos largos, el editor se abre de a uno.
@@ -285,33 +315,22 @@ function addFiles(files) {
     const button = $('#add-sounds');
     button.disabled = true;
     button.textContent = 'Cargando…';
-    for (const file of files) {
-      // Las partes de un mismo audio comparten color, de más claro a más oscuro.
-      const color = library.nextColor(state.boards.find((board) => board.id === boardId)?.sounds ?? []);
-      let total = 1;
-      let saved = 0;
-      try {
-        const sounds = prepareSounds(file, {
-          decode: (bytes) => engine.decode(bytes),
-          async chooseRanges(buffer, name) {
-            const ranges = await chooseRanges(engine, buffer, name);
-            total = ranges.length;
-            return ranges;
-          },
-        });
-        for await (const sound of sounds) {
-          update(await api.addSound(boardId, { ...sound, color, shade: shadeOf(saved, total) }));
-          saved += 1;
-        }
-      } catch (error) {
-        const progress = saved ? `guardé ${saved} de ${total} sonidos y no pude seguir. ` : '';
-        toast(`«${file.name}»: ${progress}${error.message}`, 'error');
-      }
-    }
+    for (const audio of audios) await addAudio(boardId, audio);
     button.disabled = false;
     button.textContent = 'Agregar sonidos';
   });
-  return importing;
+}
+
+const links = createLinks({ api });
+
+async function addLink(link = '') {
+  const boardId = state.activeBoardId;
+  const audio = await links.ask(link);
+  if (!audio) return;
+  const { title, bytes, ext, convert, at } = audio;
+  addAudios(boardId, [{
+    file: new File([bytes], `${title}.${ext}`), label: title, at, options: { alwaysChoose: true, convert },
+  }]);
 }
 
 const packs = createPacks({ api, decode: (bytes) => engine.decode(bytes), update });
@@ -322,7 +341,7 @@ function receiveFiles(files) {
   const audios = files.filter((file) => !isPack(file));
   const boardId = state.activeBoardId;
   if (zips.length) importing = importing.then(() => importPacks(zips, boardId)).catch(fail);
-  if (audios.length) addFiles(audios);
+  if (audios.length) addAudios(boardId, audios.map((file) => ({ file })));
 }
 
 async function importPacks(files, boardId) {
@@ -480,7 +499,7 @@ function renderBoards() {
   $('#archive-tab').hidden = archived === 0;
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
-  for (const id of ['#rename-board', '#delete-board', '#add-sounds']) $(id).hidden = !onBoard;
+  for (const id of ['#rename-board', '#delete-board', '#add-link', '#add-sounds']) $(id).hidden = !onBoard;
   renderBoardActions();
 }
 
@@ -556,8 +575,14 @@ for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import
 }
 $('#export-all').addEventListener('click', () => packs.exportPack(null));
 
-const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
 const modalOpen = () => Boolean($('dialog[open]'));
+$('#add-link').addEventListener('click', () => addLink());
+window.addEventListener('paste', (event) => {
+  const link = toLink(event.clipboardData.getData('text/plain'));
+  if (link && !modalOpen()) addLink(link);
+});
+
+const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
 window.addEventListener('dragover', (event) => {
   event.preventDefault();
   const allowed = carriesFiles(event) && !modalOpen();

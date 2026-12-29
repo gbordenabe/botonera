@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:app": "node --test --test-concurrency=3 test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js test/e2e/mac.test.js",
+    "test:app": "node --test --test-concurrency=3 test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js test/e2e/links.test.js test/e2e/mac.test.js",
+    "test:links": "node --test test/red/links.js",
     "test:e2e": "npm run test:app && node --test test/e2e/atajos.test.js",
     "dist": "electron-builder",
     "release": "node scripts/release.js"

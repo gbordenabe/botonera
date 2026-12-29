@@ -1,0 +1,241 @@
+// Sin internet: en lugar de yt-dlp contesta la prueba. Con internet, test/red/links.js.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { cutFragments } from '../../src/main/fragments.js';
+import { fixture, launch, newBoard, newProfile, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
+
+const LINK = 'https://www.youtube.com/watch?v=abc';
+const dialogOpen = (page, id) => page.waitForSelector(`${id}[open]`, { timeout: 15000 });
+const dialogClosed = (page, id) => page.waitForFunction((selector) => !document.querySelector(selector).open, id);
+
+/**
+ * Abre la app y contesta por el descargador. `info` es lo que dice del video y `audio` lo que entrega:
+ * { file, ext, convert, at }. `errors` son las primeras respuestas. Con `hang`, nunca termina de buscar.
+ */
+async function openApp(t, { info, audio, errors = [], hang = false } = {}) {
+  const profile = newProfile(t);
+  const session = await launch(t, profile);
+  const fake = { errors, hang, audio, info: { title: 'Gol del Diego', duration: 8, start: null, ...info } };
+  await session.app.evaluate(({ ipcMain, BrowserWindow }, { errors: failures, hang: stuck, audio: sound, info: video }) => {
+    const { readFileSync } = process.getBuiltinModule('node:fs');
+    globalThis.asked = [];
+    const tell = (step, percent) => BrowserWindow.getAllWindows()[0].webContents.send('link:progress', { step, percent });
+    const answers = {
+      async 'link:inspect'() {
+        tell('program', 45);
+        if (stuck) await new Promise(() => {});
+        return failures.length ? { ok: false, error: failures.shift() } : { ok: true, value: video };
+      },
+      async 'link:download'() {
+        const { file, ext, convert = false, at = null } = sound;
+        return { ok: true, value: { bytes: new Uint8Array(readFileSync(file)), ext, convert, at } };
+      },
+      'link:cancel': async () => ({ ok: true, value: undefined }),
+    };
+    for (const [channel, answer] of Object.entries(answers)) {
+      ipcMain.removeHandler(channel);
+      ipcMain.handle(channel, (_event, ...args) => {
+        globalThis.asked.push([channel, ...args]);
+        return answer();
+      });
+    }
+  }, fake);
+  const { page } = session;
+  return {
+    ...session,
+    profile,
+    asked: () => session.app.evaluate(() => globalThis.asked),
+    sounds: () => savedState(profile).boards.flatMap((board) => board.sounds),
+    audioOf: (sound) => fs.readFileSync(path.join(profile, 'audio', sound.file)),
+    range: async () => [await page.inputValue('#trim-dialog [name=start]'), await page.inputValue('#trim-dialog [name=end]')],
+    async bring(link = LINK) {
+      await page.click('#add-link');
+      await page.fill('#link-dialog [name=link]', link);
+      await page.keyboard.press('Enter');
+    },
+  };
+}
+
+test('un link abre el editor con su título y se guarda en el tablero', async (t) => {
+  const { page, bring, asked, sounds, audioOf, problems } = await openApp(t, { audio: { file: fixture('gol.m4a'), ext: 'm4a' } });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  assert.equal(await page.inputValue('#trim-dialog [name=name]'), 'Gol del Diego');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  const [sound] = sounds();
+  assert.equal(sound.name, 'Gol del Diego');
+  assert.deepEqual(audioOf(sound), fs.readFileSync(fixture('gol.m4a')), 'entero, queda tal cual');
+  assert.deepEqual(await asked(), [['link:inspect', LINK], ['link:download', 0]]);
+  assert.deepEqual(problems, []);
+});
+
+test('si el link trae el momento, el tramo empieza ahí', async (t) => {
+  const file = path.join(tempDir(t), 'partido.wav');
+  writeLongWav(file, 30);
+  const { page, bring, range } = await openApp(t, { info: { duration: 30, start: 12 }, audio: { file, ext: 'wav', at: 12 } });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  assert.deepEqual(await range(), ['12,00', '22,00']);
+});
+
+test('de un video largo se elige desde qué minuto', async (t) => {
+  const { page, bring, asked } = await openApp(t, { info: { title: 'Final 2022', duration: 8070 }, audio: { file: fixture('gol.m4a'), ext: 'm4a' } });
+  await bring();
+  await page.waitForSelector('#link-dialog [data-long]');
+  assert.match(await page.textContent('#link-dialog [data-video]'), /«Final 2022» dura 2:14:30\./);
+  const moment = page.locator('#link-dialog [name=moment]');
+  for (const [text, problem] of [['9:00:00', /dura 2:14:30/], ['cualquiera', /1:02:30/]]) {
+    await moment.fill(text);
+    await moment.press('Enter');
+    await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('#link-dialog [data-error]').textContent), problem.source);
+  }
+  assert.equal((await asked()).length, 1, 'todavía no baja nada');
+  await moment.fill('1:02:30');
+  await moment.press('Enter');
+  await dialogOpen(page, '#trim-dialog');
+  assert.deepEqual((await asked()).at(-1), ['link:download', 3750]);
+});
+
+test('un video largo con el momento en el link no pregunta nada', async (t) => {
+  const { page, bring, asked } = await openApp(t, { info: { duration: 8070, start: 754 }, audio: { file: fixture('gol.m4a'), ext: 'm4a', at: 1 } });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  assert.deepEqual((await asked()).at(-1), ['link:download', 754]);
+});
+
+test('muestra el avance, y cancelar lo frena sin guardar nada', async (t) => {
+  const { page, bring, asked, sounds } = await openApp(t, { hang: true });
+  await bring();
+  await page.waitForFunction(() => /descargador… 45 %/.test(document.querySelector('#link-dialog [data-progress]').textContent));
+  assert.equal(await page.isDisabled('#link-dialog button[value=ok]'), true);
+  await page.click('#link-dialog [data-cancel]');
+  await dialogClosed(page, '#link-dialog');
+  for (let i = 0; i < 40 && (await asked()).length < 2; i += 1) await page.waitForTimeout(50);
+  assert.deepEqual((await asked()).at(-1), ['link:cancel']);
+  assert.deepEqual(sounds(), []);
+  await page.click('#add-link');
+  assert.equal(await page.inputValue('#link-dialog [name=link]'), '', 'la próxima vez empieza de cero');
+  assert.equal(await page.isDisabled('#link-dialog button[value=ok]'), false);
+});
+
+test('si falla, dice por qué y se puede reintentar sin volver a pegar el link', async (t) => {
+  const { page, bring } = await openApp(t, { errors: ['El video no es público.'], audio: { file: fixture('gol.m4a'), ext: 'm4a' } });
+  await bring();
+  await page.waitForFunction(() => document.querySelector('#link-dialog [data-error]').textContent === 'El video no es público.');
+  assert.equal(await page.inputValue('#link-dialog [name=link]'), LINK);
+  await page.click('#link-dialog button[value=ok]');
+  await dialogOpen(page, '#trim-dialog');
+});
+
+test('pegar un link sobre el tablero abre la ventana con el link puesto', async (t) => {
+  const { page } = await openApp(t);
+  const paste = (text) => page.evaluate((value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+  await paste('hola, ¿cómo va?');
+  assert.equal(await page.locator('#link-dialog[open]').count(), 0);
+  await paste(` ${LINK}\n`);
+  await dialogOpen(page, '#link-dialog');
+  assert.equal(await page.inputValue('#link-dialog [name=link]'), LINK);
+});
+
+test('Ctrl + V le avisa a la ventana aunque no haya ningún campo elegido', { skip: process.platform === 'darwin' && 'En Mac lo hace el menú' }, async (t) => {
+  const { page } = await openApp(t);
+  // Se frena antes de que lo vea la app: lo que haya copiado quien corre la prueba no tiene que importar.
+  await page.evaluate(() => {
+    window.addEventListener('paste', (event) => {
+      event.stopImmediatePropagation();
+      window.pasted = true;
+    }, { capture: true });
+  });
+  await page.keyboard.press('Control+V');
+  await page.waitForFunction(() => window.pasted);
+});
+
+test('pegado desde Favoritos, va al último tablero', async (t) => {
+  const { page, profile } = await openApp(t, { audio: { file: fixture('gol.m4a'), ext: 'm4a' } });
+  await newBoard(page, 'Relatos');
+  await page.click('#favorites-tab');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Favoritos');
+  assert.equal(await page.isVisible('#add-link'), false);
+  await page.evaluate((value) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', value);
+    document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true }));
+  }, LINK);
+  await page.keyboard.press('Enter');
+  await dialogOpen(page, '#trim-dialog');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  assert.equal(await page.textContent('#board-name'), 'Relatos');
+  assert.deepEqual(savedState(profile).boards.map((board) => board.sounds.length), [0, 1]);
+});
+
+test('un audio de tres segundos también se edita, entero o en partes', async (t) => {
+  const file = path.join(tempDir(t), 'corto.wav');
+  writeLongWav(file, 3);
+  const { page, bring, range, sounds, problems } = await openApp(t, { info: { duration: 3 }, audio: { file, ext: 'wav' } });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  assert.deepEqual(await range(), ['0,00', '3,00']);
+  await page.getByLabel('Varias partes').check();
+  await page.fill('#trim-dialog [name=size]', '1,5');
+  await page.click('#trim-dialog [data-divide]');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 2);
+  assert.deepEqual(sounds().map(({ name, duration }) => [name, duration]), [['Gol del Diego 1', 1.5], ['Gol del Diego 2', 1.5]]);
+  assert.deepEqual(problems, []);
+});
+
+test('de un video queda solo el sonido', async (t) => {
+  const { page, bring, sounds, audioOf } = await openApp(t, { audio: { file: fixture('gol.m4a'), ext: 'mp4', convert: true } });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  assert.equal(audioOf(sounds()[0]).toString('latin1', 0, 4), 'RIFF');
+});
+
+test('si el video no se puede leer, lo dice', async (t) => {
+  const file = path.join(tempDir(t), 'roto.mp4');
+  fs.writeFileSync(file, Buffer.alloc(2000));
+  const { page, bring, sounds } = await openApp(t, { audio: { file, ext: 'mp4', convert: true } });
+  await bring();
+  await page.waitForFunction(() => /«Gol del Diego».*no tenga sonido/.test(document.querySelector('#toasts').textContent));
+  assert.deepEqual(sounds(), []);
+});
+
+test('el pedazo de un video largo suena justo desde el momento elegido', async (t) => {
+  const file = path.join(tempDir(t), 'pedazo.m4a');
+  // En cada segundo del original suena un tono distinto: 300 Hz más 100 por segundo.
+  const { bytes, offset } = await cutFragments(fixture('fragmentado.m4a'), 13, 9);
+  fs.writeFileSync(file, bytes);
+  const { page, bring, range, sounds, audioOf, problems } = await openApp(t, {
+    info: { duration: 8070, start: 13 }, audio: { file, ext: 'm4a', at: offset },
+  });
+  await bring();
+  await dialogOpen(page, '#trim-dialog');
+  assert.equal((await range())[0], offset.toFixed(2).replace('.', ','));
+  await page.fill('#trim-dialog [name=end]', String((offset + 3).toFixed(2)));
+  await page.press('#trim-dialog [name=end]', 'Enter');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  const wav = audioOf(sounds()[0]);
+  const [channels, rate] = [wav.readUInt16LE(22), wav.readUInt32LE(24)];
+  const hertz = (from) => {
+    const at = (i) => wav.readInt16LE(44 + (Math.round(from * rate) + i) * channels * 2);
+    let crossings = 0;
+    for (let i = 1; i < rate / 2; i += 1) if (at(i - 1) < 0 && at(i) >= 0) crossings += 1;
+    return crossings * 2;
+  };
+  for (const second of [0, 1, 2]) {
+    const expected = 300 + 100 * (13 + second);
+    assert.ok(Math.abs(hertz(second + 0.25) - expected) < 40, `segundo ${second}: ${hertz(second + 0.25)} Hz en vez de ${expected}`);
+  }
+  assert.deepEqual(problems, []);
+});

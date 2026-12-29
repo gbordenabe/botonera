@@ -43,8 +43,9 @@
         <div class="board-head" id="board-head">
           <h1 id="board-name"></h1>
           <button class="quiet" id="rename-board" type="button">Renombrar</button>
-          <button class="quiet" id="delete-board" type="button">Borrar tablero</button>
+          <button class="quiet" id="delete-board" type="button">Borrar<span class="roomy"> tablero</span></button>
           <button class="push" id="select" type="button">Seleccionar</button>
+          <button id="add-link" type="button" title="Traer el audio de un video de YouTube, TikTok, Instagram, X y otras páginas. También podés pegar el link acá."><span class="roomy">Desde un link</span><span class="narrow">Link</span></button>
           <button class="primary" id="add-sounds" type="button">Agregar sonidos</button>
           <input id="file-input" type="file" multiple hidden accept=".mp3,.wav,.ogg,.m4a,.flac">
         </div>
@@ -62,6 +63,7 @@
           <div data-empty="board">
             <p><strong>Este tablero está vacío.</strong></p>
             <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
+            <p>También podés pegar el link de un video de YouTube, TikTok, Instagram, X y otras páginas.</p>
             <p>Cada sonido dura hasta 1 minuto. Si el archivo pasa los 10 segundos, podés guardar un tramo o dividirlo en partes.</p>
           </div>
           <div data-empty="archived">
@@ -131,6 +133,25 @@
         <div class="dialog-actions">
           <button type="button" data-cancel>Cancelar</button>
           <button class="danger" value="ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="link-dialog">
+      <form>
+        <h2>Agregar desde un link</h2>
+        <label>Link del video <input name="link" type="text" maxlength="2048" required autocomplete="off" placeholder="https://"></label>
+        <p class="hint">YouTube, TikTok, Instagram, X y otras páginas. El video tiene que ser público.</p>
+        <div class="field" data-long hidden>
+          <p data-video></p>
+          <label class="inline">Desde el minuto <input name="moment" type="text" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <p data-progress role="status" hidden></p>
+        <progress max="100" aria-hidden="true" hidden></progress>
+        <p class="problem" data-error role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" data-cancel>Cancelar</button>
+          <button class="primary" value="ok">Traer audio</button>
         </div>
       </form>
     </dialog>

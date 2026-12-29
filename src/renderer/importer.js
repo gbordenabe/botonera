@@ -64,10 +64,13 @@ export class TooLongError extends Error {}
  * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria.
  * Si es largo, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos elegidos, cada uno
  * { name, start, end }. Sin `chooseRanges` va entero, y lanza TooLongError si dura más de lo permitido.
+ *
+ * Con `alwaysChoose` el editor se abre aunque sea corto. Con `convert`, del archivo queda solo el
+ * sonido: puede ser un video, y de cualquier formato.
  */
-export async function* prepareSounds(file, { decode, chooseRanges }) {
+export async function* prepareSounds(file, { decode, chooseRanges, alwaysChoose = false, convert = false }) {
   const { name, ext } = splitName(file.name);
-  if (!EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
+  if (!convert && !EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Pesa más de 200 MB. Cortalo antes de agregarlo.');
   const seconds = await probeDuration(file);
   // Ahorra decodificar lo que seguro se pasa. En un archivo chico no alcanza: hay mp3 que estiman muy mal.
@@ -78,16 +81,19 @@ export async function* prepareSounds(file, { decode, chooseRanges }) {
   try {
     buffer = await decode(await file.arrayBuffer());
   } catch {
-    throw new Error('No se pudo leer el audio. Puede estar dañado o usar un códec no admitido.');
+    throw new Error(convert
+      ? 'No se pudo leer el audio del video. Puede que no tenga sonido.'
+      : 'No se pudo leer el audio. Puede estar dañado o usar un códec no admitido.');
   }
   if (buffer.length === 0) throw new Error('El archivo no tiene audio.');
 
   if (!chooseRanges && buffer.duration > MAX_SECONDS) throw new TooLongError();
   const whole = { name, start: 0, end: buffer.duration };
-  const ranges = chooseRanges && buffer.duration > EDITOR_SECONDS ? await chooseRanges(buffer, name) : [whole];
+  const choose = chooseRanges && (alwaysChoose || buffer.duration > EDITOR_SECONDS);
+  const ranges = choose ? await chooseRanges(buffer, name) : [whole];
   for (const { name: chosen, start, end } of ranges) {
     const complete = start === whole.start && end === whole.end;
-    yield { name: chosen, ...await (complete ? keepWhole(file, buffer) : sliceToWav(buffer, start, end)) };
+    yield { name: chosen, ...await (complete && !convert ? keepWhole(file, buffer) : sliceToWav(buffer, start, end)) };
   }
 }
 

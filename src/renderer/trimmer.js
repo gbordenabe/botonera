@@ -9,13 +9,13 @@ import { drag, onCommit } from './wave.js';
 const MOVERS = { start: moveStart, end: moveEnd };
 const PLACERS = { start: placeStart, end: placeEnd };
 
-export function createTrimmer({ dialog, wave, signal }) {
+export function createTrimmer({ dialog, wave, signal, at }) {
   const fields = { start: $('[name=start]', dialog), end: $('[name=end]', dialog) };
   const handles = { start: $('[data-drag=start]', dialog), end: $('[data-drag=end]', dialog) };
   const previewButton = $('[data-preview]', dialog);
   const saveButton = $('button[value=ok]', dialog);
   const { duration } = wave;
-  let selection = initialSelection(duration);
+  let selection = initialSelection(duration, at);
 
   function render() {
     const { start, end } = selection;
