@@ -28,7 +28,9 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm test
+      # Tarda 3 minutos como mucho. Una vez se colgó y ocupó la máquina hasta el límite de media hora.
       - name: Armar la app
+        timeout-minutes: 10
         run: npm run dist -- --mac --publish never
       - name: Instalarla desde el .dmg, como cualquiera
         run: |
