@@ -121,6 +121,13 @@ export async function newBoard(page, name) {
 }
 
 export const pad = (page, name) => page.locator('.pad').filter({ has: page.locator('.pad-name', { hasText: name }) });
+/**
+ * Espera a que no suene nada. Sin cable, el reloj de la salida muda puede ir a un tercio, y su medidor
+ * tarda en bajar aunque el monitor ya esté callado. El límite es menor a lo que dura la bocina.
+ */
+export const waitQuiet = (page) => page.waitForFunction(() => ['#sounds-meter', '#monitor-meter']
+  .every((id) => Number(document.querySelector(id).style.getPropertyValue('--level')) === 0), null, { timeout: 1500 });
+
 export const meter = (page, id) => page.locator(id).evaluate((node) => Number(node.style.getPropertyValue('--level')));
 
 /** Señal distinta en cada instante: permite saber de dónde salió un tramo. */

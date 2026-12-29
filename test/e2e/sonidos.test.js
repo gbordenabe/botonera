@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads,
+  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads, waitQuiet,
 } from './helpers.js';
 
 test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
@@ -93,9 +93,7 @@ test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los fr
   assert.equal(await page.locator('.pad.playing').count(), 2);
   await page.click('#stop-all');
   assert.equal(await page.locator('.pad.playing').count(), 0);
-  await page.waitForTimeout(150);
-  assert.equal(await meter(page, '#sounds-meter'), 0);
-  assert.equal(await meter(page, '#monitor-meter'), 0);
+  await waitQuiet(page);
 
   await key.click();
   await page.waitForTimeout(2300);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFiles, fixture, launch, meter, newBoard, newProfile, pad, savedState, waitForPads } from './helpers.js';
+import { addFiles, fixture, launch, newBoard, newProfile, pad, savedState, waitForPads, waitQuiet } from './helpers.js';
 
 const waitTitle = (page, title) => page.waitForFunction(
   (expected) => document.querySelector('#board-name').textContent === expected, title,
@@ -216,8 +216,7 @@ test('archivar un sonido que está sonando lo corta, y agregar desde Favoritos v
   await pad(page, 'bocina').getByText('Editar').click();
   await page.click('#sound-dialog [data-archive]');
   await waitForPads(page, 2);
-  await page.waitForTimeout(150);
-  assert.equal(await meter(page, '#sounds-meter'), 0);
+  await waitQuiet(page);
   await page.click('#favorites-tab');
   await waitForPads(page, 0);
   assert.equal(await page.locator('#add-sounds').isVisible(), false);
