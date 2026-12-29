@@ -24,7 +24,13 @@ contextBridge.exposeInMainWorld('botonera', {
   readPackSound: (index) => call('pack:read', index),
   addPackSound: (index, boardId, sound) => call('pack:add', index, boardId, sound),
   closePack: () => call('pack:close'),
-  setShortcut: (target, shortcut) => call('shortcut:set', target, shortcut),
+  inspectLink: (link) => call('link:inspect', link),
+  downloadLink: (from) => call('link:download', from),
+  cancelLink: () => call('link:cancel'),
+  onLinkProgress: (listener) => {
+    ipcRenderer.on('link:progress', (_event, progress) => listener(progress));
+  },
+  setShortcut:(target, shortcut) => call('shortcut:set', target, shortcut),
   captureShortcut: (active) => call('shortcut:capture', active),
   openCableDownload: () => call('cable:download'),
   onShortcut: (listener) => {

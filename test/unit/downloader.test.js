@@ -94,6 +94,12 @@ test('de una lista toma el primer video, y sin duración conocida sigue igual', 
   assert.equal((await downloader.download(0)).ext, 'm4a');
 });
 
+test('del link de un canal, que trae listas adentro de listas, también toma un solo video', async (t) => {
+  const { downloader } = setup(t, { info: { title: 'Canal', entries: [{ title: 'Videos', entries: [VIDEO, VIDEO] }] } });
+  assert.equal((await downloader.inspect(LINK)).title, 'Gol del Diego');
+  await downloader.download(0);
+});
+
 test('si pesa demasiado, yt-dlp no lo baja y se avisa', async (t) => {
   const { downloader } = setup(t, { as: null });
   await downloader.inspect(LINK);

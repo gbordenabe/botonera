@@ -109,6 +109,11 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
       () => api.addSound(board, { name: 'x', ext: 'exe', duration: 1, bytes: new Uint8Array(9) }),
       () => api.addSound(board, { name: 'x', ext: 'wav', duration: 1, bytes: new Uint8Array(9) }),
       () => api.captureShortcut('si'),
+      () => api.inspectLink('file:///C:/Windows/win.ini'),
+      () => api.inspectLink('--exec=calc'),
+      () => api.inspectLink(null),
+      () => api.downloadLink('0'),
+      () => api.downloadLink(0),
     ];
     const results = [];
     for (const attempt of attempts) results.push(await attempt().then(() => 'aceptado', (error) => error.message));

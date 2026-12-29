@@ -1,11 +1,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { app, BrowserWindow, dialog, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
+import { createDownloader } from './downloader.js';
 import { registerIpc } from './ipc.js';
 import { MAC_MENU } from './menu.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
+import { createYtdlp } from './ytdlp.js';
 
 const ORIGIN = 'app://botonera';
 const SOURCE_ROOT = path.join(import.meta.dirname, '..');
@@ -126,7 +128,11 @@ async function start() {
     filters: [{ name: 'Archivo .zip', extensions: ['zip'] }],
   });
   const ignoreMenu = (ignore) => window?.webContents.setIgnoreMenuShortcuts(ignore);
-  registerIpc({ origin: ORIGIN, store, shortcuts, choosePackFile, ignoreMenu });
+  const folder = path.join(app.getPath('userData'), 'descargador');
+  const downloader = createDownloader({ ytdlp: createYtdlp({ dir: folder }), temp: path.join(folder, 'temporal') });
+  app.on('will-quit', downloader.dispose);
+  const sendLinkProgress = (progress) => window?.webContents.send('link:progress', progress);
+  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, choosePackFile, ignoreMenu, sendLinkProgress });
   createWindow();
 }
 

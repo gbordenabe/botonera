@@ -4,14 +4,15 @@ import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
 import { openPack, writePack } from './packs.js';
 import {
-  asBoolean, asId, asIds, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
+  asBoolean, asId, asIds, asLink, asMoment, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
 } from './validate.js';
 
 /**
  * `choosePackFile` le pregunta a la persona dónde guardar un .zip. `ignoreMenu(sí o no)` apaga las
- * teclas del menú de la app, que solo existe en Mac.
+ * teclas del menú de la app, que solo existe en Mac. `sendLinkProgress` le cuenta a la ventana cómo va
+ * el link que está trayendo `downloader`.
  */
-export function registerIpc({ origin, store, shortcuts, choosePackFile, ignoreMenu }) {
+export function registerIpc({ origin, store, shortcuts, downloader, choosePackFile, ignoreMenu, sendLinkProgress }) {
   const snapshot = () => ({
     boards: store.state.boards,
     activeBoardId: store.state.activeBoardId,
@@ -50,8 +51,9 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile, ignoreMe
   }
 
   handle('state:get', () => {
-    // La interfaz se pudo recargar mientras se elegía un atajo.
+    // La interfaz se pudo recargar mientras se elegía un atajo o se traía un link.
     capture(false);
+    downloader.cancel().catch(() => {});
     return { ...snapshot(), notice: store.notice, cable: cableInfo(process.platform) };
   });
   handle('settings:update', (patch) => store.updateSettings(asSettingsPatch(patch)));
@@ -112,7 +114,11 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile, ignoreMe
     return snapshot();
   });
 
-  handle('shortcut:capture', (active) => capture(asBoolean(active)));
+  handle('link:inspect', (link) => downloader.inspect(asLink(link), sendLinkProgress));
+  handle('link:download', (from) => downloader.download(asMoment(from), sendLinkProgress));
+  handle('link:cancel', () => downloader.cancel());
+
+  handle('shortcut:capture',(active) => capture(asBoolean(active)));
   mutate('shortcut:set', (target, value) => {
     const shortcut = asShortcut(value);
     const id = target === 'stop' ? target : asId(target);

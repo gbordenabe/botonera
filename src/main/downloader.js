@@ -51,9 +51,17 @@ function unknownReason(output) {
  */
 export function createDownloader({ ytdlp, temp }) {
   let job = null;
-  rmSync(temp, { recursive: true, force: true });
 
-  const clean = () => fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  function cleanNow() {
+    try {
+      rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {
+      // Lo está usando otro programa: se borra con el próximo link o al volver a abrir la app.
+    }
+  }
+  cleanNow();
+
+  const clean =() => fs.rm(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 
   async function stop(old) {
     old?.stop.abort(new Error('Cancelado'));
@@ -112,11 +120,12 @@ export function createDownloader({ ytdlp, temp }) {
         await clean();
         await fs.mkdir(temp, { recursive: true });
         onProgress({ step: 'data', percent: null });
-        const answer = JSON.parse(await ask(['--no-playlist', '--playlist-items', '1', '-J', '--', link], mine, (progress) => {
+        let video = JSON.parse(await ask(['--no-playlist', '--playlist-items', '1', '-J', '--', link], mine, (progress) => {
           onProgress(progress);
           if (progress.percent === 100) onProgress({ step: 'data', percent: null });
         }));
-        const video = answer?.entries ? answer.entries[0] : answer;
+        // Una lista trae sus videos adentro, y un canal, listas adentro de listas.
+        while (video?.entries) [video] = video.entries;
         if (!video) throw new Error('No encontré ningún video en ese link.');
         if (video.is_live) throw new Error('Está en vivo. Probá cuando termine y quede publicado.');
         if (video.formats?.every(({ acodec }) => acodec === 'none')) throw new Error('Ese video no tiene sonido.');
@@ -166,11 +175,7 @@ export function createDownloader({ ytdlp, temp }) {
     dispose() {
       job?.stop.abort(new Error('Cancelado'));
       job = null;
-      try {
-        rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
-      } catch {
-        // Se borra al volver a abrir.
-      }
+      cleanNow();
     },
   };
 }
