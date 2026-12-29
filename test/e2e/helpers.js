@@ -55,7 +55,7 @@ export const savedState = (profile) => JSON.parse(fs.readFileSync(path.join(prof
 export async function launch(t, profile, { args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000 } = {}) {
   const app = await electron.launch({
     executablePath,
-    args: [...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, ...args],
+    args: [...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, '--sin-buscar-actualizaciones', ...args],
     cwd: ROOT,
   });
   let closed = false;

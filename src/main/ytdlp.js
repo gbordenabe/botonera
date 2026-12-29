@@ -1,8 +1,8 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
+import { saveVerified } from './download.js';
 
 const RELEASES = 'https://github.com/yt-dlp/yt-dlp/releases';
 const VERSION = String.raw`\d{4}\.\d{2}\.\d{2}(?:\.\d+)?`;
@@ -87,22 +87,7 @@ export function createYtdlp({
       const sums = await (await request(`${from}/SHA2-256SUMS`, { signal, ms: 20_000 })).text();
       const expected = sums.split('\n').map((line) => line.trim().split(/\s+\*?/)).find(([, name]) => name === asset)?.[0];
       const response = await request(`${from}/${asset}`, { signal, ms: 10 * 60_000 });
-      const total = Number(response.headers.get('Content-Length'));
-      const hash = createHash('sha256');
-      const file = await fs.open(temporary, 'w', 0o755);
-      try {
-        let done = 0;
-        for await (const chunk of response.body) {
-          hash.update(chunk);
-          await file.writeFile(chunk);
-          done += chunk.byteLength;
-          if (total) onInstall(Math.round((done / total) * 100));
-          signal.throwIfAborted();
-        }
-      } finally {
-        await file.close();
-      }
-      if (hash.digest('hex') !== expected) throw new Error('lo que bajó no coincide con el original');
+      await saveVerified(response, temporary, { sha256: expected, onPercent: onInstall, signal, mode: 0o755 });
       await rename(temporary, fileOf(version));
     } finally {
       await fs.rm(temporary, { force: true, maxRetries: 5, retryDelay: 100 });

@@ -12,6 +12,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 const REPO = 'https://github.com/gbordenabe/botonera';
 // Siempre los mismos nombres, para que los links de descarga del README no cambien con cada versión.
 const WINDOWS = 'Botonera-Instalador.exe';
+// Los lee la app instalada: cuál es la última versión, y qué partes cambiaron para bajar solo esas.
+const WINDOWS_UPDATE = ['latest.yml', `${WINDOWS}.blockmap`];
 const MAC = 'Botonera-Mac.dmg';
 // Lo baja scripts/probar-en-mac.sh.
 const MAC_TESTS = 'Botonera-Pruebas-Mac.tar.gz';
@@ -126,6 +128,8 @@ npm('dist', {
   npm_config_cache: path.join(cache, 'npm'),
 });
 npm('test:app', { BOTONERA_EXE: path.resolve('dist/win-unpacked/Botonera.exe') });
+// Si saliera una versión que no se sabe actualizar, habría que pedirle a cada uno que la reinstale.
+npm('test:update');
 
 const ready = [];
 for (const run of macRuns) {
@@ -136,7 +140,9 @@ requireThat(ready.length, 'GitHub no tenía ningún Mac libre. Probá de nuevo e
 
 const release = path.join(cache, 'release');
 await download(ready[0], release);
-fs.copyFileSync(`dist/Botonera-Instalador-${version}.exe`, path.join(release, WINDOWS));
+for (const name of [WINDOWS, ...WINDOWS_UPDATE]) fs.copyFileSync(path.join('dist', name), path.join(release, name));
+const latest = fs.readFileSync(path.join(release, 'latest.yml'), 'utf8');
+requireThat(latest.includes(`version: ${version}\n`) && latest.includes(`url: ${WINDOWS}\n`), 'latest.yml no es de esta versión.');
 
 const notes = `${changes}
 
@@ -152,7 +158,7 @@ read('git', 'push', '--quiet', 'origin', `${commit}:refs/heads/main`);
 execFileSync(
   'gh',
   [
-    'release', 'create', tag, ...[WINDOWS, MAC, MAC_TESTS].map((name) => path.join(release, name)),
+    'release', 'create', tag, ...[WINDOWS, ...WINDOWS_UPDATE, MAC, MAC_TESTS].map((name) => path.join(release, name)),
     '--target', commit, '--title', `Botonera ${version}`, '--notes-file', '-',
   ],
   { input: notes, stdio: ['pipe', 'inherit', 'inherit'] },

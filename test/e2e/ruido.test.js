@@ -81,16 +81,19 @@ test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async 
   assert.deepEqual(problems, []);
 });
 
-test('con la ventana minimizada, como al jugar, la voz filtrada sale entera', async (t) => {
+test('con la ventana minimizada, como al jugar, o cerrada con la X, la voz filtrada sale entera', async (t) => {
   const { app, page, hasDigital } = await onAir(t, { noiseSuppression: true });
   if (!hasDigital) return;
   await speak(page, 'voz');
   await page.waitForTimeout(400);
   const before = await listen(page, 8);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
-  await page.waitForTimeout(400);
-  const after = await listen(page, 8);
-  assert.ok(Math.abs(before - after) < 1, `de ${before} a ${after} dB`);
+  for (const action of ['minimize', 'close']) {
+    await app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0][name](), action);
+    await page.waitForTimeout(400);
+    const after = await listen(page, 8);
+    assert.ok(Math.abs(before - after) < 1, `${action}: de ${before} a ${after} dB`);
+  }
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false);
 });
 
 test('prender y apagar varias veces queda como dice la casilla y no reabre el micrófono', async (t) => {

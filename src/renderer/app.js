@@ -14,9 +14,10 @@ import { createLinks } from './links.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
+import { createUpdates } from './updates.js';
 
 const api = window.botonera;
-const { notice, cable: cableInfo, ...initial } = await api.getState();
+const { notice, cable: cableInfo, version, ...initial } = await api.getState();
 let state = initial;
 let status = null;
 let recoveryNotice = notice;
@@ -80,6 +81,8 @@ const devices = new DeviceManager({
   },
 });
 
+const updates = createUpdates({ api, initial: version, redraw: renderStatus });
+
 function switchPower(on) {
   const off = isCableOff(state.settings);
   if (!on && !off) changeSettings({ cable: CABLE_OFF });
@@ -118,6 +121,8 @@ function currentNotices() {
     };
     list.push({ text, actions: [['Entendido', dismiss]] });
   }
+  const newVersion = updates.notice();
+  if (newVersion) list.push(newVersion);
   if (!status) return list;
   const { settings } = state;
   if (!status.cables.length) {

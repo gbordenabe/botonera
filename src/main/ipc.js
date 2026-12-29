@@ -12,7 +12,9 @@ import {
  * teclas del menú de la app, que solo existe en Mac. `sendLinkProgress` le cuenta a la ventana cómo va
  * el link que está trayendo `downloader`.
  */
-export function registerIpc({ origin, store, shortcuts, downloader, choosePackFile, ignoreMenu, sendLinkProgress }) {
+export function registerIpc({
+  origin, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress,
+}) {
   const snapshot = () => ({
     boards: store.state.boards,
     activeBoardId: store.state.activeBoardId,
@@ -54,7 +56,7 @@ export function registerIpc({ origin, store, shortcuts, downloader, choosePackFi
     // La interfaz se pudo recargar mientras se elegía un atajo o se traía un link.
     capture(false);
     downloader.cancel().catch(() => {});
-    return { ...snapshot(), notice: store.notice, cable: cableInfo(process.platform) };
+    return { ...snapshot(), notice: store.notice, cable: cableInfo(process.platform), version: updates.status() };
   });
   handle('settings:update', (patch) => store.updateSettings(asSettingsPatch(patch)));
 
@@ -129,6 +131,13 @@ export function registerIpc({ origin, store, shortcuts, downloader, choosePackFi
     }
     if (id === 'stop') store.setStopShortcut(shortcut);
     else store.setSoundShortcut(id, shortcut);
+  });
+
+  handle('update:check', () => updates.check());
+  handle('update:start', () => updates.start());
+  handle('update:install', () => updates.install());
+  handle('update:notes', () => {
+    shell.openExternal('https://github.com/gbordenabe/botonera/releases');
   });
 
   handle('cable:download', () => {

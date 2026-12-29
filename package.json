@@ -1,7 +1,7 @@
 {
   "name": "botonera",
   "productName": "Botonera",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Mezcla sonidos con tu micrófono para Discord y otros chats de voz",
   "author": "Gabriel Bordenabe",
   "private": true,
@@ -10,8 +10,9 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:app": "node --test --test-concurrency=3 test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js test/e2e/links.test.js test/e2e/mac.test.js",
+    "test:app": "node --test --test-concurrency=3 test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js test/e2e/links.test.js test/e2e/bandeja.test.js test/e2e/actualizar.test.js test/e2e/mac.test.js",
     "test:links": "node --test test/red/links.js",
+    "test:update": "node scripts/probar-actualizacion.js",
     "test:e2e": "npm run test:app && node --test test/e2e/atajos.test.js",
     "dist": "electron-builder",
     "release": "node scripts/release.js"
@@ -27,6 +28,11 @@
     "files": [
       "src/**/*"
     ],
+    "publish": {
+      "provider": "github",
+      "owner": "gbordenabe",
+      "repo": "botonera"
+    },
     "electronLanguages": [
       "es",
       "es-419",
@@ -50,7 +56,7 @@
       "installerLanguages": [
         "es_ES"
       ],
-      "artifactName": "Botonera-Instalador-${version}.${ext}"
+      "artifactName": "Botonera-Instalador.${ext}"
     },
     "mac": {
       "target": [
@@ -74,6 +80,7 @@
     }
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "yauzl": "3.4.0",
     "yazl": "3.3.1"
   }

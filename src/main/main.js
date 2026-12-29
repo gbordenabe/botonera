@@ -1,12 +1,16 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { app, BrowserWindow, dialog, globalShortcut, Menu, protocol, session, systemPreferences } from 'electron';
+import {
+  app, BrowserWindow, dialog, globalShortcut, Menu, protocol, session, shell, systemPreferences, Tray,
+} from 'electron';
 import { createDownloader } from './downloader.js';
 import { registerIpc } from './ipc.js';
 import { MAC_MENU } from './menu.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
+import { createAutostart, HIDDEN, trayMenu } from './tray.js';
+import { createUpdates, macSource, windowsSource } from './updates.js';
 import { createYtdlp } from './ytdlp.js';
 
 const ORIGIN = 'app://botonera';
@@ -34,7 +38,13 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+const DAY = 24 * 60 * 60 * 1000;
+// Para las pruebas: que un aviso de versión nueva no les cambie la pantalla.
+const NO_UPDATE_CHECK = '--sin-buscar-actualizaciones';
+const onMac = process.platform === 'darwin';
+
 let window = null;
+let quitting = false;
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 // Con la ventana minimizada o tapada por un juego, el audio y los atajos tienen que seguir igual.
@@ -70,7 +80,68 @@ function restrictPermissions() {
   });
 }
 
-function createWindow() {
+function showWindow() {
+  if (!window) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+function hideWindow() {
+  if (!window.isFullScreen()) return void window.hide();
+  // En Mac, esconderla en pantalla completa deja la pantalla en negro.
+  window.once('leave-full-screen', () => window.hide());
+  window.setFullScreen(false);
+}
+
+/**
+ * El ícono de al lado del reloj, para volver a la ventana escondida o salir. En Mac no hace falta:
+ * eso ya lo da el Dock. Devuelve la función que cuenta, una sola vez, que la app sigue abierta.
+ */
+function createTray(store) {
+  if (onMac) return () => {};
+  const tray = new Tray(path.join(import.meta.dirname, 'bandeja.png'));
+  const actions = {
+    open: showWindow,
+    stop: () => window?.webContents.send('shortcut:fired', 'stop'),
+    quit: () => app.quit(),
+    autostart: app.isPackaged ? createAutostart(app, process.execPath) : null,
+  };
+  tray.setToolTip('Botonera');
+  tray.on('click', showWindow);
+  // Se arma cada vez, porque el arranque con Windows también se cambia desde afuera.
+  tray.on('right-click', () => tray.popUpContextMenu(Menu.buildFromTemplate(trayMenu(actions))));
+  return () => {
+    if (store.state.settings.hideExplained) return;
+    tray.displayBalloon({
+      title: 'Botonera sigue abierta',
+      content: 'Tu voz y los atajos siguen andando. Está al lado del reloj, en la flechita ^. Para cerrarla del todo: clic derecho en su ícono → Salir.',
+    });
+    try {
+      store.updateSettings({ hideExplained: true });
+    } catch {
+      // No se pudo guardar: lo va a contar otra vez.
+    }
+  };
+}
+
+/** De dónde salen las versiones nuevas. Sin instalar, como al desarrollarla, no hay nada que actualizar. */
+async function updateSource() {
+  if (!app.isPackaged) return null;
+  if (onMac) {
+    return macSource({
+      current: app.getVersion(),
+      dir: path.join(app.getPath('userData'), 'actualizacion'),
+      openPath: shell.openPath,
+      quit: () => app.quit(),
+    });
+  }
+  const { default: { autoUpdater } } = await import('electron-updater');
+  return windowsSource(autoUpdater);
+}
+
+/** `onHide` corre cada vez que la ventana se esconde en lugar de cerrarse. */
+function createWindow(onHide) {
   window = new BrowserWindow({
     width: 1180,
     height: 760,
@@ -91,7 +162,14 @@ function createWindow() {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
-  window.once('ready-to-show', () => window.show());
+  if (!process.argv.includes(HIDDEN)) window.once('ready-to-show', () => window.show());
+  // Botonera es la que manda la voz por el cable: si la X la cerrara, en el chat dejarían de escucharte.
+  window.on('close', (event) => {
+    if (quitting) return;
+    event.preventDefault();
+    hideWindow();
+    onHide();
+  });
   window.on('closed', () => {
     window = null;
   });
@@ -112,7 +190,6 @@ async function start() {
   await app.whenReady();
   protocol.handle('app', serve);
   restrictPermissions();
-  const onMac = process.platform === 'darwin';
   Menu.setApplicationMenu(onMac ? Menu.buildFromTemplate(MAC_MENU) : null);
   if (onMac) await systemPreferences.askForMediaAccess('microphone');
 
@@ -132,14 +209,26 @@ async function start() {
   const downloader = createDownloader({ ytdlp: createYtdlp({ dir: folder }), temp: path.join(folder, 'temporal') });
   app.on('will-quit', downloader.dispose);
   const sendLinkProgress = (progress) => window?.webContents.send('link:progress', progress);
-  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, choosePackFile, ignoreMenu, sendLinkProgress });
-  createWindow();
+  const updates = createUpdates({
+    current: app.getVersion(),
+    source: await updateSource(),
+    onChange: (status) => window?.webContents.send('update:status', status),
+  });
+  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress });
+  createWindow(createTray(store));
+  if (process.argv.includes(NO_UPDATE_CHECK)) return;
+  // Escondida puede quedar abierta por días. Si no hay internet, no molesta: se vuelve a fijar mañana.
+  const look = () => updates.check().catch(() => {});
+  look();
+  setInterval(look, DAY);
 }
 
 if (app.requestSingleInstanceLock()) {
-  app.on('second-instance', () => {
-    if (window?.isMinimized()) window.restore();
-    window?.focus();
+  app.on('second-instance', showWindow);
+  // Clic en el ícono del Dock, en Mac.
+  app.on('activate', showWindow);
+  app.on('before-quit', () => {
+    quitting = true;
   });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', () => globalShortcut.unregisterAll());

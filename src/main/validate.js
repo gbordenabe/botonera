@@ -105,6 +105,7 @@ const SETTINGS = {
   micMuted: asBoolean,
   noiseSuppression: asBoolean,
   queueSounds: asBoolean,
+  hideExplained: asBoolean,
 };
 const SOUND = {
   name: asName,
@@ -126,6 +127,8 @@ export const defaultSettings = (mac = onMac) => ({
   micMuted: false,
   noiseSuppression: false,
   queueSounds: false,
+  // Si ya se avisó que la X no cierra la app.
+  hideExplained: false,
   // En los teclados de Mac, las teclas F necesitan fn.
   stopShortcut: mac ? 'Cmd+Shift+0' : 'Ctrl+Shift+F9',
 });
