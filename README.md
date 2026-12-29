@@ -42,11 +42,26 @@ Las tres opciones apagadas y la sensibilidad manual importan: están pensadas pa
 - Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Si duran más de 10 segundos, se abre el editor:
   - **Un tramo**: te quedás con un pedazo.
   - **Varias partes**: lo divide completo, en partes iguales o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan.
-- Los atajos funcionan con un juego adelante y valen para el tablero abierto. Llevan Ctrl o Alt, salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
-- La tecla de un atajo no le llega al juego mientras la app esté abierta.
+- **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
+- La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
 - **Ctrl + Shift + F9** corta todo. Se cambia haciendo clic en el atajo, arriba a la derecha.
+- La **estrella** suma el sonido a Favoritos, que junta los de todos los tableros.
+- **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
+- **Archivar** esconde un sonido sin borrarlo, y su atajo deja de andar. Está en Editar y al seleccionar. Desde Archivados se puede devolver a su tablero.
 
 Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio. Desinstalar la app no borra esa carpeta.
+
+## 4. Pasarle los sonidos a un amigo
+
+1. **Exportar todo** guarda un `.zip` con los sonidos de todos los tableros, menos los archivados. Para mandar solo algunos, usá Seleccionar → Exportar.
+2. Subí ese `.zip` a Drive junto con el instalador, y pasale el link.
+3. Tu amigo instala Botonera, sigue los pasos 1 y 2 de esta guía, y suma los sonidos con **Importar** o arrastrando el `.zip` a la ventana. Windows va a avisar que el instalador no es conocido: **Más información → Ejecutar de todas formas**.
+
+Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y los favoritos no: cada uno pone los suyos.
+
+- Importar no repite: si el audio ya está, lo saltea aunque tenga otro nombre. Cuando sumes sonidos, exportá de nuevo y que importen el `.zip` nuevo: se agrega solo lo que falta.
+- También sirve un `.zip` cualquiera con audios, como el que arma Drive al descargar una carpeta. Esos sonidos van al último tablero abierto.
+- Los audios de más de 10 segundos no se importan. Agregalos sueltos para recortarlos.
 
 ## Desarrollo
 
@@ -60,6 +75,6 @@ npm run test:e2e   # pruebas sobre la app real; abre ventanas y aprieta teclas
 npm run dist       # genera el instalador en dist/
 ```
 
-El instalador no está firmado, así que Windows va a mostrar un aviso de SmartScreen: **Más información → Ejecutar de todas formas**.
+El instalador no está firmado, así que Windows muestra un aviso de SmartScreen.
 
-La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`.
+La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT.
