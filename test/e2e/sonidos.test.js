@@ -99,10 +99,10 @@ test('reproducir de nuevo reinicia, distintos se superponen y cortar todo los fr
   assert.equal(await page.locator('.pad.playing').count(), 0, 'tiene que terminar solo');
 });
 
-test('«Escuchar solo yo» suena en el monitor y no en el aire', async (t) => {
+test('«Solo yo» suena en el monitor y no en el aire', async (t) => {
   const { page } = await launch(t, newProfile(t));
   await addFiles(page, [fixture('bocina.wav')]);
-  await pad(page, 'bocina').getByText('Escuchar solo yo').click();
+  await pad(page, 'bocina').getByText('Solo yo').click();
   let air = 0;
   let monitor = 0;
   for (let i = 0; i < 10; i += 1) {

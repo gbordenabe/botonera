@@ -1,0 +1,219 @@
+// Favoritos, archivados, atajos desde el pad y selección de varios sonidos.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { addFiles, fixture, launch, meter, newBoard, newProfile, pad, savedState, waitForPads } from './helpers.js';
+
+const waitTitle = (page, title) => page.waitForFunction(
+  (expected) => document.querySelector('#board-name').textContent === expected, title,
+);
+const names = (page) => page.locator('.pad-name').allTextContents();
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const star = (page, name) => pad(page, name).locator('.star');
+const audios = (profile) => fs.readdirSync(path.join(profile, 'audio')).length;
+const registered = (app, accelerator) => app.evaluate(({ globalShortcut }, value) => globalShortcut.isRegistered(value), accelerator);
+
+/** Dos tableros: «Mi tablero» con bocina, risas y gol, y «Otro» con grillo. Queda abierto el primero. */
+async function collection(t) {
+  const profile = newProfile(t);
+  const session = await launch(t, profile);
+  const { page } = session;
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('gol.m4a')]);
+  await newBoard(page, 'Otro');
+  await addFiles(page, [fixture('grillo.ogg')]);
+  await button(page, 'Mi tablero').click();
+  await waitForPads(page, 3);
+  return { ...session, profile };
+}
+
+async function setShortcut(page, name, combo) {
+  await pad(page, name).getByText('Atajo').click();
+  await page.click('#shortcut-dialog .shortcut-field button:nth-of-type(1)');
+  await page.waitForSelector('#shortcut-dialog .capturing');
+  await page.keyboard.press(combo);
+}
+
+test('Favoritos junta los de todos los tableros y la app se abre en la última pestaña', async (t) => {
+  const { page, profile, close, problems } = await collection(t);
+  await page.click('#favorites-tab');
+  await waitTitle(page, 'Favoritos');
+  assert.match(await page.innerText('#empty'), /estrella/);
+  await button(page, 'Mi tablero').click();
+  await waitForPads(page, 3);
+  await star(page, 'bocina').click();
+  await button(page, 'Otro').click();
+  await waitForPads(page, 1);
+  await star(page, 'grillo').click();
+  await page.waitForFunction(() => document.querySelector('#favorites-tab').textContent.includes('2'));
+  await page.click('#favorites-tab');
+  await waitForPads(page, 2);
+  assert.deepEqual(await names(page), ['bocina', 'grillo']);
+  await pad(page, 'grillo').locator('.pad-key').click();
+  await page.waitForFunction(() => Number(document.querySelector('#sounds-meter').style.getPropertyValue('--level')) > 0);
+  assert.deepEqual(problems, []);
+  await close();
+
+  const again = await launch(t, profile);
+  assert.equal(await again.page.textContent('#board-name'), 'Favoritos');
+  assert.deepEqual(await names(again.page), ['bocina', 'grillo']);
+  assert.equal(await star(again.page, 'bocina').getAttribute('aria-pressed'), 'true');
+  await star(again.page, 'bocina').click();
+  await waitForPads(again.page, 1);
+  await button(again.page, 'Mi tablero').click();
+  await waitForPads(again.page, 3);
+});
+
+test('archivar saca el sonido de la vista y de los atajos sin borrarlo, y se puede devolver', async (t) => {
+  const { app, page, profile } = await collection(t);
+  const combo = 'Ctrl+Alt+Shift+F7';
+  await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
+  await page.click('#shortcut-dialog [data-cancel]');
+  await star(page, 'risas').click();
+  assert.equal(await registered(app, combo), true);
+  assert.equal(await page.locator('#archive-tab').isVisible(), false);
+
+  await pad(page, 'risas').getByText('Editar').click();
+  await page.click('#sound-dialog [data-archive]');
+  await waitForPads(page, 2);
+  assert.deepEqual(await names(page), ['bocina', 'gol']);
+  assert.equal(await registered(app, combo), false);
+  assert.equal(audios(profile), 4);
+  await page.click('#favorites-tab');
+  await waitForPads(page, 0);
+
+  await page.click('#archive-tab');
+  await waitForPads(page, 1);
+  await pad(page, 'risas').getByText('Desarchivar').click();
+  await waitForPads(page, 3);
+  assert.equal(await page.textContent('#board-name'), 'Mi tablero');
+  assert.deepEqual(await names(page), ['bocina', 'risas', 'gol']);
+  assert.equal(await registered(app, combo), true);
+  assert.equal(await page.locator('#archive-tab').isVisible(), false);
+});
+
+test('el atajo se pone desde el pad y no se repite entre tableros', async (t) => {
+  const { app, page } = await collection(t);
+  await setShortcut(page, 'bocina', 'Control+Alt+Shift+F8');
+  assert.match(await page.textContent('#shortcut-dialog h2'), /bocina/);
+  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F8'));
+  await page.click('#shortcut-dialog [data-cancel]');
+  assert.equal(await pad(page, 'bocina').locator('.pad-shortcut').textContent(), 'Ctrl + Alt + Shift + F8');
+  await button(page, 'Otro').click();
+  await waitForPads(page, 1);
+  assert.equal(await registered(app, 'Ctrl+Alt+Shift+F8'), true);
+  await setShortcut(page, 'grillo', 'Control+Alt+Shift+F8');
+  await page.waitForFunction(() => /ya lo usa «bocina»/.test(document.querySelector('#shortcut-dialog .hint').textContent));
+});
+
+test('elegir varios: el clic marca en vez de sonar, y se borran juntos con una sola confirmación', async (t) => {
+  const { page, profile, problems } = await collection(t);
+  const key = (name) => pad(page, name).locator('.pad-key');
+  await button(page, 'Seleccionar').click();
+  assert.equal(await button(page, 'Borrar').isDisabled(), true);
+  await key('bocina').click();
+  await key('gol').click();
+  await key('risas').click();
+  await key('risas').click();
+  assert.equal(await page.textContent('#selection-count'), '2 elegidos');
+  assert.equal(await page.locator('.pad.playing').count(), 0);
+
+  await button(page, 'Borrar').click();
+  assert.match(await page.textContent('#confirm-dialog'), /¿Borrar 2 sonidos\?/);
+  await page.click('#confirm-dialog [data-cancel]');
+  assert.equal(audios(profile), 4);
+  assert.equal(await page.textContent('#selection-count'), '2 elegidos');
+  await button(page, 'Borrar').click();
+  await page.click('#confirm-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  assert.deepEqual(await names(page), ['risas']);
+  assert.equal(audios(profile), 2);
+  assert.equal(await page.locator('#selection-bar').isVisible(), false);
+  await key('risas').click();
+  assert.equal(await page.locator('.pad.playing').count(), 1);
+  assert.deepEqual(problems, []);
+});
+
+test('Ctrl + clic empieza a elegir, Escape sale, y lo elegido va junto a Favoritos o Archivados', async (t) => {
+  const { page, profile } = await collection(t);
+  await pad(page, 'gol').locator('.pad-key').click({ modifiers: ['Control'] });
+  assert.equal(await page.textContent('#selection-count'), '1 elegido');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#selection-bar').isVisible(), false);
+  assert.equal(await page.locator('.pad.selected').count(), 0);
+
+  await button(page, 'Seleccionar').click();
+  await button(page, 'Elegir todos').click();
+  await page.click('[data-bulk=favorite]');
+  await page.waitForFunction(() => document.querySelector('#favorites-tab').textContent.includes('3'));
+  await page.click('#favorites-tab');
+  await waitForPads(page, 3);
+  await button(page, 'Seleccionar').click();
+  await button(page, 'Elegir todos').click();
+  assert.equal(await page.getAttribute('[data-bulk=favorite]', 'aria-pressed'), 'true');
+  await button(page, 'Archivar').click();
+  await waitForPads(page, 0);
+  assert.equal(audios(profile), 4);
+
+  // El tablero avisa que lo suyo está archivado, y al borrarlo dice cuántos se pierden.
+  await button(page, 'Mi tablero').click();
+  await waitTitle(page, 'Mi tablero');
+  assert.match(await page.innerText('#empty'), /archivado/);
+  await page.click('#delete-board');
+  assert.match(await page.textContent('#confirm-dialog'), /sus 3 sonidos, todos archivados/);
+  await page.click('#confirm-dialog [data-cancel]');
+
+  await page.click('#archive-tab');
+  await waitForPads(page, 3);
+  await pad(page, 'bocina').getByText('Borrar').click();
+  await page.click('#confirm-dialog button[value=ok]');
+  await waitForPads(page, 2);
+  await button(page, 'Seleccionar').click();
+  await button(page, 'Elegir todos').click();
+  await button(page, 'Desarchivar').click();
+  await waitTitle(page, 'Mi tablero');
+  assert.deepEqual(await names(page), ['risas', 'gol']);
+  assert.equal(savedState(profile).boards[0].sounds.every((sound) => !sound.archived), true);
+});
+
+test('en la ventana mínima entra todo, y lo que se puede hacer con lo elegido queda siempre a la vista', async (t) => {
+  const { app, page } = await collection(t);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(820, 600));
+  await page.waitForFunction(() => window.innerWidth < 900);
+  const cut = (selector) => page.locator(selector).evaluateAll(
+    (nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.className || node.id),
+  );
+  assert.deepEqual(await cut('#board-name, #board-head, .pad-actions'), []);
+  await button(page, 'Seleccionar').click();
+  assert.deepEqual(await cut('#selection-bar, #selection-bar button'), []);
+  await page.evaluate(() => document.querySelector('#board').scrollTo(0, 9999));
+  assert.ok(await page.evaluate(() => document.querySelector('#board').scrollTop) > 20, 'tiene que haber algo para bajar');
+  const covered = await page.evaluate(() => {
+    const { left, top, width, height } = document.querySelector('[data-bulk=remove]').getBoundingClientRect();
+    return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button')?.dataset.bulk;
+  });
+  assert.equal(covered, 'remove');
+
+  // El tablero abierto se tiene que poder leer también con el mouse encima.
+  const current = page.locator('.boards [aria-current]');
+  const background = () => current.evaluate((node) => getComputedStyle(node).backgroundColor);
+  const before = await background();
+  await current.hover();
+  assert.equal(await background(), before);
+});
+
+test('archivar un sonido que está sonando lo corta, y agregar desde Favoritos va al último tablero', async (t) => {
+  const { page } = await collection(t);
+  await pad(page, 'bocina').locator('.pad-key').click();
+  await pad(page, 'bocina').getByText('Editar').click();
+  await page.click('#sound-dialog [data-archive]');
+  await waitForPads(page, 2);
+  await page.waitForTimeout(150);
+  assert.equal(await meter(page, '#sounds-meter'), 0);
+  await page.click('#favorites-tab');
+  await waitForPads(page, 0);
+  assert.equal(await page.locator('#add-sounds').isVisible(), false);
+  await page.setInputFiles('#file-input', [fixture('aplausos.flac')]);
+  await waitForPads(page, 3);
+  assert.equal(await page.textContent('#board-name'), 'Mi tablero');
+});

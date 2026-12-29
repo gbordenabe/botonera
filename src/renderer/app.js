@@ -3,10 +3,11 @@ import * as library from '../shared/library.js';
 import { COLORS } from '../shared/limits.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
-import { $, askName, confirmAction, mountShortcutField, openDialog, toast } from './dialogs.js';
+import { $, askName, confirmAction, element, mountShortcutField, openDialog, toast } from './dialogs.js';
 import { chooseRanges } from './editor.js';
 import { prepareSounds } from './importer.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
+import { createPads } from './pads.js';
 
 const api = window.botonera;
 const { notice, cable: cableInfo, ...initial } = await api.getState();
@@ -21,13 +22,6 @@ const broken = new Set();
 const activeBoard = () => library.activeBoard(state);
 const findSound = (id) => library.findSound(state, id);
 const fail = (error) => toast(error.message, 'error');
-
-function element(tag, { className = '', text = '', ...props } = {}, ...children) {
-  const node = Object.assign(document.createElement(tag), { className, ...props });
-  if (text) node.textContent = text;
-  node.append(...children);
-  return node;
-}
 
 /** Aplica el estado que devuelve el proceso principal y redibuja sin perder el foco. */
 function update(next) {
@@ -180,7 +174,7 @@ function loadBuffer(id) {
     loading.catch(() => {
       buffers.delete(id);
       broken.add(id);
-      renderPads();
+      pads.render();
     });
   }
   return buffers.get(id);
@@ -218,6 +212,8 @@ let importing = Promise.resolve();
 
 function addFiles(files) {
   const boardId = state.activeBoardId;
+  // Desde Favoritos o Archivados van al último tablero: se abre para que se vea dónde quedan.
+  openBoard(boardId);
   // En fila: si hay varios archivos largos, el editor se abre de a uno.
   importing = importing.then(async () => {
     const button = $('#add-sounds');
@@ -250,6 +246,59 @@ function addFiles(files) {
   return importing;
 }
 
+async function removeSounds(ids) {
+  const confirmed = await confirmAction({
+    title: ids.length === 1 ? `¿Borrar «${findSound(ids[0]).name}»?` : `¿Borrar ${ids.length} sonidos?`,
+    detail: ids.length === 1
+      ? 'Se borra de la botonera. Tu archivo original no se toca.'
+      : 'Se borran de la botonera. Tus archivos originales no se tocan.',
+    action: ids.length === 1 ? 'Borrar sonido' : 'Borrar sonidos',
+  });
+  if (!confirmed) return false;
+  ids.forEach((id) => engine.stop(id));
+  return run(() => api.deleteSounds(ids));
+}
+
+async function archiveSounds(ids, archived) {
+  const withShortcut = ids.map(findSound).filter((sound) => sound.shortcut);
+  if (archived) ids.forEach((id) => engine.stop(id));
+  if (!(await run(() => api.updateSounds(ids, { archived })))) return false;
+  const lost = withShortcut.filter((sound) => !findSound(sound.id)?.shortcut);
+  if (lost.length === 1) toast(`«${lost[0].name}» volvió sin su atajo, porque ahora lo usa otro.`);
+  if (lost.length > 1) toast(`${lost.length} sonidos volvieron sin su atajo, porque ahora los usan otros.`);
+  return true;
+}
+
+async function editShortcut(title, field) {
+  const dialog = $('#shortcut-dialog');
+  $('h2', dialog).textContent = title;
+  const mounted = mountShortcutField($('[data-shortcut]', dialog), field);
+  await openDialog(dialog);
+  await mounted.close();
+}
+
+const shortcutField = (id) => ({
+  current: () => findSound(id)?.shortcut,
+  save: async (shortcut) => update(await api.setShortcut(id, shortcut)),
+});
+
+const pads = createPads({
+  getState: () => state,
+  playing: () => engine.playing(),
+  isBroken: (id) => broken.has(id),
+  play: playSound,
+  edit: editSound,
+  async editShortcut(id) {
+    await editShortcut(`Atajo de «${findSound(id).name}»`, shortcutField(id));
+    $(`[data-key="shortcut-${id}"]`)?.focus();
+  },
+  actions: {
+    favorite: (ids, favorite) => run(() => api.updateSounds(ids, { favorite })),
+    archive: archiveSounds,
+    remove: removeSounds,
+  },
+});
+
 async function editSound(id) {
   const dialog = $('#sound-dialog');
   const sound = findSound(id);
@@ -278,20 +327,12 @@ async function editSound(id) {
       return input;
     }),
   );
-  const field = mountShortcutField($('[data-shortcut]', dialog), {
-    current: () => findSound(id)?.shortcut,
-    save: async (shortcut) => update(await api.setShortcut(id, shortcut)),
-  });
+  const field = mountShortcutField($('[data-shortcut]', dialog), shortcutField(id));
   $('[data-delete]', dialog).onclick = async () => {
-    const confirmed = await confirmAction({
-      title: `¿Borrar «${findSound(id).name}»?`,
-      detail: 'Se borra de la botonera. Tu archivo original no se toca.',
-      action: 'Borrar sonido',
-    });
-    if (!confirmed) return;
-    engine.stop(id);
-    dialog.close('');
-    await run(() => api.deleteSounds([id]));
+    if (await removeSounds([id])) dialog.close('');
+  };
+  $('[data-archive]', dialog).onclick = async () => {
+    if (await archiveSounds([id], true)) dialog.close('');
   };
 
   await openDialog(dialog);
@@ -301,60 +342,31 @@ async function editSound(id) {
 
 // ---------- Dibujo ----------
 
+const TAB_NAMES = { favorites: 'Favoritos', archive: 'Archivados' };
+
+function setCurrent(button, isCurrent) {
+  if (isCurrent) button.setAttribute('aria-current', 'true');
+  else button.removeAttribute('aria-current');
+}
+
 function renderBoards() {
+  const onBoard = state.view === 'board';
   $('#board-list').replaceChildren(...state.boards.map((board) => {
     const button = element('button', { type: 'button', text: board.name, onclick: () => openBoard(board.id) });
     button.dataset.key = `board-${board.id}`;
-    if (board.id === state.activeBoardId) button.setAttribute('aria-current', 'true');
+    setCurrent(button, onBoard && board.id === state.activeBoardId);
     return element('li', {}, button);
   }));
-  $('#board-name').textContent = activeBoard().name;
+  const archived = library.archivedSounds(state).length;
+  setCurrent($('#favorites-tab'), state.view === 'favorites');
+  setCurrent($('#archive-tab'), state.view === 'archive');
+  $('#favorites-tab [data-count]').textContent = library.favoriteSounds(state).length || '';
+  $('#archive-tab [data-count]').textContent = archived;
+  $('#archive-tab').hidden = archived === 0;
+
+  $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
+  for (const id of ['#rename-board', '#delete-board', '#add-sounds']) $(id).hidden = !onBoard;
   $('#delete-board').disabled = state.boards.length === 1;
-}
-
-function renderPad(sound) {
-  const key = element(
-    'button', { type: 'button', className: 'pad-key', onclick: () => playSound(sound.id) },
-    element('span', { className: 'pad-name', text: sound.name }),
-  );
-  key.dataset.key = `play-${sound.id}`;
-  if (broken.has(sound.id)) key.append(element('span', { className: 'pad-problem', text: 'Falta el audio' }));
-  if (sound.shortcut) {
-    const busy = state.busyShortcuts.includes(sound.shortcut);
-    const label = acceleratorLabel(sound.shortcut);
-    key.append(element('span', {
-      className: busy ? 'pad-shortcut busy' : 'pad-shortcut',
-      text: busy ? `${label} (ocupado)` : label,
-      title: busy ? 'Otro programa está usando este atajo. Cambialo en Editar.' : '',
-    }));
-  }
-  const listen = element('button', { type: 'button', text: 'Escuchar solo yo', onclick: () => playSound(sound.id, true) });
-  const edit = element('button', { type: 'button', text: 'Editar', onclick: () => editSound(sound.id) });
-  listen.dataset.key = `listen-${sound.id}`;
-  edit.dataset.key = `edit-${sound.id}`;
-  edit.setAttribute('aria-label', `Editar ${sound.name}`);
-  listen.setAttribute('aria-label', `Escuchar solo yo ${sound.name}`);
-  const pad = element('article', { className: 'pad' }, key, element('div', { className: 'pad-actions' }, listen, edit));
-  pad.dataset.color = sound.color;
-  pad.dataset.id = sound.id;
-  return pad;
-}
-
-function renderPads() {
-  const { sounds } = activeBoard();
-  $('#pads').replaceChildren(...sounds.map(renderPad));
-  $('#empty').hidden = sounds.length > 0;
-  drawVoices();
-}
-
-function drawVoices() {
-  const playing = engine.playing();
-  for (const pad of document.querySelectorAll('.pad')) {
-    const voice = playing.get(pad.dataset.id);
-    pad.classList.toggle('playing', Boolean(voice));
-    pad.classList.toggle('private', Boolean(voice?.onlyMonitor));
-    pad.style.setProperty('--progress', voice ? voice.progress.toFixed(3) : 0);
-  }
 }
 
 function renderStopShortcut() {
@@ -367,29 +379,26 @@ function renderStopShortcut() {
 
 function render() {
   renderBoards();
-  renderPads();
+  pads.render();
   renderStopShortcut();
   preload();
 }
 
 function openBoard(id) {
-  if (id !== state.activeBoardId) run(() => api.activateBoard(id));
+  if (id !== state.activeBoardId || state.view !== 'board') run(() => api.activateBoard(id));
 }
 
 // ---------- Eventos ----------
 
 $('#stop-all').addEventListener('click', stopAll);
-$('#stop-shortcut').addEventListener('click', async () => {
-  const dialog = $('#shortcut-dialog');
-  const field = mountShortcutField($('[data-shortcut]', dialog), {
-    current: () => state.settings.stopShortcut,
-    save: async (shortcut) => update(await api.setShortcut('stop', shortcut)),
-  });
-  await openDialog(dialog);
-  await field.close();
-});
+$('#stop-shortcut').addEventListener('click', () => editShortcut('Atajo para cortar todo', {
+  current: () => state.settings.stopShortcut,
+  save: async (shortcut) => update(await api.setShortcut('stop', shortcut)),
+}));
 api.onShortcut((target) => (target === 'stop' ? stopAll() : playSound(target)));
 
+$('#favorites-tab').addEventListener('click', () => run(() => api.showView('favorites')));
+$('#archive-tab').addEventListener('click', () => run(() => api.showView('archive')));
 $('#new-board').addEventListener('click', async () => {
   const name = await askName({ title: 'Nuevo tablero', action: 'Crear tablero' });
   if (name) run(() => api.createBoard(name));
@@ -400,16 +409,17 @@ $('#rename-board').addEventListener('click', async () => {
   if (name) run(() => api.renameBoard(id, name));
 });
 $('#delete-board').addEventListener('click', async () => {
-  const { id, name, sounds } = activeBoard();
-  const count = sounds.length === 1 ? 'su sonido' : `sus ${sounds.length} sonidos`;
+  const board = activeBoard();
   const confirmed = await confirmAction({
-    title: `¿Borrar «${name}»?`,
-    detail: sounds.length ? `Se borra el tablero con ${count}. Tus archivos originales no se tocan.` : 'El tablero está vacío.',
+    title: `¿Borrar «${board.name}»?`,
+    detail: board.sounds.length
+      ? `Se borra el tablero con ${library.describeSounds(board)}. Tus archivos originales no se tocan.`
+      : 'El tablero está vacío.',
     action: 'Borrar tablero',
   });
   if (!confirmed) return;
   stopAll();
-  run(() => api.deleteBoard(id));
+  run(() => api.deleteBoard(board.id));
 });
 
 const fileInput = $('#file-input');
@@ -436,13 +446,13 @@ window.addEventListener('drop', (event) => {
   if (carriesFiles(event) && !modalOpen()) addFiles([...event.dataTransfer.files]);
 });
 
-engine.addEventListener('voices', drawVoices);
+engine.addEventListener('voices', pads.drawVoices);
 engine.addEventListener('air', renderStatus);
 engine.addEventListener('filter', renderStatus);
 
 function animate() {
   mixer.drawMeters();
-  drawVoices();
+  pads.drawVoices();
   requestAnimationFrame(animate);
 }
 

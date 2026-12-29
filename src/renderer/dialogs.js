@@ -2,6 +2,13 @@ import { acceleratorLabel, fromKeyEvent } from '../shared/accelerator.js';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
+export function element(tag, { className = '', text = '', ...props } = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), { className, ...props });
+  if (text) node.textContent = text;
+  node.append(...children);
+  return node;
+}
+
 /** Muestra un <dialog> y resuelve con su valor de cierre ('' si se cancela). */
 export function openDialog(dialog) {
   const cancel = $('[data-cancel]', dialog);

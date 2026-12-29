@@ -97,27 +97,36 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .work { display: grid; grid-template-columns: 210px minmax(0, 1fr); background: var(--panel); }
 .boards { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem 0.75rem; background: var(--chasis); overflow-y: auto; }
 .boards ul { padding: 0; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.boards li button {
+.boards li button, .tab {
   width: 100%;
+  flex: none;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
   background: none;
   font-size: 1.0625rem;
 }
-.boards li button:hover { background: var(--panel); }
-.boards li button[aria-current] { background: var(--texto); color: var(--ranura); }
-.boards > button { align-self: start; }
+.tab { display: flex; justify-content: space-between; }
+.tab [data-count] { font-variant-numeric: tabular-nums; }
+.boards button:not([aria-current]):hover { background: var(--panel); }
+.boards button[aria-current] { background: var(--texto); color: var(--ranura); }
+.boards > .quiet { align-self: start; }
 
 .board { display: flex; flex-direction: column; padding: 1rem 1.25rem; overflow-y: auto; }
 .board.dropping { box-shadow: inset 0 0 0 4px var(--ambar); }
 .board-head { display: flex; align-items: center; gap: 0.25rem; margin-bottom: 1rem; }
 .board-head h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 0.5rem; }
-.board-head .primary { margin-left: auto; }
-.empty { margin: auto; max-width: 52ch; display: grid; gap: 0.4rem; padding: 2rem 0; }
+.board-head .quiet { padding-inline: 0.6rem; }
+.board-head .push { margin-left: auto; }
+.board-head button + button:not(.quiet, .push) { margin-left: 0.25rem; }
+#selection-bar { position: sticky; z-index: 1; top: 0; margin: -0.5rem -4px 0.5rem; padding: 0.5rem 4px; background: var(--panel); }
+#selection-count { min-width: 5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.star[aria-pressed=true] { color: var(--ambar); }
+.empty { margin: auto; max-width: 52ch; padding: 2rem 0; }
+.empty > div { display: grid; gap: 0.4rem; }
 .empty strong { font-size: 1.375rem; }
 
-.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.9rem; }
+.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 0.9rem; }
 .pad { display: grid; border-radius: 7px; background: var(--ranura); padding: 5px; }
 .pad-key {
   position: relative;
@@ -164,6 +173,24 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .pad-actions { display: flex; justify-content: space-between; padding-top: 3px; }
 .pad-actions button { padding: 0.25rem 0.5rem; background: none; color: var(--apagado); font-size: 0.9375rem; font-weight: 500; }
 .pad-actions button:hover { color: var(--texto); }
+.pad-actions .star { font-size: 1.125rem; line-height: 1.2; }
+.pad-actions .star[aria-pressed=true] { color: var(--ambar); }
+
+/* Al elegir varios, cada sonido muestra su casilla y se esconden sus botones, sin mover nada. */
+.selecting .pad-actions { visibility: hidden; }
+.selecting .pad-key::before {
+  content: '';
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.75rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.45);
+  box-shadow: inset 0 0 0 2px #151b1e;
+}
+.selected { box-shadow: 0 0 0 3px var(--texto); }
+.selected .pad-key::before { content: '✓'; background: #151b1e; color: #fff; font-weight: 700; line-height: 1.6rem; text-align: center; }
 
 [data-color=amarillo] { --gel: #f7d154; }
 [data-color=naranja] { --gel: #f7a154; }
@@ -307,6 +334,10 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .toast { padding: 0.7rem 1rem; border-radius: 5px; background: var(--texto); color: var(--ranura); box-shadow: 0 6px 24px rgb(0 0 0 / 0.4); }
 .toast.error { background: #ffd9a0; }
 
+@media (max-width: 960px) {
+  .work { grid-template-columns: 180px minmax(0, 1fr); }
+  .board-head button { padding-inline: 0.55rem; }
+}
 @media (max-height: 700px) {
   .pad-key { height: 86px; }
   .top { padding-block: 0.5rem; }

@@ -12,6 +12,16 @@ export const favoriteSounds = (state) => liveSounds(state).filter((sound) => sou
 export const activeBoard = ({ boards, activeBoardId }) => boards.find((board) => board.id === activeBoardId);
 export const findSound = (state, id) => allSounds(state).find((sound) => sound.id === id);
 
+/** Cuánto se pierde al borrar un tablero que tiene algo. */
+export function describeSounds({ sounds }) {
+  const archived = sounds.filter((sound) => sound.archived).length;
+  if (sounds.length === 1) return archived ? 'su sonido, que está archivado' : 'su sonido';
+  const total = `sus ${sounds.length} sonidos`;
+  if (!archived) return total;
+  if (archived === sounds.length) return `${total}, todos archivados`;
+  return `${total}, ${archived} de ellos ${archived === 1 ? 'archivado' : 'archivados'}`;
+}
+
 /** Los sonidos de la pestaña abierta. */
 export function soundsInView(state) {
   if (state.view === 'favorites') return favoriteSounds(state);

@@ -18,23 +18,44 @@
 
     <div class="work">
       <nav class="boards" aria-label="Tableros">
+        <button class="tab" id="favorites-tab" type="button"><span>★ Favoritos</span><span data-count></span></button>
         <ul id="board-list"></ul>
+        <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
         <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
       </nav>
 
       <main class="board" id="board">
-        <div class="board-head">
+        <div class="board-head" id="board-head">
           <h1 id="board-name"></h1>
           <button class="quiet" id="rename-board" type="button">Renombrar</button>
           <button class="quiet" id="delete-board" type="button">Borrar tablero</button>
+          <button class="push" id="select" type="button">Seleccionar</button>
           <button class="primary" id="add-sounds" type="button">Agregar sonidos</button>
           <input id="file-input" type="file" multiple hidden accept=".mp3,.wav,.ogg,.m4a,.flac">
         </div>
+        <div class="board-head" id="selection-bar" role="toolbar" aria-label="Sonidos elegidos" hidden>
+          <p id="selection-count" role="status"></p>
+          <button class="quiet" id="select-all" type="button">Elegir todos</button>
+          <button class="push star" type="button" data-bulk="favorite">★ Favoritos</button>
+          <button type="button" data-bulk="archive">Archivar</button>
+          <button type="button" data-bulk="remove">Borrar</button>
+          <button class="primary" id="selection-done" type="button">Listo</button>
+        </div>
         <div class="pads" id="pads"></div>
         <div class="empty" id="empty" hidden>
-          <p><strong>Este tablero está vacío.</strong></p>
-          <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
-          <p>Cada sonido dura hasta 10 segundos. Si el archivo es más largo, elegís un tramo o lo dividís en partes.</p>
+          <div data-empty="board">
+            <p><strong>Este tablero está vacío.</strong></p>
+            <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
+            <p>Cada sonido dura hasta 10 segundos. Si el archivo es más largo, elegís un tramo o lo dividís en partes.</p>
+          </div>
+          <div data-empty="archived">
+            <p><strong>Todo lo de este tablero está archivado.</strong></p>
+            <p>Abrí «Archivados» para devolver algún sonido, o usá «Agregar sonidos» para sumar otros.</p>
+          </div>
+          <div data-empty="favorites">
+            <p><strong>Todavía no tenés favoritos.</strong></p>
+            <p>Tocá la estrella de un sonido y aparece acá. También queda en su tablero.</p>
+          </div>
         </div>
       </main>
     </div>
@@ -98,7 +119,7 @@
     </dialog>
 
     <dialog id="shortcut-dialog">
-      <h2>Atajo para cortar todo</h2>
+      <h2></h2>
       <div data-shortcut></div>
       <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
@@ -111,6 +132,7 @@
       <div class="field"><span>Atajo</span><div data-shortcut></div></div>
       <div class="dialog-actions">
         <button class="danger push" type="button" data-delete>Borrar sonido</button>
+        <button type="button" data-archive>Archivar</button>
         <button class="primary" type="button" data-cancel>Listo</button>
       </div>
     </dialog>

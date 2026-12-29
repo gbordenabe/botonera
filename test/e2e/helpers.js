@@ -87,6 +87,13 @@ export const waitForPads = (page, count) => page.waitForFunction(
   (expected) => document.querySelectorAll('.pad').length === expected, count, { timeout: 15000 },
 );
 
+export async function newBoard(page, name) {
+  await page.click('#new-board');
+  await page.fill('#name-dialog input', name);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((expected) => document.querySelector('#board-name').textContent === expected, name);
+}
+
 export const pad = (page, name) => page.locator('.pad').filter({ has: page.locator('.pad-name', { hasText: name }) });
 export const meter = (page, id) => page.locator(id).evaluate((node) => Number(node.style.getPropertyValue('--level')));
 

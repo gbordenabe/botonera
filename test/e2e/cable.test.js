@@ -57,7 +57,7 @@ for (const noiseSuppression of [false, true]) test(`con el filtro de ruido ${noi
   results.sonido = tone(soundCable);
   await page.click('#stop-all');
 
-  const [privateCable] = await capture(() => pad(page, 'bocina').getByText('Escuchar solo yo').click());
+  const [privateCable] = await capture(() => pad(page, 'bocina').getByText('Solo yo').click());
   results.soloYo = tone(privateCable);
   await page.click('#stop-all');
 
@@ -69,6 +69,6 @@ for (const noiseSuppression of [false, true]) test(`con el filtro de ruido ${noi
   t.diagnostic(JSON.stringify(results));
   assert.ok(results.voz > 0.5, 'la voz tiene que llegar al cable');
   assert.ok(results.sonido > 0.02, 'el sonido tiene que llegar al cable');
-  assert.ok(results.soloYo < results.sonido / 20, '«Escuchar solo yo» no puede llegar al cable');
+  assert.ok(results.soloYo < results.sonido / 20, '«Solo yo» no puede llegar al cable');
   assert.ok(results.nivelSilenciado < 0.001, 'con la voz silenciada no tiene que salir nada');
 });
