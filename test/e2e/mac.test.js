@@ -59,7 +59,8 @@ test('un atajo con Cmd se guarda al soltar Cmd, y mientras se elige no actúa el
 test('un atajo con Cmd se registra en el sistema', onlyMac, async (t) => {
   const profile = newProfile(t);
   const { app, page } = await launch(t, profile);
-  assert.match(await page.textContent('#stop-shortcut'), /Cmd \+ Shift \+ 0/);
+  assert.match(await page.textContent('#stop-shortcut'), /Cmd \+ Shift \+ 0 /);
+  assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Cmd+Shift+0')), true, 'el de fábrica tiene que andar');
   await page.click('#stop-shortcut');
   await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
   await page.waitForSelector('#shortcuts-dialog .capturing');

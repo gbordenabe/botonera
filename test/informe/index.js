@@ -114,6 +114,8 @@ async function readSystem(app) {
     permission: systemPreferences.getMediaAccessStatus?.('microphone') ?? 'no se sabe',
     // Algunas versiones de macOS rechazan los que llevan solo Option.
     shortcuts: ['Cmd+Shift+0', 'Cmd+1', 'Alt+1', 'Ctrl+1', 'Ctrl+Alt+1', 'F6', 'num4'].map((keys) => {
+      // El de detener ya lo registró la app.
+      if (globalShortcut.isRegistered(keys)) return `${keys}: sí`;
       const free = globalShortcut.register(keys, () => {});
       if (free) globalShortcut.unregister(keys);
       return `${keys}: ${free ? 'sí' : 'no'}`;

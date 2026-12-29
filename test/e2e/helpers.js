@@ -130,6 +130,13 @@ export const waitQuiet = (page) => page.waitForFunction(() => ['#sounds-meter', 
 
 export const meter = (page, id) => page.locator(id).evaluate((node) => Number(node.style.getPropertyValue('--level')));
 
+/** Espera a que un medidor se mueva. En una computadora lenta puede tardar más que un tiempo fijo. */
+export const waitMeter = (page, id, problem = `${id} no se mueve`) => page.waitForFunction(
+  (selector) => Number(document.querySelector(selector).style.getPropertyValue('--level')) > 0.3, id, { timeout: 1500 },
+).catch((error) => {
+  throw new Error(problem, { cause: error });
+});
+
 /** Señal distinta en cada instante: permite saber de dónde salió un tramo. */
 export const sampleAt = (frame) => 0.5 * Math.sin((2 * Math.PI * (200 + Math.floor(frame / 48000) * 25) * frame) / 48000);
 

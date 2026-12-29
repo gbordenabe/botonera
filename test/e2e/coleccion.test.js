@@ -181,7 +181,8 @@ test('cerrar la ventana Atajos justo al cambiar de fila no deja los atajos en pa
 test('cancelar con la combinación todavía apretada no cambia el atajo', async (t) => {
   const profile = newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' });
   const { app, page } = await launch(t, profile);
-  const keys = ['Control', 'Alt', 'Shift', 'F8'];
+  // Sin Control: en Mac, Control + clic es clic derecho.
+  const keys = ['Alt', 'Shift', 'F8'];
   const cancels = [() => page.getByRole('button', { name: /^Cancelar/ }).click(), () => page.keyboard.press('Escape')];
   await page.click('#stop-shortcut');
   for (const cancel of cancels) {

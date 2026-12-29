@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cableInfo } from '../../src/shared/cable.js';
-import { addFiles, fixture, launch, meter, newProfile, pad, savedState } from './helpers.js';
+import { addFiles, fixture, launch, meter, newProfile, pad, savedState, waitMeter } from './helpers.js';
 import { change, launchSimulated, lit, notices, start, waitStatus } from './simulation.js';
 
 const CABLE = 'CABLE Input (VB-Audio Virtual Cable)';
@@ -45,8 +45,7 @@ test('el cable se usa al aparecer, se suelta al desconectarse y se retoma al vol
   const [{ sink }] = await sinks(page);
   assert.ok(sink.length > 20, sink);
   await pad(page, 'bocina').locator('.pad-key').click();
-  await page.waitForTimeout(150);
-  assert.ok(await meter(page, '#air-meter') > 0.3);
+  await waitMeter(page, '#air-meter');
 
   await change(page, { cable: false });
   await waitStatus(page, 'Nadie te escucha');
@@ -244,8 +243,7 @@ test('si se desconecta el micrófono avisa, los sonidos siguen y al volver se re
   await page.waitForFunction(() => /micrófono/i.test(document.querySelector('#notices').textContent));
   await page.waitForFunction(() => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) === 0);
   await pad(page, 'bocina').locator('.pad-key').click();
-  await page.waitForTimeout(150);
-  assert.ok(await meter(page, '#sounds-meter') > 0.3);
+  await waitMeter(page, '#sounds-meter');
   await change(page, { micOut: false });
   await page.waitForFunction(() => !/micrófono/i.test(document.querySelector('#notices').textContent));
   await page.waitForFunction(() => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) > 0);
@@ -267,8 +265,7 @@ test('si el audio se traba, se rearma solo y vuelve a los mismos dispositivos', 
   assert.deepEqual(await sinks(page), before);
   await waitStatus(page, 'salen por CABLE Input');
   await pad(page, 'bocina').locator('.pad-key').click();
-  await page.waitForTimeout(150);
-  assert.ok(await meter(page, '#air-meter') > 0.3);
+  await waitMeter(page, '#air-meter');
   assert.ok(await meter(page, '#mic-meter') > 0, 'el micrófono tiene que volver');
 });
 

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads, waitQuiet,
-  writeLongWav,
+  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads, waitMeter,
+  waitQuiet, writeLongWav,
 } from './helpers.js';
 
 test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
@@ -46,10 +46,9 @@ test('importa los cinco formatos y todo sigue igual después de borrar los origi
   assert.equal(savedState(profile).boards[0].sounds[3].volume, 0.6);
   for (const name of names) {
     await pad(second.page, name).locator('.pad-key').click();
-    await second.page.waitForTimeout(150);
-    assert.ok(await meter(second.page, '#sounds-meter') > 0.3, `${name} no suena`);
+    await waitMeter(second.page, '#sounds-meter', `${name} no suena`);
     await second.page.click('#stop-all');
-    await second.page.waitForTimeout(120);
+    await waitQuiet(second.page);
   }
   assert.deepEqual(second.problems, []);
 });
