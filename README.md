@@ -2,6 +2,10 @@
 
 Mezcla sonidos con tu micrófono para que los escuchen en Discord u otro chat de voz.
 
+**[Descargar Botonera para Windows](https://github.com/gbordenabe/botonera/releases/latest/download/Botonera-Instalador.exe)** · [Qué trae cada versión](https://github.com/gbordenabe/botonera/releases)
+
+Windows avisa que el instalador no es conocido, porque no está firmado: **Más información → Ejecutar de todas formas**. Para actualizar, instalá la versión nueva encima: tus sonidos quedan.
+
 ```
 Micrófono → filtro de ruido ─┐
                     Sonidos ─┴→ cable virtual → Discord
@@ -56,8 +60,8 @@ Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio. Desinstalar
 ## 4. Pasarle los sonidos a un amigo
 
 1. **Exportar todo** guarda un `.zip` con los sonidos de todos los tableros, menos los archivados. Para mandar solo algunos, usá Seleccionar → Exportar.
-2. Subí ese `.zip` a Drive junto con el instalador, y pasale el link.
-3. Tu amigo instala Botonera, sigue los pasos 1 y 2 de esta guía, y suma los sonidos con **Importar** o arrastrando el `.zip` a la ventana. Windows va a avisar que el instalador no es conocido: **Más información → Ejecutar de todas formas**.
+2. Subí ese `.zip` a Drive y pasale el link, junto con el de esta página: <https://github.com/gbordenabe/botonera>.
+3. Tu amigo descarga Botonera, la instala, sigue los pasos 1 y 2 de esta guía, y suma los sonidos con **Importar** o arrastrando el `.zip` a la ventana.
 
 Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y los favoritos no: cada uno pone los suyos.
 
@@ -73,10 +77,12 @@ Hace falta Node 22.12 o superior.
 npm install
 npm start          # corre la app
 npm test           # pruebas de lógica
-npm run test:e2e   # pruebas sobre la app real; abre ventanas y aprieta teclas
+npm run test:app   # pruebas sobre la app real; abre ventanas
+npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
 npm run dist       # genera el instalador en dist/
+npm run release    # prueba, genera el instalador y lo publica en GitHub con su etiqueta
 ```
 
-El instalador no está firmado, así que Windows muestra un aviso de SmartScreen.
+Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.4.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
 
 La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT.

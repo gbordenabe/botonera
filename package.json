@@ -10,8 +10,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js && node --test test/e2e/atajos.test.js",
-    "dist": "electron-builder"
+    "test:app": "node --test --test-concurrency=3 test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js",
+    "test:e2e": "npm run test:app && node --test test/e2e/atajos.test.js",
+    "dist": "electron-builder",
+    "release": "node scripts/release.js"
   },
   "devDependencies": {
     "@fontsource/barlow-semi-condensed": "6.0.1",
