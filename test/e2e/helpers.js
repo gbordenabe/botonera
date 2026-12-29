@@ -67,12 +67,12 @@ export async function launch(t, profile, { args = [], executablePath = process.e
   await app.evaluate(({ BrowserWindow }) => {
     const [window] = BrowserWindow.getAllWindows();
     window.setIgnoreMouseEvents(true);
-    window.webContents.on('render-process-gone', (_, details) => {
-      globalThis.crash = details;
+    globalThis.crash = new Promise((resolve) => {
+      window.webContents.once('render-process-gone', (_, details) => resolve(details));
     });
   });
   page.on('crash', async () => {
-    const details = await app.evaluate(() => globalThis.crash).catch(() => null);
+    const details = await app.evaluate(() => globalThis.crash).catch((error) => error.message);
     t.diagnostic(`Se cayó la interfaz: ${JSON.stringify(details)}`);
   });
   page.setDefaultTimeout(6000);
