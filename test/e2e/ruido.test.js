@@ -59,7 +59,8 @@ test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async 
     levels.keys = await listen(page, 1.5);
     await speak(page, 'voz');
     await page.waitForTimeout(400);
-    levels.voice = await listen(page, 4);
+    // La grabación dura 8 s y se repite: entera, el nivel no depende de en qué parte se empieza.
+    levels.voice = await listen(page, 8);
     await speak(page, 'silencio');
     await page.waitForTimeout(400);
     await pad(page, 'bocina').locator('.pad-key').click();
@@ -78,6 +79,18 @@ test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async 
   assert.ok(Math.abs(before.sound - after.sound) < 1, `sonido: de ${before.sound} a ${after.sound} dB`);
   assert.equal(await lit(page), 1);
   assert.deepEqual(problems, []);
+});
+
+test('con la ventana minimizada, como al jugar, la voz filtrada sale entera', async (t) => {
+  const { app, page, hasDigital } = await onAir(t, { noiseSuppression: true });
+  if (!hasDigital) return;
+  await speak(page, 'voz');
+  await page.waitForTimeout(400);
+  const before = await listen(page, 8);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize());
+  await page.waitForTimeout(400);
+  const after = await listen(page, 8);
+  assert.ok(Math.abs(before - after) < 1, `de ${before} a ${after} dB`);
 });
 
 test('prender y apagar varias veces queda como dice la casilla y no reabre el micrófono', async (t) => {

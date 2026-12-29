@@ -23,8 +23,8 @@ async function record(names, seconds) {
   return Promise.all(names.map(grab));
 }
 
-test('por el cable salen la voz y los sonidos, y solo lo que corresponde', async (t) => {
-  const { page } = await launch(t, newProfile(t, { cable: null }));
+for (const noiseSuppression of [false, true]) test(`con el filtro de ruido ${noiseSuppression ? 'prendido' : 'apagado'}, por el cable salen la voz y los sonidos, y solo lo que corresponde`, async (t) => {
+  const { page } = await launch(t, newProfile(t, { cable: null, noiseSuppression }));
   const names = await page.evaluate(async () => {
     const clean = (label) => label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
     const list = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audioinput');

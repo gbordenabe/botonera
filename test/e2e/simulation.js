@@ -78,6 +78,7 @@ function simulate() {
   };
 
   window.simulation = {
+    world,
     contexts,
     worklets,
     firstLoads,
@@ -157,7 +158,11 @@ export async function start(t, settings) {
     window.simulation.cable = true;
     const list = await navigator.mediaDevices.enumerateDevices();
     window.simulation.cable = false;
-    return list.some((device) => device.kind === 'audiooutput' && device.label.startsWith('CABLE Input'));
+    const digital = list.find((device) => device.kind === 'audiooutput' && device.label.startsWith('CABLE Input'));
+    // El micrófono de mentira va con el reloj de una placa, como uno real. Sin salida usa un
+    // temporizador que Windows vuelve impreciso con la ventana minimizada, y pierde pedazos.
+    if (digital) await window.simulation.world.setSinkId(digital.deviceId);
+    return Boolean(digital);
   });
   if (!hasDigital) t.skip('Esta computadora no tiene una salida digital para hacer de cable');
   return { ...session, hasDigital };
