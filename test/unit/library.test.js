@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  archivedSounds, describeExport, describeImport, describeSounds, findSound, liveSounds, soundsInView, soundsToPreload,
+  archivedSounds, describeExport, describeImport, describeSounds, findSound, liveSounds, nextColor, soundsInView,
+  soundsToPreload,
 } from '../../src/shared/library.js';
 
 const sound = (id, extra = {}) => ({ id, favorite: false, archived: false, ...extra });
@@ -60,6 +61,14 @@ test('se preparan de antemano los que tienen atajo y los que se ven, hasta un to
   assert.deepEqual(ids(soundsToPreload(full, 20)), ['4', '1']);
   full.boards[0].sounds[0].shortcut = 'F7';
   assert.deepEqual(ids(soundsToPreload(full, 100)), ['1', '4', '2'], 'sin repetir');
+});
+
+test('cada audio nuevo toma el color que le sigue al último del tablero', () => {
+  assert.equal(nextColor([]), 'amarillo');
+  assert.equal(nextColor([{ color: 'amarillo' }, { color: 'rosa' }]), 'violeta');
+  // Con ocho partes del mismo color, contar sonidos volvía a caer en el mismo.
+  assert.equal(nextColor(Array(8).fill({ color: 'amarillo' })), 'naranja');
+  assert.equal(nextColor([{ color: 'hueso' }]), 'amarillo');
 });
 
 test('las listas y la búsqueda recorren todos los tableros', () => {

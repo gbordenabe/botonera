@@ -208,14 +208,16 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .selected { box-shadow: 0 0 0 3px var(--texto); }
 .selected .pad-key::before { content: '✓'; background: #151b1e; color: #fff; font-weight: 700; line-height: 1.6rem; text-align: center; }
 
-[data-color=amarillo] { --gel: #f7d154; }
-[data-color=naranja] { --gel: #f7a154; }
-[data-color=rosa] { --gel: #f79bbd; }
-[data-color=violeta] { --gel: #c3a9f9; }
-[data-color=azul] { --gel: #8cb3fb; }
-[data-color=celeste] { --gel: #74d8e8; }
-[data-color=verde] { --gel: #85d995; }
-[data-color=hueso] { --gel: #e4e9e5; }
+/* `--shade` distingue las partes de un mismo audio: negativo, más claro; positivo, más oscuro. */
+[data-color] { --gel: oklch(from var(--tone) calc(l - 0.12 * var(--shade, 0)) c h); }
+[data-color=amarillo] { --tone: #f7d154; }
+[data-color=naranja] { --tone: #f7a154; }
+[data-color=rosa] { --tone: #f79bbd; }
+[data-color=violeta] { --tone: #c3a9f9; }
+[data-color=azul] { --tone: #8cb3fb; }
+[data-color=celeste] { --tone: #74d8e8; }
+[data-color=verde] { --tone: #85d995; }
+[data-color=hueso] { --tone: #e4e9e5; }
 
 /* Consola */
 .console { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; padding: 0.9rem 0.5rem 1rem; background: var(--chasis); }

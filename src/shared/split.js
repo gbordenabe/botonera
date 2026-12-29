@@ -1,5 +1,5 @@
 // Cuentas para dividir un audio largo en partes que encajan una detrás de la otra.
-import { MAX_NAME_LENGTH, MAX_SECONDS, MIN_SECONDS } from './limits.js';
+import { MAX_NAME_LENGTH, MAX_SECONDS, MIN_SECONDS, SHADES } from './limits.js';
 
 export const MIN_PART_SECONDS = 0.5;
 export const MAX_KEPT_PARTS = 60;
@@ -28,6 +28,12 @@ export function buildParts(duration, size, custom = new Map()) {
 
 /** `choice` es lo que eligió la persona. Si no eligió, solo se descarta un sobrante muy corto. */
 export const isKept = ({ start, end, leftover }, choice) => choice ?? !(leftover && end - start < 1);
+
+/** Tono de una parte dentro del color de su audio: la primera es la más clara y la última, la más oscura. */
+export function shadeOf(index, count) {
+  const { lightest, darkest } = SHADES;
+  return count === 1 ? 0 : lightest + ((darkest - lightest) * index) / (count - 1);
+}
 
 export function partName(base, number) {
   const suffix = ` ${number}`;

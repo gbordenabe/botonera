@@ -90,11 +90,11 @@ export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
     return await store.hasAudio(bytes) ? null : bytes;
   });
   handle('pack:add', async (index, boardId, value) => {
-    const { name, color, volume, board } = packSound(index);
+    const { name, color, shade, volume, board } = packSound(index);
     const { ext, duration, bytes } = asSoundImport(value);
     // Se controla otra vez porque al prepararlo se pudo haber convertido a otro formato.
     const added = !(await store.hasAudio(bytes));
-    if (added) store.importSound({ name, color, volume, board, boardId: asId(boardId), ext, duration, bytes });
+    if (added) store.importSound({ name, color, shade, volume, board, boardId: asId(boardId), ext, duration, bytes });
     return { added, state: snapshot() };
   });
   handle('pack:close', () => {

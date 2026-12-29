@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { encodeWav } from '../../src/renderer/wav.js';
+import { COLORS, SHADES } from '../../src/shared/limits.js';
 import { addFiles, fixture, launch, newProfile, sampleAt, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
 async function openEditor(t, seconds) {
@@ -137,6 +138,47 @@ test('un audio de menos de un minuto se guarda entero y sin convertir, o dividid
   await waitForPads(page, 3);
   assert.deepEqual(savedState(profile).boards[0].sounds.map((sound) => sound.duration), [40, 23, 17]);
   assert.deepEqual(problems, []);
+});
+
+/** Color de fondo de cada sonido en pantalla: su luminancia, de 0 a 1. */
+const luminances = (page) => page.locator('.pad-key').evaluateAll((keys) => keys.map((key) => {
+  const canvas = new OffscreenCanvas(1, 1).getContext('2d');
+  canvas.fillStyle = getComputedStyle(key).backgroundColor;
+  canvas.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}));
+
+test('las partes de un audio comparten color, cada una más oscura, y el audio siguiente toma otro', async (t) => {
+  const { page, saveAll } = await openParts(t, 40);
+  const saved = await saveAll(4);
+  assert.deepEqual(saved.map(({ sound }) => sound.color), Array(4).fill('amarillo'));
+  await addFiles(page, [fixture('bocina.wav')]);
+  const colors = await page.locator('.pad').evaluateAll((pads) => pads.map((node) => node.dataset.color));
+  assert.deepEqual(colors, ['amarillo', 'amarillo', 'amarillo', 'amarillo', 'naranja']);
+  const parts = (await luminances(page)).slice(0, 4);
+  for (const [i, value] of parts.slice(1).entries()) {
+    assert.ok(parts[i] - value > 0.02, `la parte ${i + 2} no se distingue de la anterior: ${parts}`);
+  }
+
+  // Al cambiarle el color a la última, sigue siendo la más oscura, y las muestras ya lo adelantan.
+  await page.locator('.pad').nth(3).getByText('Editar').click();
+  await page.click('#sound-dialog [data-color=azul]');
+  await page.click('#sound-dialog [data-cancel]');
+  await page.waitForFunction(() => document.querySelectorAll('.pad')[3].dataset.color === 'azul');
+  const shade = await page.locator('.pad').nth(3).evaluate((node) => Number(node.style.getPropertyValue('--shade')));
+  assert.ok(Math.abs(shade - SHADES.darkest) < 0.001, String(shade));
+
+  // El nombre se tiene que leer en el tono más oscuro de cualquier color.
+  const text = 0.0104; // #151b1e
+  for (const color of COLORS) {
+    await page.locator('.pad').nth(3).evaluate((node, value) => { node.dataset.color = value; }, color);
+    const contrast = ((await luminances(page))[3] + 0.05) / (text + 0.05);
+    assert.ok(contrast >= 4.5, `${color}: ${contrast.toFixed(2)}`);
+  }
 });
 
 test('sugiere partes de 5 segundos a un minuto, y la onda se aleja si no entran', async (t) => {

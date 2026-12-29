@@ -65,7 +65,12 @@ test('importar: valida extensión, firma, duración y tamaño', () => {
   assert.ok(asSoundImport({ name: 'a', ext: 'ogg', duration: 1, bytes: bytes('OggS') }));
   assert.ok(asSoundImport({ name: 'a', ext: 'flac', duration: 1, bytes: bytes('fLaC') }));
   assert.ok(asSoundImport({ name: 'a', ext: 'wav', duration: 60, bytes: wav }));
+  const part = asSoundImport({ name: 'Gol 1', ext: 'wav', duration: 3, bytes: wav, color: 'azul', shade: -1 });
+  assert.deepEqual([part.color, part.shade], ['azul', -1]);
   const base = { name: 'Gol', ext: 'wav', duration: 3, bytes: wav };
+  for (const bad of [{ color: 'x' }, { shade: 0.5 }, { shade: -1.1 }, { shade: '0' }, { shade: NaN }]) {
+    assert.throws(() => asSoundImport({ ...base, ...bad }), undefined, JSON.stringify(bad));
+  }
   for (const bad of [{ ext: 'exe' }, { ext: '../wav' }, { ext: 'mp3' }, { duration: 60.5 }, { duration: 0 },
     { bytes: new Uint8Array(0) }, { bytes: 'RIFF' }, { bytes: bytes('MZ') }, { extra: 1 }]) {
     assert.throws(() => asSoundImport({ ...base, ...bad }), undefined, JSON.stringify(Object.keys(bad)));
@@ -99,7 +104,7 @@ test('estado en disco: completa lo que falta y descarta lo que no sirve', () => 
   assert.equal(state.settings.stopShortcut, 'Ctrl+Shift+F9');
   // Datos de una versión anterior: no tienen estos campos.
   assert.equal(state.view, 'board');
-  assert.deepEqual([odd.favorite, odd.archived], [false, false]);
+  assert.deepEqual([odd.favorite, odd.archived, odd.shade], [false, false, 0]);
 });
 
 test('estado en disco: un atajo repetido queda en el tablero abierto, y Archivados vacío no se abre', () => {

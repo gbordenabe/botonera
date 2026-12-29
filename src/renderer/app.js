@@ -1,6 +1,7 @@
 import * as library from '../shared/library.js';
 import { COLORS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
 import { createQueue } from '../shared/queue.js';
+import { shadeOf } from '../shared/split.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
 import {
@@ -261,6 +262,8 @@ function addFiles(files) {
     button.disabled = true;
     button.textContent = 'Cargando…';
     for (const file of files) {
+      // Las partes de un mismo audio comparten color, de más claro a más oscuro.
+      const color = library.nextColor(state.boards.find((board) => board.id === boardId)?.sounds ?? []);
       let total = 1;
       let saved = 0;
       try {
@@ -273,7 +276,7 @@ function addFiles(files) {
           },
         });
         for await (const sound of sounds) {
-          update(await api.addSound(boardId, sound));
+          update(await api.addSound(boardId, { ...sound, color, shade: shadeOf(saved, total) }));
           saved += 1;
         }
       } catch (error) {
@@ -382,6 +385,8 @@ async function editSound(id) {
     engine.setVoiceVolume(id, Number(volume.value));
   };
   volume.onchange = () => save({ volume: Number(volume.value) });
+  // Cambiar el color conserva el tono: cada muestra es como va a quedar.
+  $('.swatches', dialog).style.setProperty('--shade', sound.shade);
   $('.swatches', dialog).replaceChildren(
     element('legend', { text: 'Color' }),
     ...COLORS.map((color) => {

@@ -224,7 +224,7 @@ test('lo importado va al tablero del mismo nombre, que se crea si falta, sin cam
     [['Mi tablero', ['Suelto']], ['Memes', ['Gol', 'Risas']]]);
   const [first, second] = store.state.boards[1].sounds;
   assert.deepEqual([first.color, first.volume, first.shortcut, first.favorite], ['rosa', 0.4, null, false]);
-  assert.equal(second.color, 'naranja', 'sin color toma el que sigue');
+  assert.equal(second.color, 'violeta', 'sin color toma el que sigue');
   assert.equal(store.state.activeBoardId, open);
   assert.deepEqual(openStore(dir).state, store.state);
 
@@ -238,12 +238,15 @@ test('lo importado va al tablero del mismo nombre, que se crea si falta, sin cam
 test('para exportar entrega todo menos lo archivado, o justo lo elegido', (t) => {
   const store = openStore(tempDir(t));
   const { id } = store.createBoard('Memes');
-  const [one, two] = ['uno', 'dos'].map((name) => store.addSound(id, { ...wav, name }));
+  const one = store.addSound(id, { ...wav, name: 'uno', color: 'azul', shade: -1 });
+  const two = store.addSound(id, { ...wav, name: 'dos' });
+  assert.deepEqual([two.color, two.shade], ['celeste', 0]);
   store.updateSounds([two.id], { archived: true });
   const [only, ...rest] = store.soundsToExport(null);
   assert.equal(rest.length, 0);
   assert.deepEqual([...fs.readFileSync(only.path)], [...wav.bytes]);
-  assert.deepEqual({ ...only, path: '' }, { name: 'uno', ext: 'wav', color: one.color, volume: 1, board: 'Memes', path: '' });
+  assert.equal(only.path.includes(one.file), true);
+  assert.deepEqual({ ...only, path: '' }, { name: 'uno', ext: 'wav', color: 'azul', shade: -1, volume: 1, board: 'Memes', path: '' });
   assert.deepEqual(store.soundsToExport([two.id]).map((sound) => sound.name), ['dos']);
 });
 

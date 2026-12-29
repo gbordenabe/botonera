@@ -23,5 +23,8 @@ export const MAX_NAME_LENGTH = 60;
 export const EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
 export const COLORS = ['amarillo', 'naranja', 'rosa', 'violeta', 'azul', 'celeste', 'verde', 'hueso'];
 
+// Tono dentro de un color: 0 es el color tal cual. Más oscuro que esto, el nombre no se leería bien.
+export const SHADES = { lightest: -1, darkest: 0.4 };
+
 export const VOLUME_MAX = { mic: 2, sounds: 1, monitor: 1, sound: 1.5 };
 export const DEFAULT_STOP_SHORTCUT = 'Ctrl+Shift+F9';

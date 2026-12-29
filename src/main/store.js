@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { allSounds, liveSounds } from '../shared/library.js';
-import { COLORS } from '../shared/limits.js';
+import { allSounds, liveSounds, nextColor } from '../shared/library.js';
 import { closeEmptyArchive, defaultSettings, normalizeState } from './validate.js';
 
 const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
@@ -119,14 +118,16 @@ export function openStore(dir) {
   }
 
   /** Guarda el audio y suma el sonido al tablero que devuelva `target`. Si falla no queda el audio suelto. */
-  function storeSound({ name, ext, duration, bytes, color = null, volume = 1 }, target) {
+  function storeSound({ name, ext, duration, bytes, color = null, shade = 0, volume = 1 }, target) {
     const id = randomUUID();
-    const sound = { id, name, color, volume, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration };
+    const sound = {
+      id, name, color, shade, volume, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration,
+    };
     try {
       saving(() => fs.writeFileSync(audioPath(sound), bytes));
       commit((draft) => {
         const { sounds } = target(draft);
-        sound.color ??= COLORS[sounds.length % COLORS.length];
+        sound.color ??= nextColor(sounds);
         sounds.push(sound);
       });
     } catch (error) {
@@ -210,6 +211,7 @@ export function openStore(dir) {
         name: sound.name,
         ext: path.extname(sound.file).slice(1),
         color: sound.color,
+        shade: sound.shade,
         volume: sound.volume,
         board: owner.name,
         path: audioPath(sound),

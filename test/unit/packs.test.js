@@ -41,7 +41,7 @@ async function open(t, file) {
 function exportable(dir, name, extra = {}) {
   const file = path.join(dir, `${Math.random()}.wav`);
   fs.writeFileSync(file, `RIFF${name}`);
-  return { name, ext: 'wav', color: 'azul', volume: 0.5, board: 'Memes', path: file, ...extra };
+  return { name, ext: 'wav', color: 'azul', shade: -0.3, volume: 0.5, board: 'Memes', path: file, ...extra };
 }
 
 test('lo exportado se vuelve a leer igual: audio, nombre, color, volumen y tablero', async (t) => {
@@ -90,7 +90,7 @@ test('sirve un .zip cualquiera con audios, aunque no lo haya armado la app', asy
     '__MACOSX/._suelto.wav': 'x', 'Audios del grupo/.oculto.wav': 'x',
   });
   const { sounds } = await open(t, file);
-  const plain = { color: null, volume: 1, board: null, long: false };
+  const plain = { color: null, shade: 0, volume: 1, board: null, long: false };
   assert.deepEqual(sounds, [{ name: 'Qué onda', ext: 'mp3', ...plain }, { name: 'suelto', ext: 'wav', ...plain }]);
 });
 
@@ -111,11 +111,11 @@ test('los datos raros de adentro se corrigen o se ignoran', async (t) => {
   const dir = tempDir(t);
   const audio = { 'a.wav': 'RIFF', 'b.wav': 'RIFF' };
   const odd = await zip(dir, { ...audio, 'botonera.json': JSON.stringify({ sounds: [
-    { file: 'a.wav', name: 5, color: 'x', volume: 99, board: {} }, null, 7, { file: '__proto__' }, { file: 'b.wav', name: ' B  b ' },
+    { file: 'a.wav', name: 5, color: 'x', shade: 7, volume: 99, board: {} }, null, 7, { file: '__proto__' }, { file: 'b.wav', name: ' B  b ' },
   ] }) });
   assert.deepEqual((await open(t, odd)).sounds, [
-    { name: 'a', ext: 'wav', color: null, volume: 1, board: null, long: false },
-    { name: 'B b', ext: 'wav', color: null, volume: 1, board: null, long: false },
+    { name: 'a', ext: 'wav', color: null, shade: 0, volume: 1, board: null, long: false },
+    { name: 'B b', ext: 'wav', color: null, shade: 0, volume: 1, board: null, long: false },
   ]);
   for (const json of ['{', 'null', '[]', '{"sounds": 5}']) {
     assert.equal((await open(t, await zip(dir, { ...audio, 'botonera.json': json }))).sounds.length, 2, json);

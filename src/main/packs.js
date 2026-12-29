@@ -33,7 +33,7 @@ function createNamer() {
 
 const exists = (file) => fs.promises.access(file).then(() => true, () => false);
 
-/** `sounds`: { name, ext, color, volume, board, path }. Los que no tienen su audio quedan afuera. */
+/** `sounds`: { name, ext, color, shade, volume, board, path }. Los que no tienen su audio quedan afuera. */
 export async function writePack(file, sounds) {
   const present = await Promise.all(sounds.map((sound) => exists(sound.path)));
   const found = sounds.filter((_, index) => present[index]);

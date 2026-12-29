@@ -15,7 +15,7 @@ const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest
 /** Cada tablero con sus sonidos y la huella de cada audio guardado. */
 const contents = (profile) => savedState(profile).boards.map((board) => [
   board.name,
-  board.sounds.map(({ name, color, volume, file }) => [name, color, volume, hash(path.join(profile, 'audio', file))]),
+  board.sounds.map(({ name, color, shade, volume, file }) => [name, color, shade, volume, hash(path.join(profile, 'audio', file))]),
 ]);
 /** Reemplaza la ventana de guardar del sistema. Sin ruta es como cancelar. */
 const saveTo = (app, file) => app.evaluate(({ dialog }, filePath) => {
@@ -55,8 +55,12 @@ test('exportar todo e importarlo en otra computadora deja los mismos audios, y r
   const first = await launch(t, origin);
   await addFiles(first.page, FIXTURES.map(fixture));
   await newBoard(first.page, 'Fútbol');
-  await addFiles(first.page, [fixture('gol.m4a')]);
+  // Como la primera parte de un audio dividido: más clara que su color.
+  await first.page.evaluate(([board, bytes]) => window.botonera.addSound(board, {
+    name: 'gol', ext: 'm4a', duration: 1, bytes: Uint8Array.from(bytes), color: 'rosa', shade: -1,
+  }), [savedState(origin).activeBoardId, [...fs.readFileSync(fixture('gol.m4a'))]]);
   const [{ sounds: [bocina, risas, grillo] }, { sounds: [gol] }] = savedState(origin).boards;
+  assert.equal(gol.shade, -1);
   await first.page.evaluate(async ([changed, archived, shortcut, repeated]) => {
     await window.botonera.updateSounds([changed], { name: '¡Qué bocinazo! 🎺', color: 'verde', volume: 0.4, favorite: true });
     await window.botonera.updateSounds([archived], { archived: true });

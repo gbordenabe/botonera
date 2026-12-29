@@ -1,4 +1,5 @@
 // Qué sonidos corresponden a cada pestaña. Las usan el proceso principal y la ventana.
+import { COLORS } from './limits.js';
 
 export const VIEWS = ['board', 'favorites', 'archive'];
 
@@ -11,6 +12,9 @@ export const favoriteSounds = (state) => liveSounds(state).filter((sound) => sou
 
 export const activeBoard = ({ boards, activeBoardId }) => boards.find((board) => board.id === activeBoardId);
 export const findSound = (state, id) => allSounds(state).find((sound) => sound.id === id);
+
+/** Color para el próximo audio de un tablero: el que le sigue al último. */
+export const nextColor = (sounds) => COLORS[(COLORS.indexOf(sounds.at(-1)?.color) + 1) % COLORS.length];
 
 /** Cuánto se pierde al borrar un tablero que tiene algo. */
 export function describeSounds({ sounds }) {

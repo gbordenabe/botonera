@@ -65,6 +65,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
     key.append(element('span', { className: 'pad-turn', title: 'Turno en la cola', hidden: true }));
     const pad = element('article', { className: 'pad' }, key, element('div', { className: 'pad-actions' }, ...padActions(sound)));
     pad.dataset.color = sound.color;
+    pad.style.setProperty('--shade', sound.shade);
     pad.dataset.id = sound.id;
     return pad;
   }

@@ -1,7 +1,7 @@
 // Todo lo que llega por IPC o se lee del disco pasa por acá antes de usarse.
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
-  COLORS, DEFAULT_STOP_SHORTCUT, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, VOLUME_MAX,
+  COLORS, DEFAULT_STOP_SHORTCUT, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { detectFormat } from '../shared/signature.js';
@@ -58,6 +58,11 @@ const asVolume = (max) => (value) => {
 
 function asColor(value) {
   check(COLORS.includes(value), 'Color inválido');
+  return value;
+}
+
+function asShade(value) {
+  check(Number.isFinite(value) && value >= SHADES.lightest && value <= SHADES.darkest, 'Tono fuera de rango');
   return value;
 }
 
@@ -120,6 +125,8 @@ export const asSoundPatch = (value) => asPatch(value, SOUND);
 export function asSoundImport(value) {
   const sound = asPatch(value, {
     name: asName,
+    color: asColor,
+    shade: asShade,
     duration: asDuration,
     ext(ext) {
       check(EXTENSIONS.includes(ext), 'Formato no admitido');
@@ -152,6 +159,7 @@ function normalizeSound(raw) {
     id,
     name: valueOr(asName, raw.name, 'Sin nombre'),
     color: valueOr(asColor, raw.color, COLORS[0]),
+    shade: valueOr(asShade, raw.shade, 0),
     volume: valueOr(SOUND.volume, raw.volume, 1),
     shortcut: valueOr(asShortcut, raw.shortcut, null),
     favorite: valueOr(asBoolean, raw.favorite, false),
@@ -166,6 +174,7 @@ export function normalizePackSound(raw, fileName) {
   return {
     name: valueOr(asName, raw?.name, valueOr(asName, fileName, 'Sin nombre')),
     color: valueOr(asColor, raw?.color, null),
+    shade: valueOr(asShade, raw?.shade, 0),
     volume: valueOr(SOUND.volume, raw?.volume, 1),
     board: valueOr(asName, raw?.board, null),
   };

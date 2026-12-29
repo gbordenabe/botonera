@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildParts, clampPart, isKept, partName, suggestedSizes } from '../../src/shared/split.js';
+import { buildParts, clampPart, isKept, partName, shadeOf, suggestedSizes } from '../../src/shared/split.js';
+import { SHADES } from '../../src/shared/limits.js';
 
 const lengths = (parts) => parts.map(({ start, end }) => Number((end - start).toFixed(3)));
 
@@ -60,6 +61,18 @@ test('se guardan todas, salvo un sobrante de menos de un segundo o lo que se des
 test('una parte corta elegida a propósito se guarda', () => {
   const [first] = buildParts(20, 10, new Map([[0, 0.5]]));
   assert.equal(isKept(first, undefined), true);
+});
+
+test('las partes van de la más clara a la más oscura, y un sonido solo queda en su color', () => {
+  const shades = (count) => Array.from({ length: count }, (_, i) => Number(shadeOf(i, count).toFixed(3)));
+  assert.deepEqual(shades(1), [0]);
+  assert.deepEqual(shades(2), [-1, 0.4]);
+  assert.deepEqual(shades(3), [-1, -0.3, 0.4]);
+  assert.deepEqual(shades(5), [-1, -0.65, -0.3, 0.05, 0.4]);
+  for (let count = 1; count <= 60; count += 1) {
+    const last = shadeOf(count - 1, count);
+    assert.ok(last <= SHADES.darkest, `con ${count} partes, ${last} se pasa del tono más oscuro`);
+  }
 });
 
 test('el número siempre entra en el nombre', () => {
