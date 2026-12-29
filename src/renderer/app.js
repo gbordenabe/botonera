@@ -78,19 +78,18 @@ const devices = new DeviceManager({
   },
 });
 
-/** Encendido de verdad: se comprobó que el audio llega por el cable. */
-const isOnAir = () => Boolean(status?.airReady && engine.airOpen);
-
 function switchPower(on) {
   const off = isCableOff(state.settings);
   if (!on && !off) changeSettings({ cable: CABLE_OFF });
   if (on && off) changeSettings({ cable: state.settings.lastCable });
-  if (on && !off && !isOnAir()) rescan();
+  if (on && !off && !engine.airOpen) rescan();
 }
 
 function statusText() {
-  if (!status) return 'Buscando dispositivos de audio…';
   if (isCableOff(state.settings)) return 'La salida al cable está apagada. Nadie te escucha.';
+  // El cable puede estar listo antes que el micrófono, que a veces tarda.
+  if (engine.airOpen && !status?.airReady) return 'Ya sale audio por el cable. Reviso los demás dispositivos…';
+  if (!status) return 'Buscando dispositivos de audio…';
   if (!status.airReady) {
     // Se acaba de encender: lo que se sabe es de antes.
     if (status.cableOff) return 'Buscando el cable…';
@@ -171,9 +170,10 @@ function currentNotices() {
 }
 
 function renderStatus() {
-  $('#sign').classList.toggle('lit', isOnAir());
-  $('#power-on').setAttribute('aria-pressed', isOnAir());
-  $('#power-off').setAttribute('aria-pressed', !isOnAir());
+  // Encendido es lo que pasa de verdad: el audio llega por el cable, ya comprobado.
+  $('#sign').classList.toggle('lit', engine.airOpen);
+  $('#power-on').setAttribute('aria-pressed', engine.airOpen);
+  $('#power-off').setAttribute('aria-pressed', !engine.airOpen);
   const text = statusText();
   if ($('#status').textContent !== text) $('#status').textContent = text;
 
@@ -204,9 +204,15 @@ function loadBuffer(id) {
   return buffers.get(id);
 }
 
-/** Tiene decodificados los sonidos que más se usan, para que suenen al instante. El resto se carga al tocarlo. */
+// Del último al primero.
+let recent = [];
+
+/**
+ * Tiene decodificados los sonidos que más se usan, para que suenen al instante, y suelta los demás:
+ * con sonidos de un minuto, tenerlos todos ocuparía cientos de MB. El resto se carga al tocarlo.
+ */
 function preload() {
-  const likely = library.soundsToPreload(state, MAX_PRELOAD_SECONDS).map((sound) => sound.id);
+  const likely = library.soundsToPreload(state, MAX_PRELOAD_SECONDS, recent).map((sound) => sound.id);
   const wanted = new Set([...likely, ...queue.waiting()]);
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
@@ -236,6 +242,8 @@ async function playSound(id, onlyMonitor = false) {
     const buffer = await loadBuffer(id);
     // Mientras cargaba se pudo detener todo o borrar el sonido.
     if (cuts === cutsBefore && findSound(id)) engine.play(id, buffer, { volume: findSound(id).volume, onlyMonitor });
+    recent = [id, ...recent.filter((other) => other !== id)];
+    preload();
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
   }

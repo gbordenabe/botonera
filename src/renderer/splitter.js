@@ -134,17 +134,18 @@ export function createSplitter({ dialog, wave, signal }) {
     wave.zoomFor(size);
   }
 
-  // Solo al pedirlo: dividir de nuevo borra las duraciones ya ajustadas y lo que se destildó.
   function divideAsTyped() {
     const seconds = parseSeconds(sizeField.value);
-    if (seconds === null) return void sizeField.focus();
+    if (seconds === null) {
+      summary.textContent = 'Escribí cuántos segundos dura cada parte: por ejemplo, 23.';
+      return;
+    }
     divide(seconds);
     sizeField.value = formatLength(size);
   }
   sizeField.value = '';
-  sizeField.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') divideAsTyped();
-  }, { signal });
+  // También al salir del campo: si no, quien va derecho a «Guardar» guardaría la división anterior.
+  onCommit(sizeField, divideAsTyped, signal);
   $('[data-divide]', dialog).addEventListener('click', divideAsTyped, { signal });
   allButton.addEventListener('click', () => {
     const keep = !kept().some(Boolean);

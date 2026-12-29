@@ -33,12 +33,23 @@ export function soundsInView(state) {
   return activeBoard(state).sounds.filter((sound) => !sound.archived);
 }
 
-/** Los que conviene tener listos para que suenen al instante: primero los que tienen atajo. */
-export function soundsToPreload(state, maxSeconds) {
+/**
+ * Los que conviene tener listos para que suenen al instante, sin pasar de `maxSeconds` entre todos:
+ * los que tienen atajo, los últimos que se usaron (`recent`, ids) y los que se ven.
+ */
+export function soundsToPreload(state, maxSeconds, recent = []) {
+  // Los cortos primero: entran más.
+  const shortestFirst = (list) => list.toSorted((a, b) => a.duration - b.duration);
+  const candidates = new Set([
+    ...shortestFirst(liveSounds(state).filter((sound) => sound.shortcut)),
+    ...recent.map((id) => findSound(state, id)).filter(Boolean),
+    ...shortestFirst(soundsInView(state)),
+  ]);
   let seconds = 0;
-  return [...new Set([...liveSounds(state).filter((sound) => sound.shortcut), ...soundsInView(state)])].filter((sound) => {
-    seconds += sound.duration;
-    return seconds <= maxSeconds;
+  return [...candidates].filter(({ duration }) => {
+    if (seconds + duration > maxSeconds) return false;
+    seconds += duration;
+    return true;
   });
 }
 

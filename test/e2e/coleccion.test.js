@@ -150,6 +150,53 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   assert.deepEqual(problems, []);
 });
 
+test('cerrar la ventana Atajos justo al cambiar de fila no deja los atajos en pausa', async (t) => {
+  const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
+  await addFiles(page, [fixture('risas.mp3')]);
+  await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
+  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
+  await page.click('#shortcut-dialog [data-cancel]');
+  await button(page, 'Atajos').click();
+  await page.click('#shortcuts-dialog li:nth-child(1) button');
+  await page.waitForSelector('#shortcuts-dialog .capturing');
+  assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), false, 'mientras se elige, en pausa');
+  // Con la computadora ocupada, el proceso principal puede tardar en contestar.
+  await app.evaluate(({ ipcMain }) => {
+    const answer = ipcMain._invokeHandlers.get('shortcut:capture');
+    ipcMain.removeHandler('shortcut:capture');
+    ipcMain.handle('shortcut:capture', async (...args) => {
+      const result = await answer(...args);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return result;
+    });
+  });
+  await page.evaluate(() => {
+    document.querySelector('#shortcuts-dialog li:nth-child(2) button').click();
+    document.querySelector('#shortcuts-dialog [data-cancel]').click();
+  });
+  await page.waitForTimeout(600);
+  assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), true);
+});
+
+test('cancelar con la combinación todavía apretada no cambia el atajo', async (t) => {
+  const profile = newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' });
+  const { app, page } = await launch(t, profile);
+  const keys = ['Control', 'Alt', 'Shift', 'F8'];
+  const cancels = [() => page.getByRole('button', { name: /^Cancelar/ }).click(), () => page.keyboard.press('Escape')];
+  await page.click('#stop-shortcut');
+  for (const cancel of cancels) {
+    await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
+    await page.waitForSelector('#shortcuts-dialog .capturing');
+    for (const key of keys) await page.keyboard.down(key);
+    await cancel();
+    for (const key of keys) await page.keyboard.up(key);
+    await page.waitForTimeout(200);
+    assert.match(await page.textContent('#shortcuts-dialog .shortcut-value'), /F5/);
+    assert.equal(savedState(profile).settings.stopShortcut, 'Ctrl+Alt+Shift+F5');
+    assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), true);
+  }
+});
+
 test('un atajo ocupado por otro programa se ve en la ventana Atajos', async (t) => {
   const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
   await app.evaluate(({ globalShortcut }) => {

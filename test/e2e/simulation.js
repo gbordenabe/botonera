@@ -56,6 +56,7 @@ function simulate() {
     if (window.simulation.micTaken) throw new DOMException('Ocupado', 'NotReadableError');
     if (constraints.audio?.deviceId?.exact !== 'salida-cable') {
       // Se abre el micrófono real, pero la voz es de mentira: el de verdad puede estar silenciado.
+      await new Promise((resolve) => setTimeout(resolve, window.simulation.micDelayMs));
       const real = await getUserMedia(constraints);
       real.getTracks().forEach((track) => track.stop());
       window.simulation.micOpened += 1;
@@ -89,6 +90,8 @@ function simulate() {
     micTaken: false,
     micDenied: false,
     micOut: false,
+    // Lo que tarda en abrirse, como uno Bluetooth.
+    micDelayMs: 0,
     micOpened: 0,
     defaultIsCable: false,
     set(changes) {

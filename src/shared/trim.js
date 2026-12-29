@@ -39,9 +39,9 @@ export function placeEnd(selection, target, duration) {
 }
 
 export function parseSeconds(text) {
-  const match = /^(?:(\d{1,3}):)?(\d{1,5})(?:[.,](\d{1,6}))?$/.exec(text.trim());
+  const match = /^(?:(\d{1,3}):)?(\d{1,5})(?:[.,](\d{0,6}))?\s*s?$/i.exec(text.trim());
   if (!match) return null;
-  const [, minutes, whole, decimals = '0'] = match;
+  const [, minutes, whole, decimals = ''] = match;
   const seconds = Number(`${whole}.${decimals}`);
   if (minutes === undefined) return seconds;
   return seconds < 60 ? Number(minutes) * 60 + seconds : null;

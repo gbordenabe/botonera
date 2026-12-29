@@ -110,6 +110,18 @@ test('Encendido y Apagado muestran cómo está, se tocan, y al encender vuelve e
   assert.deepEqual(problems, []);
 });
 
+test('dice Encendido apenas sale audio por el cable, aunque el micrófono tarde en abrirse', async (t) => {
+  const { page, hasDigital } = await start(t);
+  if (!hasDigital) return;
+  await change(page, { micOut: true });
+  await page.waitForFunction(() => /micrófono/i.test(document.querySelector('#notices').textContent));
+  await change(page, { cable: true, micOut: false, micDelayMs: 5000 });
+  await page.waitForSelector('#sign.lit', { timeout: 4000 });
+  assert.match(await page.textContent('#status'), /Ya sale audio por el cable/);
+  await waitStatus(page, 'Tu voz y los sonidos salen por CABLE Input');
+  assert.equal(await lit(page), 1);
+});
+
 test('si el audio no llega a la otra punta, no manda nada, avisa y reintenta solo', async (t) => {
   const { page, hasDigital } = await start(t);
   if (!hasDigital) return;

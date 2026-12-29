@@ -63,6 +63,18 @@ test('se preparan de antemano los que tienen atajo y los que se ven, hasta un to
   assert.deepEqual(ids(soundsToPreload(full, 100)), ['1', '4', '2'], 'sin repetir');
 });
 
+test('lo preparado de antemano no pasa el tope: primero los atajos cortos, después lo último que se usó', () => {
+  const lasting = (id, duration, extra) => sound(id, { duration, ...extra });
+  const full = state('board');
+  full.boards[0].sounds = [
+    lasting('largo', 60, { shortcut: 'F1' }), lasting('eterno', 60, { shortcut: 'F2' }), lasting('corto', 2, { shortcut: 'F3' }),
+    lasting('visto', 5),
+  ];
+  full.boards[1].sounds = [lasting('usado', 30), lasting('viejo', 30)];
+  assert.deepEqual(ids(soundsToPreload(full, 70)), ['corto', 'largo', 'visto'], 'uno que no entra no deja afuera al resto');
+  assert.deepEqual(ids(soundsToPreload(full, 160, ['usado', 'viejo', 'borrado'])), ['corto', 'largo', 'eterno', 'usado', 'visto']);
+});
+
 test('cada audio nuevo toma el color que le sigue al último del tablero', () => {
   assert.equal(nextColor([]), 'amarillo');
   assert.equal(nextColor([{ color: 'amarillo' }, { color: 'rosa' }]), 'violeta');

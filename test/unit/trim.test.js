@@ -46,6 +46,8 @@ test('los campos aceptan coma o punto y también minutos', () => {
   assert.equal(parseSeconds('1,5'), 1.5);
   assert.equal(parseSeconds(' 12.25 '), 12.25);
   assert.equal(parseSeconds('1:05,5'), 65.5);
+  // La «s» está escrita al lado del campo.
+  for (const text of ['23 s', '23s', '23.', '23 S']) assert.equal(parseSeconds(text), 23, text);
   for (const bad of ['', 'abc', '-1', '1:75', '1,2,3', 'Infinity']) assert.equal(parseSeconds(bad), null, bad);
 });
 

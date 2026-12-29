@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { encodeWav } from '../../src/renderer/wav.js';
 import { COLORS, SHADES } from '../../src/shared/limits.js';
+import { shadeOf } from '../../src/shared/split.js';
 import { addFiles, fixture, launch, newProfile, sampleAt, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
 async function openEditor(t, seconds) {
@@ -140,6 +141,21 @@ test('un audio de menos de un minuto se guarda entero y sin convertir, o dividid
   assert.deepEqual(problems, []);
 });
 
+test('«Otra duración» también vale si se guarda sin tocar «Dividir», y avisa si no se entiende', async (t) => {
+  const { page, field, lengths, saveAll } = await openParts(t, 40);
+  const divide = page.getByRole('button', { name: 'Dividir', exact: true });
+  const summary = page.locator('[data-summary]');
+  for (const bad of ['abc', '']) {
+    await field('size').fill(bad);
+    await divide.click();
+    assert.match(await summary.textContent(), /segundos.*por ejemplo, 23/, bad);
+    assert.equal((await lengths()).length, 4);
+  }
+  await field('size').fill('23 s');
+  const saved = await saveAll(2);
+  assert.deepEqual(saved.map(({ sound }) => sound.duration), [23, 17]);
+});
+
 /** Color de fondo de cada sonido en pantalla: su luminancia, de 0 a 1. */
 const luminances = (page) => page.locator('.pad-key').evaluateAll((keys) => keys.map((key) => {
   const canvas = new OffscreenCanvas(1, 1).getContext('2d');
@@ -178,6 +194,14 @@ test('las partes de un audio comparten color, cada una más oscura, y el audio s
     await page.locator('.pad').nth(3).evaluate((node, value) => { node.dataset.color = value; }, color);
     const contrast = ((await luminances(page))[3] + 0.05) / (text + 0.05);
     assert.ok(contrast >= 4.5, `${color}: ${contrast.toFixed(2)}`);
+
+    // Y con seis partes, cada una se distingue de la que sigue, también en los colores casi blancos.
+    const tones = [];
+    for (let i = 0; i < 6; i += 1) {
+      await page.locator('.pad').nth(3).evaluate((node, value) => node.style.setProperty('--shade', value), shadeOf(i, 6));
+      tones.push((await luminances(page))[3]);
+    }
+    assert.ok(tones.every((tone, i) => i === 0 || tones[i - 1] - tone > 0.01), `${color}: ${tones.map((tone) => tone.toFixed(3))}`);
   }
 });
 

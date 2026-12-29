@@ -95,11 +95,12 @@ export function mountShortcutField(root, { current, save, isBusy, name }) {
   root.classList.add('shortcut-field');
   root.replaceChildren(shown, change, clear, message);
 
-  let capturing = false;
-  let releasing = false;
+  // La espera en curso, o null. `releasing` es que ya hay una combinación y falta que se suelte.
+  let session = null;
 
   function render(note = '', isError = false) {
     const shortcut = current();
+    const capturing = Boolean(session);
     shown.textContent = capturing ? 'Apretá la combinación…' : shortcut ? shortcutLabel(shortcut) : 'Sin atajo';
     change.textContent = capturing ? 'Cancelar' : shortcut ? 'Cambiar' : 'Poner atajo';
     clear.hidden = capturing || !shortcut;
@@ -110,21 +111,30 @@ export function mountShortcutField(root, { current, save, isBusy, name }) {
     message.textContent = taken ? 'Lo tiene ocupado otro programa. Elegí otra combinación.' : note;
   }
 
-  // Los atajos globales se pausan al capturar: si no, el sistema se queda con la tecla y no llega acá.
+  /**
+   * Los atajos globales se pausan al capturar: si no, el sistema se queda con la tecla y no llega acá.
+   * Los avisos salen en orden y sin esperar respuesta entre medio: si no, al cerrar la ventana justo
+   * ahí quedarían en pausa.
+   */
   async function capture(active) {
-    if (capturing === active) return;
-    if (active) await stopCapturing?.();
+    if (Boolean(session) === active) return;
+    if (active) stopCapturing?.();
     stopCapturing = active ? cancel : null;
-    capturing = active;
+    session = active ? { releasing: false } : null;
     const listen = active ? 'addEventListener' : 'removeEventListener';
     window[listen]('keydown', onKey, true);
-    window[listen]('blur', cancel);
+    window[listen]('blur', onBlur);
     await window.botonera.captureShortcut(active);
   }
 
-  async function cancel() {
-    await capture(false);
+  function cancel() {
+    capture(false);
     render();
+  }
+
+  /** Si ya hay una combinación, no se pierde: `released` también termina con esto. */
+  function onBlur() {
+    if (!session.releasing) cancel();
   }
 
   async function store(shortcut, note) {
@@ -139,23 +149,28 @@ export function mountShortcutField(root, { current, save, isBusy, name }) {
   async function onKey(event) {
     event.preventDefault();
     event.stopPropagation();
-    if (event.repeat || releasing) return;
     if (event.key === 'Escape') return void cancel();
+    if (event.repeat || session.releasing) return;
     const result = fromKeyEvent(event, onMac);
     if (result.status === 'incomplete') return;
     if (result.status === 'invalid') return void render(result.reason, true);
     // Con la tecla todavía apretada, el atajo recién registrado se dispararía solo.
-    releasing = true;
+    const mine = session;
+    mine.releasing = true;
     await released(event.code);
-    releasing = false;
+    // Se pudo cancelar sin soltarla.
+    if (session !== mine) return;
     await capture(false);
     const needsNumLock = !onMac && /num[0-9a-z]+$/.test(result.accelerator);
     await store(result.accelerator, result.warning ?? (needsNumLock ? 'El teclado numérico anda con Bloq Num activado.' : ''));
   }
 
   change.addEventListener('click', async () => {
-    if (capturing) return void cancel();
-    await capture(true);
+    if (session) return void cancel();
+    const paused = capture(true);
+    const mine = session;
+    await paused;
+    if (session !== mine) return;
     // Las que macOS se guarda para sí ni siquiera llegan a la ventana.
     const reserved = onMac ? ' Si la apretás y no pasa nada, la usa macOS: probá otra.' : '';
     render(`Usá ${modifierNames(onMac)} con una tecla. Las teclas F y el teclado numérico pueden ir solos.${reserved}`);
