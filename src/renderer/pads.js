@@ -141,6 +141,7 @@ export function createPads({ getState, playing, isBroken, play, edit, editShortc
       return actions.favorite(ids, !allFavorites(chosen));
     },
     archive: (ids) => actions.archive(ids, getState().view !== 'archive'),
+    export: (ids) => actions.export(ids),
     remove: (ids) => actions.remove(ids),
   };
 

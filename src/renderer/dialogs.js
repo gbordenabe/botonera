@@ -52,7 +52,7 @@ export function toast(message, kind = 'info') {
   // Se vuelve a abrir para quedar por encima de un diálogo que se haya abierto después.
   if (root.matches(':popover-open')) root.hidePopover();
   root.showPopover();
-  setTimeout(() => item.remove(), kind === 'error' ? 9000 : 4000);
+  setTimeout(() => item.remove(), kind === 'error' ? 9000 : Math.max(4000, message.length * 90));
 }
 
 /** Espera a que se suelte la tecla, o a que la ventana pierda el foco y ya no se pueda saber. */

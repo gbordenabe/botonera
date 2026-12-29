@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { archivedSounds, describeSounds, findSound, liveSounds, soundsInView } from '../../src/shared/library.js';
+import {
+  archivedSounds, describeExport, describeImport, describeSounds, findSound, liveSounds, soundsInView, soundsToPreload,
+} from '../../src/shared/library.js';
 
 const sound = (id, extra = {}) => ({ id, favorite: false, archived: false, ...extra });
 const state = (view) => ({
@@ -29,6 +31,35 @@ test('al borrar un tablero se dice cuánto se pierde, archivados incluidos', () 
   assert.equal(describeSounds(board(3, 2)), 'sus 5 sonidos, 2 de ellos archivados');
   assert.equal(describeSounds(board(0, 3)), 'sus 3 sonidos, todos archivados');
   assert.equal(describeSounds(board(0, 1)), 'su sonido, que está archivado');
+});
+
+test('el resumen de lo importado cuenta solo lo que pasó', () => {
+  const summary = (added, repeated, long, failed) => describeImport({ added, repeated, long, failed });
+  assert.equal(summary(14, 6, 2, 0),
+    'Agregué 14 sonidos. 6 ya los tenías. 2 duran más de 10 segundos: agregalos sueltos para recortarlos.');
+  assert.equal(summary(1, 1, 1, 1),
+    'Agregué 1 sonido. 1 ya lo tenías. 1 dura más de 10 segundos: agregalo suelto para recortarlo. 1 no se pudo leer.');
+  assert.equal(summary(3, 0, 0, 0), 'Agregué 3 sonidos.');
+  assert.equal(summary(0, 6, 0, 0), 'No había nada nuevo: ya tenías los 6 sonidos.');
+  assert.equal(summary(0, 1, 0, 0), 'No había nada nuevo: ya tenías ese sonido.');
+  assert.equal(summary(0, 0, 0, 2), 'No agregué ningún sonido. 2 no se pudieron leer.');
+});
+
+test('el resumen de lo exportado dice dónde quedó, cuánto pesa y qué faltó', () => {
+  assert.equal(describeExport({ saved: 14, missing: 0, name: 'Audios.zip', bytes: 23.4e6 }), 'Guardé 14 sonidos en «Audios.zip» (23 MB).');
+  assert.equal(describeExport({ saved: 1, missing: 1, name: 'A.zip', bytes: 2000 }),
+    'Guardé 1 sonido en «A.zip» (menos de 1 MB). 1 quedó afuera porque falta su audio.');
+  assert.match(describeExport({ saved: 1, missing: 3, name: 'A.zip', bytes: 2000 }), /3 quedaron afuera porque falta su audio\.$/);
+});
+
+test('se preparan de antemano los que tienen atajo y los que se ven, hasta un tope', () => {
+  const full = state('board');
+  Object.assign(full.boards[1].sounds[0], { shortcut: 'F6' });
+  for (const item of full.boards.flatMap((board) => board.sounds)) item.duration = 10;
+  assert.deepEqual(ids(soundsToPreload(full, 100)), ['4', '1', '2']);
+  assert.deepEqual(ids(soundsToPreload(full, 20)), ['4', '1']);
+  full.boards[0].sounds[0].shortcut = 'F7';
+  assert.deepEqual(ids(soundsToPreload(full, 100)), ['1', '4', '2'], 'sin repetir');
 });
 
 test('las listas y la búsqueda recorren todos los tableros', () => {

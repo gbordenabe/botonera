@@ -108,7 +108,12 @@ async function start() {
     if (target) fire(target);
   });
   shortcuts.apply(store.state);
-  registerIpc({ origin: ORIGIN, store, shortcuts });
+  const choosePackFile = () => dialog.showSaveDialog(window, {
+    title: 'Exportar sonidos',
+    defaultPath: 'Sonidos de Botonera.zip',
+    filters: [{ name: 'Archivo .zip', extensions: ['zip'] }],
+  });
+  registerIpc({ origin: ORIGIN, store, shortcuts, choosePackFile });
   createWindow();
 }
 

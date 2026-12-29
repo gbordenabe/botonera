@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { liveSounds } from '../shared/library.js';
+import { allSounds, liveSounds } from '../shared/library.js';
 import { COLORS } from '../shared/limits.js';
 import { closeEmptyArchive, defaultSettings, normalizeState } from './validate.js';
 
@@ -112,6 +112,28 @@ export function openStore(dir) {
   const audioPath = (sound) => path.join(audioDir, sound.file);
   const removeAudio = (sound) => fs.rmSync(audioPath(sound), { force: true, maxRetries: 3 });
 
+  /** Guarda el audio y suma el sonido al tablero que devuelva `target`. Si falla no queda el audio suelto. */
+  function storeSound({ name, ext, duration, bytes, color = null, volume = 1 }, target) {
+    const id = randomUUID();
+    const sound = { id, name, color, volume, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration };
+    try {
+      saving(() => fs.writeFileSync(audioPath(sound), bytes));
+      commit((draft) => {
+        const { sounds } = target(draft);
+        sound.color ??= COLORS[sounds.length % COLORS.length];
+        sounds.push(sound);
+      });
+    } catch (error) {
+      removeAudio(sound);
+      throw error;
+    }
+    return sound;
+  }
+
+  const fingerprint = (bytes) => createHash('sha256').update(bytes).digest('hex');
+  // Un audio guardado no cambia nunca, así que su huella se calcula una sola vez.
+  const fingerprints = new Map();
+
   return {
     get state() {
       return state;
@@ -151,22 +173,41 @@ export function openStore(dir) {
       removed.sounds.forEach(removeAudio);
     },
 
-    addSound(boardId, { name, ext, duration, bytes }) {
-      const id = randomUUID();
-      const color = COLORS[board(boardId).sounds.length % COLORS.length];
-      const sound = {
-        id, name, color, volume: 1, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration,
-      };
-      try {
-        saving(() => fs.writeFileSync(audioPath(sound), bytes));
-        commit((draft) => {
-          board(boardId, draft).sounds.push(sound);
-        });
-      } catch (error) {
-        removeAudio(sound);
-        throw error;
+    addSound: (boardId, sound) => storeSound(sound, (draft) => board(boardId, draft)),
+    /** Va al tablero que se llame `board`, que se crea si falta. Sin nombre, al `boardId`. */
+    importSound({ board: name, boardId, ...sound }) {
+      return storeSound(sound, (draft) => {
+        if (name === null) return board(boardId, draft);
+        const found = draft.boards.find((item) => item.name === name);
+        if (found) return found;
+        const created = { id: randomUUID(), name, sounds: [] };
+        draft.boards.push(created);
+        return created;
+      });
+    },
+    /** Si ya hay un sonido con ese mismo audio, se llame como se llame. */
+    async hasAudio(bytes) {
+      for (const sound of allSounds(state)) {
+        if (fingerprints.has(sound.file)) continue;
+        const saved = await fs.promises.readFile(audioPath(sound)).catch(() => null);
+        if (saved) fingerprints.set(sound.file, fingerprint(saved));
       }
-      return sound;
+      const wanted = fingerprint(bytes);
+      return allSounds(state).some((sound) => fingerprints.get(sound.file) === wanted);
+    },
+    /** Los elegidos, o todos los que no estén archivados si `ids` es null. */
+    soundsToExport(ids) {
+      const chosen = ids ? ids.map((id) => locate(id)) : state.boards.flatMap((owner) => (
+        owner.sounds.filter((sound) => !sound.archived).map((sound) => ({ owner, sound }))
+      ));
+      return chosen.map(({ owner, sound }) => ({
+        name: sound.name,
+        ext: path.extname(sound.file).slice(1),
+        color: sound.color,
+        volume: sound.volume,
+        board: owner.name,
+        path: audioPath(sound),
+      }));
     },
     updateSounds(ids, patch) {
       commit((draft) => {

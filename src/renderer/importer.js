@@ -54,16 +54,20 @@ export async function sliceToWav(buffer, start = 0, end = buffer.duration) {
   };
 }
 
+export class TooLongError extends Error {}
+
 /**
  * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria.
  * Si dura más de lo permitido, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos
- * elegidos, cada uno { name, start, end }.
+ * elegidos, cada uno { name, start, end }. Sin `chooseRanges` lanza TooLongError.
  */
 export async function* prepareSounds(file, { decode, chooseRanges }) {
   const { name, ext } = splitName(file.name);
   if (!EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Pesa más de 200 MB. Cortalo antes de agregarlo.');
   const seconds = await probeDuration(file);
+  // El encabezado puede ser impreciso: solo ahorra decodificar lo que se pasa por mucho.
+  if (!chooseRanges && seconds > 3 * MAX_SECONDS) throw new TooLongError();
   if (seconds > MAX_IMPORT_SECONDS) throw new Error('Dura más de 20 minutos. Cortalo antes de agregarlo.');
 
   let buffer;
@@ -75,6 +79,7 @@ export async function* prepareSounds(file, { decode, chooseRanges }) {
   if (buffer.length === 0) throw new Error('El archivo no tiene audio.');
 
   if (buffer.duration > MAX_SECONDS) {
+    if (!chooseRanges) throw new TooLongError();
     for (const range of await chooseRanges(buffer, name)) {
       yield { name: range.name, ...await sliceToWav(buffer, range.start, range.end) };
     }

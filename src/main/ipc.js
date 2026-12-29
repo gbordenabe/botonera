@@ -1,10 +1,13 @@
+import path from 'node:path';
 import { ipcMain, shell } from 'electron';
 import { cableInfo } from '../shared/cable.js';
+import { openPack, writePack } from './packs.js';
 import {
   asBoolean, asId, asIds, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
 } from './validate.js';
 
-export function registerIpc({ origin, store, shortcuts }) {
+/** `choosePackFile` le pregunta a la persona dónde guardar un .zip. */
+export function registerIpc({ origin, store, shortcuts, choosePackFile }) {
   const snapshot = () => ({
     boards: store.state.boards,
     activeBoardId: store.state.activeBoardId,
@@ -15,11 +18,11 @@ export function registerIpc({ origin, store, shortcuts }) {
 
   /** Registra un canal: verifica quién llama y devuelve los errores como datos. */
   function handle(channel, action) {
-    ipcMain.handle(channel, (event, ...args) => {
+    ipcMain.handle(channel, async (event, ...args) => {
       const frame = event.senderFrame;
       if (!frame || frame.parent !== null || frame.origin !== origin) return { ok: false, error: 'Origen no autorizado' };
       try {
-        return { ok: true, value: action(...args) };
+        return { ok: true, value: await action(...args) };
       } catch (error) {
         return { ok: false, error: error.message };
       }
@@ -53,6 +56,50 @@ export function registerIpc({ origin, store, shortcuts }) {
   mutate('sounds:update', (ids, patch) => store.updateSounds(asIds(ids), asSoundPatch(patch)));
   mutate('sounds:delete', (ids) => store.deleteSounds(asIds(ids)));
   handle('sound:read', (id) => store.readSound(asId(id)));
+
+  handle('pack:export', async (ids) => {
+    const sounds = store.soundsToExport(ids === null ? null : asIds(ids));
+    if (sounds.length === 0) throw new Error('Todavía no hay sonidos para exportar.');
+    const { canceled, filePath } = await choosePackFile();
+    if (canceled) return null;
+    return { ...await writePack(filePath, sounds), name: path.basename(filePath) };
+  });
+
+  // Hay un solo .zip abierto a la vez. La ventana pide sus sonidos por posición, nunca por nombre.
+  let pack = null;
+  function packSound(index) {
+    const sound = Number.isInteger(index) ? pack?.sounds[index] : null;
+    if (!sound) throw new Error('Ese sonido no está en el .zip');
+    return sound;
+  }
+  function closePack() {
+    pack?.close();
+    pack = null;
+  }
+  handle('pack:open', async (file) => {
+    if (typeof file !== 'string' || !/\.zip$/i.test(file)) throw new Error('Elegí un archivo .zip.');
+    closePack();
+    pack = await openPack(file);
+    return pack.sounds.map(({ name, ext, long }) => ({ fileName: `${name}.${ext}`, long }));
+  });
+  /** El audio, o null si ya está en la botonera. */
+  handle('pack:read', async (index) => {
+    packSound(index);
+    const bytes = await pack.read(index);
+    return await store.hasAudio(bytes) ? null : bytes;
+  });
+  handle('pack:add', async (index, boardId, value) => {
+    const { name, color, volume, board } = packSound(index);
+    const { ext, duration, bytes } = asSoundImport(value);
+    // Se controla otra vez porque al prepararlo se pudo haber convertido a otro formato.
+    const added = !(await store.hasAudio(bytes));
+    if (added) store.importSound({ name, color, volume, board, boardId: asId(boardId), ext, duration, bytes });
+    return { added, state: snapshot() };
+  });
+  handle('pack:close', () => {
+    closePack();
+    return snapshot();
+  });
 
   handle('shortcut:capture', (active) => (asBoolean(active) ? shortcuts.suspend() : shortcuts.resume()));
   mutate('shortcut:set', (target, value) => {

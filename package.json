@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js && node --test test/e2e/atajos.test.js",
+    "test:e2e": "node --test test/e2e/sonidos.test.js test/e2e/recorte.test.js test/e2e/dispositivos.test.js test/e2e/ruido.test.js test/e2e/seguridad.test.js test/e2e/coleccion.test.js test/e2e/paquetes.test.js && node --test test/e2e/atajos.test.js",
     "dist": "electron-builder"
   },
   "devDependencies": {
@@ -21,17 +21,32 @@
   },
   "build": {
     "appId": "ar.botonera.app",
-    "files": ["src/**/*"],
-    "electronLanguages": ["es", "es-419", "en-US"],
+    "files": [
+      "src/**/*"
+    ],
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }]
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
-      "installerLanguages": ["es_ES"],
+      "installerLanguages": [
+        "es_ES"
+      ],
       "artifactName": "Botonera-Instalador-${version}.${ext}"
     },
     "mac": {
@@ -41,5 +56,9 @@
         "NSMicrophoneUsageDescription": "Botonera mezcla tu voz con los sonidos para mandarlos al chat de voz."
       }
     }
+  },
+  "dependencies": {
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
   }
 }

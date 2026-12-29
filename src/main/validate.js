@@ -158,6 +158,16 @@ function normalizeSound(raw) {
   };
 }
 
+/** Lo que un .zip dice de un sonido. Lo que falta o no sirve toma un valor común. */
+export function normalizePackSound(raw, fileName) {
+  return {
+    name: valueOr(asName, raw?.name, valueOr(asName, fileName, 'Sin nombre')),
+    color: valueOr(asColor, raw?.color, null),
+    volume: valueOr(SOUND.volume, raw?.volume, 1),
+    board: valueOr(asName, raw?.board, null),
+  };
+}
+
 /** Cada atajo es de un solo sonido. Hasta la versión 1.1 se podía repetir entre tableros. */
 function dropRepeatedShortcuts(state) {
   const used = new Set([state.settings.stopShortcut]);

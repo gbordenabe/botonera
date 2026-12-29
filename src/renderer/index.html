@@ -22,6 +22,11 @@
         <ul id="board-list"></ul>
         <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
         <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
+        <div class="share">
+          <button class="quiet" id="import-packs" type="button" title="Sumar los sonidos de un .zip. Los que ya tenés no se repiten.">Importar</button>
+          <button class="quiet" id="export-all" type="button" title="Guardar todos tus sonidos en un .zip para pasárselos a otra persona.">Exportar todo</button>
+          <input id="pack-input" type="file" multiple hidden accept=".zip">
+        </div>
       </nav>
 
       <main class="board" id="board">
@@ -38,6 +43,7 @@
           <button class="quiet" id="select-all" type="button">Elegir todos</button>
           <button class="push star" type="button" data-bulk="favorite">★ Favoritos</button>
           <button type="button" data-bulk="archive">Archivar</button>
+          <button type="button" data-bulk="export">Exportar</button>
           <button type="button" data-bulk="remove">Borrar</button>
           <button class="primary" id="selection-done" type="button">Listo</button>
         </div>

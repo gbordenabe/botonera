@@ -1,12 +1,13 @@
 import { acceleratorLabel } from '../shared/accelerator.js';
 import * as library from '../shared/library.js';
-import { COLORS } from '../shared/limits.js';
+import { COLORS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
 import { $, askName, confirmAction, element, mountShortcutField, openDialog, toast } from './dialogs.js';
 import { chooseRanges } from './editor.js';
 import { prepareSounds } from './importer.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
+import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
 
 const api = window.botonera;
@@ -180,10 +181,9 @@ function loadBuffer(id) {
   return buffers.get(id);
 }
 
-/** Tiene decodificados los sonidos a la vista y los que tienen atajo, para que suenen al instante. */
+/** Tiene decodificados los sonidos que más se usan, para que suenen al instante. El resto se carga al tocarlo. */
 function preload() {
-  const reachable = [...library.soundsInView(state), ...library.liveSounds(state).filter((sound) => sound.shortcut)];
-  const wanted = new Set(reachable.map((sound) => sound.id));
+  const wanted = new Set(library.soundsToPreload(state, MAX_PRELOAD_SECONDS).map((sound) => sound.id));
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
@@ -246,6 +246,17 @@ function addFiles(files) {
   return importing;
 }
 
+const packs = createPacks({ api, decode: (bytes) => engine.decode(bytes), update });
+
+/** Los .zip se importan y los audios sueltos se agregan, vengan del botón o arrastrados. */
+function receiveFiles(files) {
+  const zips = files.filter(isPack);
+  const audios = files.filter((file) => !isPack(file));
+  const boardId = state.activeBoardId;
+  if (zips.length) importing = importing.then(() => packs.importPacks(zips, boardId)).catch(fail);
+  if (audios.length) addFiles(audios);
+}
+
 async function removeSounds(ids) {
   const confirmed = await confirmAction({
     title: ids.length === 1 ? `¿Borrar «${findSound(ids[0]).name}»?` : `¿Borrar ${ids.length} sonidos?`,
@@ -295,6 +306,7 @@ const pads = createPads({
   actions: {
     favorite: (ids, favorite) => run(() => api.updateSounds(ids, { favorite })),
     archive: archiveSounds,
+    export: packs.exportPack,
     remove: removeSounds,
   },
 });
@@ -422,12 +434,14 @@ $('#delete-board').addEventListener('click', async () => {
   run(() => api.deleteBoard(board.id));
 });
 
-const fileInput = $('#file-input');
-$('#add-sounds').addEventListener('click', () => fileInput.click());
-fileInput.addEventListener('change', () => {
-  addFiles([...fileInput.files]);
-  fileInput.value = '';
-});
+for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import-packs'), $('#pack-input')]]) {
+  button.addEventListener('click', () => input.click());
+  input.addEventListener('change', () => {
+    receiveFiles([...input.files]);
+    input.value = '';
+  });
+}
+$('#export-all').addEventListener('click', () => packs.exportPack(null));
 
 const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
 const modalOpen = () => Boolean($('dialog[open]'));
@@ -443,7 +457,7 @@ window.addEventListener('dragleave', (event) => {
 window.addEventListener('drop', (event) => {
   event.preventDefault();
   $('#board').classList.remove('dropping');
-  if (carriesFiles(event) && !modalOpen()) addFiles([...event.dataTransfer.files]);
+  if (carriesFiles(event) && !modalOpen()) receiveFiles([...event.dataTransfer.files]);
 });
 
 engine.addEventListener('voices', pads.drawVoices);

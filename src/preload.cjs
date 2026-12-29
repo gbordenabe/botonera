@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 async function call(channel, ...args) {
   const result = await ipcRenderer.invoke(channel, ...args);
@@ -18,6 +18,12 @@ contextBridge.exposeInMainWorld('botonera', {
   updateSounds: (ids, patch) => call('sounds:update', ids, patch),
   deleteSounds: (ids) => call('sounds:delete', ids),
   readSound: (id) => call('sound:read', id),
+  exportPack: (ids) => call('pack:export', ids),
+  // La ruta sale del archivo que eligió la persona: la ventana no puede pedir una cualquiera.
+  openPack: async (file) => call('pack:open', webUtils.getPathForFile(file)),
+  readPackSound: (index) => call('pack:read', index),
+  addPackSound: (index, boardId, sound) => call('pack:add', index, boardId, sound),
+  closePack: () => call('pack:close'),
   setShortcut: (target, shortcut) => call('shortcut:set', target, shortcut),
   captureShortcut: (active) => call('shortcut:capture', active),
   openCableDownload: () => call('cable:download'),

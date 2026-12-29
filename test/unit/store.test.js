@@ -193,6 +193,60 @@ test('los cambios y borrados de a varios se guardan juntos: o todos o ninguno', 
   assert.equal(audios(), 1);
 });
 
+const audio = (text) => new Uint8Array(Buffer.from(`RIFF${text}`));
+
+test('un audio repetido se reconoce por el contenido, con otro nombre, archivado o de antes de abrir', async (t) => {
+  const dir = tempDir(t);
+  const before = openStore(dir);
+  const { id } = before.state.boards[0];
+  const old = before.addSound(id, { ...wav, bytes: audio('viejo') });
+  const store = openStore(dir);
+  assert.equal(await store.hasAudio(audio('viejo')), true);
+  assert.equal(await store.hasAudio(audio('nuevo')), false);
+  const added = store.addSound(id, { ...wav, name: 'Otro nombre', bytes: audio('nuevo') });
+  store.updateSounds([added.id], { archived: true });
+  assert.equal(await store.hasAudio(audio('nuevo')), true);
+  store.deleteSounds([added.id]);
+  assert.equal(await store.hasAudio(audio('nuevo')), false);
+  fs.rmSync(path.join(dir, 'audio', old.file));
+  assert.equal(await openStore(dir).hasAudio(audio('viejo')), false, 'si falta el audio, se puede volver a importar');
+});
+
+test('lo importado va al tablero del mismo nombre, que se crea si falta, sin cambiar el que está abierto', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const open = store.state.activeBoardId;
+  const item = { ...wav, color: 'rosa', volume: 0.4 };
+  store.importSound({ ...item, board: 'Memes', boardId: open });
+  store.importSound({ ...item, board: 'Memes', boardId: open, name: 'Risas', color: null });
+  store.importSound({ ...item, board: null, boardId: open, name: 'Suelto' });
+  assert.deepEqual(store.state.boards.map((board) => [board.name, board.sounds.map((sound) => sound.name)]),
+    [['Mi tablero', ['Suelto']], ['Memes', ['Gol', 'Risas']]]);
+  const [first, second] = store.state.boards[1].sounds;
+  assert.deepEqual([first.color, first.volume, first.shortcut, first.favorite], ['rosa', 0.4, null, false]);
+  assert.equal(second.color, 'naranja', 'sin color toma el que sigue');
+  assert.equal(store.state.activeBoardId, open);
+  assert.deepEqual(openStore(dir).state, store.state);
+
+  const rename = t.mock.method(fs, 'renameSync', () => { throw new Error('lleno'); });
+  assert.throws(() => store.importSound({ ...item, board: 'Nuevo', boardId: open }), /No pude guardar/);
+  rename.mock.restore();
+  assert.equal(store.state.boards.length, 2);
+  assert.equal(fs.readdirSync(path.join(dir, 'audio')).length, 3);
+});
+
+test('para exportar entrega todo menos lo archivado, o justo lo elegido', (t) => {
+  const store = openStore(tempDir(t));
+  const { id } = store.createBoard('Memes');
+  const [one, two] = ['uno', 'dos'].map((name) => store.addSound(id, { ...wav, name }));
+  store.updateSounds([two.id], { archived: true });
+  const [only, ...rest] = store.soundsToExport(null);
+  assert.equal(rest.length, 0);
+  assert.deepEqual([...fs.readFileSync(only.path)], [...wav.bytes]);
+  assert.deepEqual({ ...only, path: '' }, { name: 'uno', ext: 'wav', color: one.color, volume: 1, board: 'Memes', path: '' });
+  assert.deepEqual(store.soundsToExport([two.id]).map((sound) => sound.name), ['dos']);
+});
+
 test('la pestaña abierta se recuerda, y Archivados se cierra sola al quedar vacía', (t) => {
   const dir = tempDir(t);
   const store = openStore(dir);

@@ -2,7 +2,7 @@
 
 export const VIEWS = ['board', 'favorites', 'archive'];
 
-const allSounds = ({ boards }) => boards.flatMap((board) => board.sounds);
+export const allSounds =({ boards }) => boards.flatMap((board) => board.sounds);
 
 /** Los que se pueden usar: ni sus atajos ni sus nombres cuentan si están archivados. */
 export const liveSounds = (state) => allSounds(state).filter((sound) => !sound.archived);
@@ -27,4 +27,34 @@ export function soundsInView(state) {
   if (state.view === 'favorites') return favoriteSounds(state);
   if (state.view === 'archive') return archivedSounds(state);
   return activeBoard(state).sounds.filter((sound) => !sound.archived);
+}
+
+/** Los que conviene tener listos para que suenen al instante: primero los que tienen atajo. */
+export function soundsToPreload(state, maxSeconds) {
+  let seconds = 0;
+  return [...new Set([...liveSounds(state).filter((sound) => sound.shortcut), ...soundsInView(state)])].filter((sound) => {
+    seconds += sound.duration;
+    return seconds <= maxSeconds;
+  });
+}
+
+const count = (amount, one, many) => (amount === 1 ? `1 ${one}` : `${amount} ${many}`);
+
+export function describeImport({ added, repeated, long, failed }) {
+  if (repeated && !added && !long && !failed) {
+    return `No había nada nuevo: ya tenías ${repeated === 1 ? 'ese sonido' : `los ${repeated} sonidos`}.`;
+  }
+  const parts = [added ? `Agregué ${count(added, 'sonido', 'sonidos')}.` : 'No agregué ningún sonido.'];
+  if (repeated) parts.push(`${count(repeated, 'ya lo tenías', 'ya los tenías')}.`);
+  if (long) {
+    parts.push(count(long, 'dura más de 10 segundos: agregalo suelto para recortarlo.', 'duran más de 10 segundos: agregalos sueltos para recortarlos.'));
+  }
+  if (failed) parts.push(`${count(failed, 'no se pudo leer', 'no se pudieron leer')}.`);
+  return parts.join(' ');
+}
+
+export function describeExport({ saved, missing, name, bytes }) {
+  const size = bytes < 1e6 ? 'menos de 1 MB' : `${Math.round(bytes / 1e6)} MB`;
+  const done = `Guardé ${count(saved, 'sonido', 'sonidos')} en «${name}» (${size}).`;
+  return missing ? `${done} ${count(missing, 'quedó', 'quedaron')} afuera porque falta su audio.` : done;
 }
