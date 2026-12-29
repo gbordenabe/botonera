@@ -47,7 +47,7 @@ export function describeImport({ added, repeated, long, failed }) {
   const parts = [added ? `Agregué ${count(added, 'sonido', 'sonidos')}.` : 'No agregué ningún sonido.'];
   if (repeated) parts.push(`${count(repeated, 'ya lo tenías', 'ya los tenías')}.`);
   if (long) {
-    parts.push(count(long, 'dura más de 10 segundos: agregalo suelto para recortarlo.', 'duran más de 10 segundos: agregalos sueltos para recortarlos.'));
+    parts.push(count(long, 'dura más de 1 minuto: agregalo suelto para recortarlo.', 'duran más de 1 minuto: agregalos sueltos para recortarlos.'));
   }
   if (failed) parts.push(`${count(failed, 'no se pudo leer', 'no se pudieron leer')}.`);
   return parts.join(' ');

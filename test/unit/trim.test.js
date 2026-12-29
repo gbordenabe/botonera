@@ -2,25 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as trim from '../../src/shared/trim.js';
 
-const { initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatSeconds } = trim;
+const {
+  initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatLength, formatSeconds,
+} = trim;
 
-test('la selección inicial toma los primeros 10 segundos o todo el archivo', () => {
-  assert.deepEqual(initialSelection(30), { start: 0, end: 10 });
-  assert.deepEqual(initialSelection(4), { start: 0, end: 4 });
+test('hasta un minuto arranca elegido entero, y si es más largo, los primeros 10 segundos', () => {
+  assert.deepEqual(initialSelection(40), { start: 0, end: 40 });
+  assert.deepEqual(initialSelection(60), { start: 0, end: 60 });
+  assert.deepEqual(initialSelection(180), { start: 0, end: 10 });
+  // Un mp3 de un minuto suele durar unas centésimas más.
+  assert.deepEqual(initialSelection(60.05), { start: 0, end: 60 });
 });
 
 test('mover el inicio respeta el largo máximo, el mínimo y el borde del archivo', () => {
-  assert.deepEqual(moveStart({ start: 5, end: 12 }, 6, 30), { start: 6, end: 12 });
-  assert.deepEqual(moveStart({ start: 5, end: 12 }, 1, 30), { start: 1, end: 11 });
-  assert.deepEqual(moveStart({ start: 5, end: 12 }, 20, 30), { start: 11.95, end: 12 });
-  assert.deepEqual(moveStart({ start: 5, end: 12 }, -3, 30), { start: 0, end: 10 });
+  assert.deepEqual(moveStart({ start: 5, end: 12 }, 6, 90), { start: 6, end: 12 });
+  assert.deepEqual(moveStart({ start: 15, end: 72 }, 2, 90), { start: 2, end: 62 });
+  assert.deepEqual(moveStart({ start: 5, end: 12 }, 20, 90), { start: 11.95, end: 12 });
+  assert.deepEqual(moveStart({ start: 15, end: 72 }, -3, 90), { start: 0, end: 60 });
 });
 
 test('mover el fin respeta el largo máximo, el mínimo y el borde del archivo', () => {
-  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 9, 30), { start: 5, end: 9 });
-  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 20, 30), { start: 10, end: 20 });
-  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 2, 30), { start: 5, end: 5.05 });
-  assert.deepEqual(moveEnd({ start: 25, end: 30 }, 99, 30), { start: 25, end: 30 });
+  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 9, 90), { start: 5, end: 9 });
+  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 70, 90), { start: 10, end: 70 });
+  assert.deepEqual(moveEnd({ start: 5, end: 12 }, 2, 90), { start: 5, end: 5.05 });
+  assert.deepEqual(moveEnd({ start: 85, end: 88 }, 99, 90), { start: 85, end: 90 });
 });
 
 test('mover el tramo entero conserva su largo y no se sale', () => {
@@ -48,4 +53,9 @@ test('formatSeconds usa coma y muestra minutos solo si hacen falta', () => {
   assert.equal(formatSeconds(1.5), '1,50');
   assert.equal(formatSeconds(65.5), '1:05,50');
   assert.equal(formatSeconds(59.999), '1:00,00');
+});
+
+test('lo que dura un tramo se dice siempre en segundos', () => {
+  assert.equal(formatLength(1.5), '1,50');
+  assert.equal(formatLength(60), '60,00');
 });

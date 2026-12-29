@@ -1,10 +1,10 @@
 // Modo «Varias partes»: dividir un audio en tramos seguidos y guardar los que queden tildados.
-import { MAX_SECONDS } from '../shared/limits.js';
-import { MAX_KEPT_PARTS, buildParts, clampPart, isKept, partName } from '../shared/split.js';
-import { formatSeconds, parseSeconds } from '../shared/trim.js';
-import { $ } from './dialogs.js';
+import { MAX_KEPT_PARTS, buildParts, clampPart, isKept, partName, suggestedSizes } from '../shared/split.js';
+import { formatLength, formatSeconds, parseSeconds } from '../shared/trim.js';
+import { $, element } from './dialogs.js';
 import { drag, onCommit } from './wave.js';
 
+const FIRST_SIZE = 10;
 const sounds = (count) => (count === 1 ? '1 sonido' : `${count} sonidos`);
 
 export function createSplitter({ dialog, wave, signal }) {
@@ -18,14 +18,22 @@ export function createSplitter({ dialog, wave, signal }) {
   const custom = new Map();
   const choices = new Map();
   let dropNew = false;
-  let size = MAX_SECONDS;
+  let size = FIRST_SIZE;
   let parts = [];
   let playing = null;
   const rows = [];
+  const suggestions = suggestedSizes(wave.duration).map((seconds) => ({
+    seconds,
+    button: element('button', {
+      type: 'button', text: seconds < 60 ? `${seconds} s` : '1 min', onclick: () => divide(seconds),
+    }),
+  }));
+  $('[data-sizes]', dialog).replaceChildren(...suggestions.map(({ button }) => button));
   signal.addEventListener('abort', () => {
-    // Las filas retienen el audio decodificado, que puede ocupar cientos de MB.
+    // Las filas y los botones retienen el audio decodificado, que puede ocupar cientos de MB.
     list.replaceChildren();
     layer.replaceChildren();
+    $('[data-sizes]', dialog).replaceChildren();
   });
 
   const kept = () => parts.map((part, i) => isKept(part, choices.get(i) ?? (dropNew ? false : undefined)));
@@ -60,7 +68,7 @@ export function createSplitter({ dialog, wave, signal }) {
     onCommit(length, () => {
       const seconds = parseSeconds(length.value);
       if (seconds !== null) setLength(i, seconds);
-      length.value = formatSeconds(parts[i].end - parts[i].start);
+      length.value = formatLength(parts[i].end - parts[i].start);
       wave.reveal(parts[i]);
     }, signal);
     listen.addEventListener('click', () => wave.togglePreview(parts[i]));
@@ -79,16 +87,15 @@ export function createSplitter({ dialog, wave, signal }) {
         segment.remove();
       },
       show(part, keep) {
-        const seconds = formatSeconds(part.end - part.start);
         $('[data-range]', row).textContent = `${formatSeconds(part.start)} a ${formatSeconds(part.end)}`;
-        if (document.activeElement !== length) length.value = seconds;
+        if (document.activeElement !== length) length.value = formatLength(part.end - part.start);
         check.checked = keep;
         row.classList.toggle('dropped', !keep);
         segment.classList.toggle('dropped', !keep);
         edge.hidden = !wave.placePart(segment, part);
       },
       showPlaying(active) {
-        listen.textContent = active ? 'Cortar' : 'Escuchar solo yo';
+        listen.textContent = active ? 'Detener' : 'Escuchar solo yo';
         listen.setAttribute('aria-label', `${listen.textContent} la parte ${i + 1}`);
       },
     };
@@ -104,7 +111,7 @@ export function createSplitter({ dialog, wave, signal }) {
     const keep = kept();
     parts.forEach((part, i) => rows[i].show(part, keep[i]));
     wave.markView();
-    if (document.activeElement !== sizeField) sizeField.value = formatSeconds(size);
+    for (const { seconds, button } of suggestions) button.setAttribute('aria-pressed', seconds === size && custom.size === 0);
 
     const count = keep.filter(Boolean).length;
     allButton.textContent = count ? 'Destildar todas' : 'Tildar todas';
@@ -123,18 +130,22 @@ export function createSplitter({ dialog, wave, signal }) {
       choices.clear();
       dropNew = false;
     });
-    sizeField.value = formatSeconds(size);
+    sizeField.value = '';
+    wave.zoomFor(size);
   }
 
-  onCommit(sizeField, () => {
+  // Solo al pedirlo: dividir de nuevo borra las duraciones ya ajustadas y lo que se destildó.
+  function divideAsTyped() {
     const seconds = parseSeconds(sizeField.value);
-    // Sin cambios no se divide de nuevo: borraría las duraciones ya ajustadas.
-    if (seconds !== null && clampPart(seconds) !== size) divide(seconds);
-    sizeField.value = formatSeconds(size);
-  }, signal);
-  for (const button of dialog.querySelectorAll('[data-size]')) {
-    button.addEventListener('click', () => divide(Number(button.dataset.size)), { signal });
+    if (seconds === null) return void sizeField.focus();
+    divide(seconds);
+    sizeField.value = formatLength(size);
   }
+  sizeField.value = '';
+  sizeField.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') divideAsTyped();
+  }, { signal });
+  $('[data-divide]', dialog).addEventListener('click', divideAsTyped, { signal });
   allButton.addEventListener('click', () => {
     const keep = !kept().some(Boolean);
     parts.forEach((_, i) => choices.set(i, keep));
@@ -146,6 +157,7 @@ export function createSplitter({ dialog, wave, signal }) {
   return {
     hint: 'Cada parte empieza donde termina la anterior y se guarda como un sonido.',
     render,
+    follow: () => wave.zoomFor(size),
     jump: (seconds) => wave.centerOn(seconds),
     showPreview(range) {
       const next = range && parts.findIndex(({ start }) => start === range.start);

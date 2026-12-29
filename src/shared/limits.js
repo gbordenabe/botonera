@@ -1,16 +1,20 @@
-export const MAX_SECONDS = 10;
+export const MAX_SECONDS = 60;
 export const MIN_SECONDS = 0.05;
+// Desde acá se ofrece recortar o dividir, aunque el audio entre completo.
+export const EDITOR_SECONDS = 10;
 
 // Decodificar archivos más grandes puede agotar la memoria.
 export const MAX_IMPORT_BYTES = 200 * 1024 * 1024;
 export const MAX_IMPORT_SECONDS = 20 * 60;
 
-// Tope de lo que se guarda: 10 s sin comprimir a 192 kHz en estéreo de 32 bits entran de sobra.
+// Tope de lo que se guarda. Lo que pese más se convierte a WAV: un minuto ocupa la mitad de esto.
 export const MAX_STORED_BYTES = 25 * 1024 * 1024;
 
 // Topes de un .zip con sonidos. Lo pudo armar cualquiera.
 export const MAX_PACK_FILES = 5000;
 export const MAX_PACK_BYTES = 4 * 1024 ** 3;
+// Un minuto sin comprimir a 192 kHz en estéreo de 32 bits pesa 92 MB: lo que se pase, seguro dura más.
+export const MAX_PACK_SOUND_BYTES = 100 * 1024 * 1024;
 
 // Audio decodificado de antemano: diez minutos ocupan unos 230 MB de memoria.
 export const MAX_PRELOAD_SECONDS = 10 * 60;

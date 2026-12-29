@@ -36,9 +36,9 @@ test('al borrar un tablero se dice cuánto se pierde, archivados incluidos', () 
 test('el resumen de lo importado cuenta solo lo que pasó', () => {
   const summary = (added, repeated, long, failed) => describeImport({ added, repeated, long, failed });
   assert.equal(summary(14, 6, 2, 0),
-    'Agregué 14 sonidos. 6 ya los tenías. 2 duran más de 10 segundos: agregalos sueltos para recortarlos.');
+    'Agregué 14 sonidos. 6 ya los tenías. 2 duran más de 1 minuto: agregalos sueltos para recortarlos.');
   assert.equal(summary(1, 1, 1, 1),
-    'Agregué 1 sonido. 1 ya lo tenías. 1 dura más de 10 segundos: agregalo suelto para recortarlo. 1 no se pudo leer.');
+    'Agregué 1 sonido. 1 ya lo tenías. 1 dura más de 1 minuto: agregalo suelto para recortarlo. 1 no se pudo leer.');
   assert.equal(summary(3, 0, 0, 0), 'Agregué 3 sonidos.');
   assert.equal(summary(0, 6, 0, 0), 'No había nada nuevo: ya tenías los 6 sonidos.');
   assert.equal(summary(0, 1, 0, 0), 'No había nada nuevo: ya tenías ese sonido.');

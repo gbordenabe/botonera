@@ -64,8 +64,9 @@ test('importar: valida extensión, firma, duración y tamaño', () => {
   assert.ok(asSoundImport({ name: 'a', ext: 'mp3', duration: 1, bytes: bytes('ID3') }));
   assert.ok(asSoundImport({ name: 'a', ext: 'ogg', duration: 1, bytes: bytes('OggS') }));
   assert.ok(asSoundImport({ name: 'a', ext: 'flac', duration: 1, bytes: bytes('fLaC') }));
+  assert.ok(asSoundImport({ name: 'a', ext: 'wav', duration: 60, bytes: wav }));
   const base = { name: 'Gol', ext: 'wav', duration: 3, bytes: wav };
-  for (const bad of [{ ext: 'exe' }, { ext: '../wav' }, { ext: 'mp3' }, { duration: 10.5 }, { duration: 0 },
+  for (const bad of [{ ext: 'exe' }, { ext: '../wav' }, { ext: 'mp3' }, { duration: 60.5 }, { duration: 0 },
     { bytes: new Uint8Array(0) }, { bytes: 'RIFF' }, { bytes: bytes('MZ') }, { extra: 1 }]) {
     assert.throws(() => asSoundImport({ ...base, ...bad }), undefined, JSON.stringify(Object.keys(bad)));
   }

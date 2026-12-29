@@ -6,7 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
 import yauzl from 'yauzl';
 import yazl from 'yazl';
-import { EXTENSIONS, MAX_PACK_BYTES, MAX_PACK_FILES, MAX_STORED_BYTES } from '../shared/limits.js';
+import { EXTENSIONS, MAX_PACK_BYTES, MAX_PACK_FILES, MAX_PACK_SOUND_BYTES } from '../shared/limits.js';
 import { normalizePackSound } from './validate.js';
 
 const MANIFEST = 'botonera.json';
@@ -125,8 +125,7 @@ async function describe(archive) {
     const ext = posix.extname(path).slice(1).toLowerCase();
     if (!EXTENSIONS.includes(ext) || (isHidden(path) && !described.has(path))) return [];
     const name = posix.basename(path).slice(0, -ext.length - 1);
-    // Diez segundos nunca pesan tanto: si se pasa, seguro dura más.
-    const long = entry.uncompressedSize > MAX_STORED_BYTES;
+    const long = entry.uncompressedSize > MAX_PACK_SOUND_BYTES;
     return [{ entry, sound: { ...normalizePackSound(described.get(path), name), ext, long } }];
   });
   if (audios.length === 0) {
@@ -151,7 +150,7 @@ export async function openPack(file) {
     const audios = await describe(archive);
     return {
       sounds: audios.map(({ sound }) => sound),
-      read: (index) => readEntry(archive, audios[index].entry, MAX_STORED_BYTES),
+      read: (index) => readEntry(archive, audios[index].entry, MAX_PACK_SOUND_BYTES),
       close: () => archive.close(),
     };
   } catch (error) {

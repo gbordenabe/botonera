@@ -1,6 +1,7 @@
-// Modo «Un tramo»: elegir hasta 10 segundos de un audio más largo.
+// Modo «Un tramo»: elegir hasta un minuto de un audio, o todo si entra.
+import { MAX_SECONDS } from '../shared/limits.js';
 import {
-  formatSeconds, initialSelection, moveEnd, moveStart, moveWhole, parseSeconds, placeEnd, placeStart,
+  formatLength, formatSeconds, initialSelection, moveEnd, moveStart, moveWhole, parseSeconds, placeEnd, placeStart,
 } from '../shared/trim.js';
 import { $ } from './dialogs.js';
 import { drag, onCommit } from './wave.js';
@@ -27,7 +28,7 @@ export function createTrimmer({ dialog, wave, signal }) {
       handles[edge].setAttribute('aria-valuenow', selection[edge].toFixed(2));
       handles[edge].setAttribute('aria-valuetext', `${formatSeconds(selection[edge])} segundos`);
     }
-    $('[data-length]', dialog).textContent = `Dura ${formatSeconds(end - start)} s`;
+    $('[data-length]', dialog).textContent = `Dura ${formatLength(end - start)} s`;
     saveButton.textContent = 'Guardar sonido';
     saveButton.disabled = false;
   }
@@ -68,7 +69,7 @@ export function createTrimmer({ dialog, wave, signal }) {
   previewButton.addEventListener('click', () => wave.togglePreview(selection), { signal });
 
   return {
-    hint: 'Quedate con 10 segundos o menos.',
+    hint: duration > MAX_SECONDS ? 'Quedate con un tramo de hasta 1 minuto.' : 'Guardalo entero o quedate con un tramo.',
     render,
     follow,
     jump(seconds) {
@@ -76,7 +77,7 @@ export function createTrimmer({ dialog, wave, signal }) {
       follow();
     },
     showPreview(range) {
-      previewButton.textContent = range ? 'Cortar' : 'Escuchar tramo solo yo';
+      previewButton.textContent = range ? 'Detener' : 'Escuchar tramo solo yo';
     },
     result: (name) => [{ name, ...selection }],
   };

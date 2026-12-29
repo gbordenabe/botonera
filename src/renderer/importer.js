@@ -1,10 +1,12 @@
-import { EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES } from '../shared/limits.js';
+import {
+  EDITOR_SECONDS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES,
+} from '../shared/limits.js';
 import { detectFormat } from '../shared/signature.js';
 import { encodeWav } from './wav.js';
 
 const READABLE = EXTENSIONS.join(', ');
-// Un mp3 de 10 s en la mejor calidad pesa 400 KB.
-const SMALL_BYTES = 500 * 1000;
+// Un mp3 de un minuto en la mejor calidad pesa 2,4 MB.
+const SMALL_BYTES = 3 * 1000 * 1000;
 
 function splitName(fileName) {
   const dot = fileName.lastIndexOf('.');
@@ -60,8 +62,8 @@ export class TooLongError extends Error {}
 
 /**
  * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria.
- * Si dura más de lo permitido, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos
- * elegidos, cada uno { name, start, end }. Sin `chooseRanges` lanza TooLongError.
+ * Si es largo, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos elegidos, cada uno
+ * { name, start, end }. Sin `chooseRanges` va entero, y lanza TooLongError si dura más de lo permitido.
  */
 export async function* prepareSounds(file, { decode, chooseRanges }) {
   const { name, ext } = splitName(file.name);
@@ -80,16 +82,19 @@ export async function* prepareSounds(file, { decode, chooseRanges }) {
   }
   if (buffer.length === 0) throw new Error('El archivo no tiene audio.');
 
-  if (buffer.duration > MAX_SECONDS) {
-    if (!chooseRanges) throw new TooLongError();
-    for (const range of await chooseRanges(buffer, name)) {
-      yield { name: range.name, ...await sliceToWav(buffer, range.start, range.end) };
-    }
-    return;
+  if (!chooseRanges && buffer.duration > MAX_SECONDS) throw new TooLongError();
+  const whole = { name, start: 0, end: buffer.duration };
+  const ranges = chooseRanges && buffer.duration > EDITOR_SECONDS ? await chooseRanges(buffer, name) : [whole];
+  for (const { name: chosen, start, end } of ranges) {
+    const complete = start === whole.start && end === whole.end;
+    yield { name: chosen, ...await (complete ? keepWhole(file, buffer) : sliceToWav(buffer, start, end)) };
   }
+}
+
+/** El archivo tal cual. Si su contenido no se reconoce o pesa demasiado, lo decodificado. */
+async function keepWhole(file, buffer) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const format = detectFormat(bytes);
-  // Si el contenido no se reconoce o pesa demasiado, se guarda lo decodificado.
-  if (!format || bytes.byteLength > MAX_STORED_BYTES) yield { name, ...await sliceToWav(buffer) };
-  else yield { name, ext: format, duration: buffer.duration, bytes };
+  if (!format || bytes.byteLength > MAX_STORED_BYTES) return sliceToWav(buffer);
+  return { ext: format, duration: buffer.duration, bytes };
 }

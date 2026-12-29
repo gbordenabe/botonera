@@ -6,7 +6,7 @@ import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import yazl from 'yazl';
 import { openPack, writePack } from '../../src/main/packs.js';
-import { MAX_STORED_BYTES } from '../../src/shared/limits.js';
+import { MAX_PACK_SOUND_BYTES } from '../../src/shared/limits.js';
 
 const opened = [];
 
@@ -150,7 +150,9 @@ test('una ruta que intenta salir de la carpeta queda en un nombre común', async
 
 test('un audio enorme se marca como largo sin leerlo, y uno que miente su tamaño falla', async (t) => {
   const dir = tempDir(t);
-  const big = await open(t, await zip(dir, { 'largo.wav': Buffer.alloc(MAX_STORED_BYTES + 1), 'corto.wav': 'RIFF' }));
+  // Un minuto en la mejor calidad que existe: estéreo de 32 bits a 192 kHz.
+  assert.ok(MAX_PACK_SOUND_BYTES > 60 * 192000 * 2 * 4);
+  const big = await open(t, await zip(dir, { 'largo.wav': Buffer.alloc(MAX_PACK_SOUND_BYTES + 1), 'corto.wav': 'RIFF' }));
   assert.deepEqual(big.sounds.map((sound) => sound.long), [true, false]);
   await assert.rejects(big.read(0));
   const liar = await open(t, await zip(dir, { 'bomba.wav': Buffer.alloc(3e6), 'bien.wav': 'RIFF' }, (bytes) => {
@@ -178,7 +180,7 @@ test('lo que no se puede importar explica por qué', async (t) => {
   const huge = Object.fromEntries(Array.from({ length: 170 }, (_, index) => [`${index}.wav`, 'x']));
   await assert.rejects(openPack(await zip(dir, huge, (bytes) => {
     const header = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
-    for (let at = bytes.indexOf(header); at !== -1; at = bytes.indexOf(header, at + 1)) bytes.writeUInt32LE(MAX_STORED_BYTES, at + 24);
+    for (let at = bytes.indexOf(header); at !== -1; at = bytes.indexOf(header, at + 1)) bytes.writeUInt32LE(MAX_PACK_SOUND_BYTES, at + 24);
     return bytes;
   })), /más de 4 GB/);
   const many = Object.fromEntries(Array.from({ length: 5001 }, (_, index) => [`${index}.wav`, 'x']));

@@ -192,8 +192,8 @@ test('un .zip cualquiera: agrega lo que sirve y cuenta repetidos, largos y daña
   const { page, problems } = await launch(t, profile);
   await addFiles(page, [fixture('bocina.wav')]);
   await newBoard(page, 'Último');
-  writeLongWav(path.join(dir, 'largo.wav'), 12);
-  writeLongWav(path.join(dir, 'justo.wav'), 10);
+  writeLongWav(path.join(dir, 'largo.wav'), 62);
+  writeLongWav(path.join(dir, 'justo.wav'), 60);
   const read = (name) => fs.readFileSync(name);
   const file = await zip(path.join(dir, 'Audios-2026.zip'), {
     'Audios/Qué golazo, Ñoño.m4a': read(fixture('gol.m4a')),
@@ -205,7 +205,7 @@ test('un .zip cualquiera: agrega lo que sirve y cuenta repetidos, largos y daña
     'Audios/leeme.txt': Buffer.from('hola'),
   });
   await importZip(page, [file],
-    'Agregué 3 sonidos. 1 ya lo tenías. 1 dura más de 10 segundos: agregalo suelto para recortarlo. 1 no se pudo leer.');
+    'Agregué 3 sonidos. 1 ya lo tenías. 1 dura más de 1 minuto: agregalo suelto para recortarlo. 1 no se pudo leer.');
   assert.deepEqual(savedState(profile).boards.map((board) => board.sounds.map((sound) => sound.name)),
     [['bocina'], ['Qué golazo, Ñoño', 'justo', 'variable']]);
   assert.equal(await page.locator('dialog[open]').count(), 0, 'no abre el editor');

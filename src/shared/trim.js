@@ -1,10 +1,11 @@
 // Cuentas del editor de recorte. Todo en segundos.
-import { MAX_SECONDS, MIN_SECONDS } from './limits.js';
+import { EDITOR_SECONDS, MAX_SECONDS, MIN_SECONDS } from './limits.js';
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+/** Todo el audio si entra. Un mp3 de un minuto suele durar unas centésimas más, y también cuenta. */
 export function initialSelection(duration) {
-  return { start: 0, end: Math.min(duration, MAX_SECONDS) };
+  return { start: 0, end: duration < MAX_SECONDS + 1 ? Math.min(duration, MAX_SECONDS) : EDITOR_SECONDS };
 }
 
 /** Mueve el inicio. Si el tramo se pasa del máximo, el fin lo acompaña. */
@@ -46,6 +47,10 @@ export function parseSeconds(text) {
   return seconds < 60 ? Number(minutes) * 60 + seconds : null;
 }
 
+/** Para lo que dura un tramo, que se muestra seguido de «s». */
+export const formatLength = (value) => value.toFixed(2).replace('.', ',');
+
+/** Para un momento del audio, con minutos si hacen falta. */
 export function formatSeconds(value) {
   const hundredths = Math.round(value * 100);
   const minutes = Math.floor(hundredths / 6000);

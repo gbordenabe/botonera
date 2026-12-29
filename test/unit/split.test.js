@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildParts, clampPart, isKept, partName } from '../../src/shared/split.js';
+import { buildParts, clampPart, isKept, partName, suggestedSizes } from '../../src/shared/split.js';
 
 const lengths = (parts) => parts.map(({ start, end }) => Number((end - start).toFixed(3)));
 
@@ -37,10 +37,17 @@ test('los decimales no dejan una parte fantasma al final', () => {
   assert.equal(buildParts(20.03, 10).length, 2);
 });
 
-test('cada parte dura entre medio segundo y diez', () => {
+test('cada parte dura entre medio segundo y un minuto', () => {
   assert.equal(clampPart(0), 0.5);
-  assert.equal(clampPart(25), 10);
+  assert.equal(clampPart(75), 60);
   assert.equal(clampPart(7.25), 7.25);
+  assert.deepEqual(lengths(buildParts(100, 23)), [23, 23, 23, 23, 8]);
+});
+
+test('sugiere solo las duraciones que dividen el audio', () => {
+  assert.deepEqual(suggestedSizes(12), [5, 10]);
+  assert.deepEqual(suggestedSizes(30), [5, 10, 15, 20]);
+  assert.deepEqual(suggestedSizes(61), [5, 10, 15, 20, 30, 60]);
 });
 
 test('se guardan todas, salvo un sobrante de menos de un segundo o lo que se destilde', () => {

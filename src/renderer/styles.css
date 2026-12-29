@@ -331,7 +331,10 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .wave-edge::before { content: ''; position: absolute; inset: 0 6px; background: var(--ambar); }
 .parts-bar { display: flex; align-items: center; gap: 0.6rem; }
 .parts-bar input, .part input[type=text] { width: 4.2rem; }
-.parts-bar .hint { margin-left: auto; }
+.parts-bar .hint { margin-right: auto; }
+.sizes { display: flex; gap: 0.3rem; margin-right: auto; }
+.sizes button { padding-inline: 0.6rem; }
+.sizes button[aria-pressed=true] { background: var(--texto); color: var(--ranura); }
 .parts { flex: 1; min-height: 0; display: grid; align-content: start; gap: 2px; padding: 0; overflow-y: scroll; list-style: none; }
 .part {
   display: grid;

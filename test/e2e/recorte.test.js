@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { encodeWav } from '../../src/renderer/wav.js';
 import { addFiles, fixture, launch, newProfile, sampleAt, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
 async function openEditor(t, seconds) {
@@ -66,10 +67,10 @@ function assertCameFrom(wav, start, seconds) {
 
 test('los campos numéricos eligen el tramo exacto que se guarda', async (t) => {
   const { page, field, range, save, problems } = await openEditor(t, 30);
-  assert.deepEqual(await range(), ['0,00', '10,00']);
+  assert.deepEqual(await range(), ['0,00', '30,00']);
   await field('start').fill('12.5');
   await field('start').press('Enter');
-  assert.deepEqual(await range(), ['12,50', '22,50']);
+  assert.deepEqual(await range(), ['12,50', '30,00']);
   await field('end').fill('15,5');
   await field('end').press('Tab');
   assert.deepEqual(await range(), ['12,50', '15,50']);
@@ -85,17 +86,78 @@ test('los campos numéricos eligen el tramo exacto que se guarda', async (t) => 
   assert.deepEqual(problems, []);
 });
 
-test('los bordes y el tramo se arrastran, y nunca pasa de 10 segundos', async (t) => {
-  const { range, save, drag } = await openEditor(t, 30);
+test('los bordes y el tramo se arrastran, y nunca pasa de un minuto', async (t) => {
+  const { page, field, range, save, drag } = await openEditor(t, 90);
   const near = async (...expected) => assertNear((await range()).map(toNumber), expected);
+  await near(0, 10);
   await drag(0, 4, -5);
   await near(4, 10);
   await drag(10, 20, 5);
-  await near(10, 20);
+  await near(4, 20);
   await drag(15, 12);
-  await near(7, 17);
+  await near(1, 17);
+  await field('end').fill('80');
+  await field('end').press('Enter');
+  assert.deepEqual(await range(), ['20,00', '1:20,00']);
+  assert.equal(await page.textContent('[data-length]'), 'Dura 60,00 s');
+  // Un tramo tan largo no entra en los 30 segundos que se ven: la onda se aleja para mostrarlo entero.
+  const edges = () => page.locator('[data-wave]').evaluate(({ style }) => ['--start', '--end']
+    .map((name) => parseFloat(style.getPropertyValue(name))));
+  const [start, end] = await edges();
+  assert.ok(start >= 0 && end <= 100 && end - start > 70, `${start} % a ${end} %`);
   const { sound } = await save();
-  assert.ok(sound.duration <= 10 && sound.duration > 9.9, String(sound.duration));
+  assert.equal(sound.duration, 60);
+});
+
+test('un audio de menos de un minuto se guarda entero y sin convertir, o dividido como se pida', async (t) => {
+  const profile = newProfile(t);
+  const file = path.join(tempDir(t), 'jingle.wav');
+  const samples = Float32Array.from({ length: 40 * 44100 }, (_, frame) => sampleAt(frame));
+  // A 44,1 kHz: si se convirtiera, quedaría a 48.
+  fs.writeFileSync(file, new Uint8Array(encodeWav([samples], 44100)));
+  const { page, problems } = await launch(t, profile);
+  const open = async () => {
+    await page.setInputFiles('#file-input', [file]);
+    await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  };
+  await open();
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 1);
+  const [whole] = savedState(profile).boards[0].sounds;
+  assert.deepEqual([whole.name, whole.duration], ['jingle', 40]);
+  assert.ok(fs.readFileSync(path.join(profile, 'audio', whole.file)).equals(fs.readFileSync(file)));
+
+  await open();
+  await page.getByLabel('Varias partes').check();
+  await page.fill('#trim-dialog [name=size]', '23');
+  await page.getByRole('button', { name: 'Dividir', exact: true }).click();
+  const lengths = await page.locator('.part input[type=text]').evaluateAll((inputs) => inputs.map((input) => input.value));
+  assert.deepEqual(lengths, ['23,00', '17,00']);
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 3);
+  assert.deepEqual(savedState(profile).boards[0].sounds.map((sound) => sound.duration), [40, 23, 17]);
+  assert.deepEqual(problems, []);
+});
+
+test('sugiere partes de 5 segundos a un minuto, y la onda se aleja si no entran', async (t) => {
+  const { page, lengths, setLength } = await openParts(t, 100);
+  const sizes = page.locator('[data-sizes] button');
+  assert.deepEqual(await sizes.allTextContents(), ['5 s', '10 s', '15 s', '20 s', '30 s', '1 min']);
+  const chosen = () => page.locator('[data-sizes] [aria-pressed=true]').allTextContents();
+  assert.deepEqual(await chosen(), ['10 s']);
+  const visible = () => page.locator('.wave-part:visible').allTextContents();
+  assert.deepEqual(await visible(), ['1', '2', '3']);
+
+  await page.getByRole('button', { name: '1 min', exact: true }).click();
+  assert.deepEqual(await lengths(), ['60,00', '40,00']);
+  assert.deepEqual(await chosen(), ['1 min']);
+  assert.equal(await page.locator('.wave-edge').first().isVisible(), true, 'el final de la parte tiene que quedar a mano');
+  await page.getByRole('button', { name: '5 s', exact: true }).click();
+  assert.deepEqual(await visible(), ['1', '2', '3', '4', '5', '6']);
+
+  await setLength(1, '75');
+  assert.deepEqual((await lengths()).slice(0, 2), ['60,00', '5,00'], 'un minuto como mucho');
+  assert.deepEqual(await chosen(), [], 'ya no son todas iguales');
 });
 
 test('en archivos largos la vista general lleva al tramo', async (t) => {
@@ -139,6 +201,8 @@ test('el borde de una parte se arrastra y corre las siguientes; cancelar no guar
   await drag(10, 6);
   await near(6, 10, 10, 4);
   await drag(16, 29);
+  await near(6, 23, 1);
+  await drag(29, 16);
   await near(6, 10, 10, 4);
   await drag(26, 20);
   await near(6, 10, 4, 10);
@@ -147,12 +211,12 @@ test('el borde de una parte se arrastra y corre las siguientes; cancelar no guar
   await near(6, 10, 4, 7, 3);
 
   await row(2).getByRole('button').click();
-  await page.waitForFunction(() => document.querySelectorAll('.part button')[1].textContent === 'Cortar');
+  await page.waitForFunction(() => document.querySelectorAll('.part button')[1].textContent === 'Detener');
   assert.equal(await page.locator('.wave-playhead').isVisible(), true);
   await page.waitForFunction(() => Number(document.querySelector('#monitor-meter').style.getPropertyValue('--level')) > 0);
   assert.equal(await page.locator('#sounds-meter').evaluate((n) => Number(n.style.getPropertyValue('--level'))), 0);
   await row(1).getByRole('button').click();
-  await page.waitForFunction(() => [...document.querySelectorAll('.part button')].map((n) => n.textContent === 'Cortar').join() === 'true,false,false,false,false');
+  await page.waitForFunction(() => [...document.querySelectorAll('.part button')].map((n) => n.textContent === 'Detener').join() === 'true,false,false,false,false');
   await page.click('#trim-dialog [data-cancel]');
   await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
   assert.equal(savedState(profile).boards[0].sounds.length, 0);
@@ -184,7 +248,8 @@ test('en un tramo también se guarda lo que se ve, y al volver de «Varias parte
   const box = await page.locator('[data-overview]').boundingBox();
   await page.mouse.click(box.x + box.width * 0.75, box.y + 20);
   await field('name').click();
-  assert.match((await range())[0], /^1:2[45],/);
+  assertNear((await page.locator('[data-length]').textContent()).match(/[\d,]+/).map(toNumber), [13]);
+  assert.match((await range())[0], /^1:2[34],/);
 
   await page.getByLabel('Varias partes').check();
   await page.mouse.click(box.x + 2, box.y + 20);
@@ -226,7 +291,6 @@ test('un sobrante muy corto arranca destildado, y sin partes tildadas no se pued
   const { page, row, field, lengths, setLength, saveButton, save } = await openParts(t, 20.4);
   assert.deepEqual(await lengths(), ['10,00', '10,00', '0,40']);
   assert.equal(await saveButton.textContent(), 'Guardar 2 sonidos');
-  await setLength(1, '25');
   await setLength(2, 'cualquiera');
   assert.deepEqual(await lengths(), ['10,00', '10,00', '0,40']);
   await page.getByRole('button', { name: 'Destildar todas' }).click();
@@ -272,10 +336,10 @@ test('cambiar de modo no pierde lo elegido', async (t) => {
   await page.getByLabel('Varias partes').check();
   assert.deepEqual(await lengths(), ['4,00', '10,00', '10,00', '6,00']);
   await page.getByLabel('Un tramo').check();
-  assert.deepEqual(await range(), ['12,00', '22,00']);
+  assert.deepEqual(await range(), ['12,00', '30,00']);
   const { sound, wav } = await save();
   assert.equal(sound.name, 'partido');
-  assertCameFrom(wav, 12, 10);
+  assertCameFrom(wav, 12, 18);
 });
 
 test('al recortar audio 5.1 no se pierde el canal central, donde van los diálogos', async (t) => {
@@ -295,7 +359,7 @@ test('al recortar audio 5.1 no se pierde el canal central, donde van los diálog
 test('el tramo se puede escuchar antes de guardar, y cancelar no guarda nada', async (t) => {
   const { page, profile } = await openEditor(t, 30);
   await page.click('[data-preview]');
-  await page.waitForFunction(() => document.querySelector('[data-preview]').textContent === 'Cortar');
+  await page.waitForFunction(() => document.querySelector('[data-preview]').textContent === 'Detener');
   assert.equal(await page.locator('.wave-playhead').isVisible(), true);
   assert.equal(await page.locator('#sounds-meter').evaluate((n) => Number(n.style.getPropertyValue('--level'))), 0);
   await page.click('#trim-dialog [data-cancel]');

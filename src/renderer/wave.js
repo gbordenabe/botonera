@@ -3,6 +3,8 @@ import { $ } from './dialogs.js';
 
 const PEAKS_PER_SECOND = 200;
 const VIEW_SECONDS = 30;
+// Para ver entero un tramo más largo que lo anterior, que puede llegar a un minuto.
+const WIDE_VIEW_SECONDS = 75;
 const PREVIEW_ID = 'tramo';
 const TINY = 1e-6;
 
@@ -68,8 +70,8 @@ export function drag(event, onMove, onEnd) {
 
 /**
  * `mode` es quien dibuja encima: render() ubica sus marcas, jump(segundos) responde a la vista
- * general, showPreview(tramo) recibe lo que está sonando, o null, y follow(), si está, lleva la
- * vista a lo elegido.
+ * general, showPreview(tramo) recibe lo que está sonando, o null, y follow() acomoda la vista a lo
+ * elegido.
  */
 export function createWave({ dialog, engine, buffer, signal }) {
   const box = $('[data-wave]', dialog);
@@ -77,10 +79,10 @@ export function createWave({ dialog, engine, buffer, signal }) {
   const playhead = $('.wave-playhead', box);
   const color = getComputedStyle(document.documentElement).getPropertyValue('--texto');
   const { duration } = buffer;
-  const viewLength = Math.min(duration, VIEW_SECONDS);
   const peaks = computePeaks(buffer);
   let mode = null;
   let viewStart = 0;
+  let viewLength = Math.min(duration, VIEW_SECONDS);
   let preview = null;
 
   const percent = (value) => `${value * 100}%`;
@@ -92,6 +94,12 @@ export function createWave({ dialog, engine, buffer, signal }) {
     node.style.setProperty('--end', end);
   }
 
+  function showFrom(seconds) {
+    viewStart = Math.min(Math.max(seconds, 0), duration - viewLength);
+    drawWave();
+    mode.render();
+  }
+
   const wave = {
     duration,
 
@@ -99,7 +107,7 @@ export function createWave({ dialog, engine, buffer, signal }) {
       wave.stop();
       mode = next;
       mode.render();
-      mode.follow?.();
+      mode.follow();
     },
 
     draw() {
@@ -127,14 +135,19 @@ export function createWave({ dialog, engine, buffer, signal }) {
     markOverview: (start, end) => mark(overview, percent(start / duration), percent(end / duration)),
     markView: () => wave.markOverview(viewStart, viewStart + viewLength),
 
-    centerOn(seconds) {
-      viewStart = Math.min(Math.max(seconds - viewLength / 2, 0), duration - viewLength);
-      drawWave();
-      mode.render();
+    centerOn: (seconds) => showFrom(seconds - viewLength / 2),
+
+    /** Aleja la onda si un tramo de ese largo no entra, y la vuelve a acercar cuando ya no hace falta. */
+    zoomFor(seconds) {
+      const needed = Math.min(duration, seconds > VIEW_SECONDS + TINY ? WIDE_VIEW_SECONDS : VIEW_SECONDS);
+      if (needed === viewLength) return;
+      viewLength = needed;
+      showFrom(viewStart);
     },
 
     /** Mueve la vista solo si el tramo no se ve entero. */
     reveal({ start, end }) {
+      wave.zoomFor(end - start);
       if (start < viewStart - TINY || end > viewStart + viewLength + TINY) wave.centerOn((start + end) / 2);
     },
 

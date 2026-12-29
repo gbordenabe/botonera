@@ -6,6 +6,9 @@ export const MAX_KEPT_PARTS = 60;
 
 export const clampPart = (seconds) => Math.min(Math.max(seconds, MIN_PART_SECONDS), MAX_SECONDS);
 
+/** Duraciones para elegir con un clic: solo las que dividen el audio en más de una parte. */
+export const suggestedSizes = (duration) => [5, 10, 15, 20, 30, 60].filter((size) => size < duration);
+
 /**
  * Divide `duration` en partes de `size` segundos. `custom` tiene las que duran distinto, por
  * posición. La última es lo que sobra, y se marca con `leftover` si quedó más corta de lo pedido.
