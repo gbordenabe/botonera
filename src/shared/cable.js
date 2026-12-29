@@ -6,7 +6,8 @@ const GENERIC_IDS = new Set(['default', 'communications']);
 
 const CABLES = {
   win32: { name: 'VB-CABLE', url: 'https://vb-audio.com/Cable/', input: 'CABLE Input', output: 'CABLE Output' },
-  darwin: { name: 'BlackHole', url: 'https://existential.audio/blackhole/', input: 'BlackHole 2ch', output: 'BlackHole 2ch' },
+  // En su página, la descarga gratis está detrás de un Discord: la guía lleva directo al instalador.
+  darwin: { name: 'BlackHole', url: 'https://github.com/gbordenabe/botonera#instalar-blackhole', input: 'BlackHole 2ch', output: 'BlackHole 2ch' },
 };
 
 export const cableInfo = (platform) => CABLES[platform] ?? CABLES.win32;

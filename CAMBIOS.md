@@ -1,5 +1,10 @@
 # Cambios
 
+## 1.4.0
+
+- **Versión para Mac**, en prueba. Trae su propia guía y una forma de probarla y mandar un informe.
+- Si falta el permiso de micrófono, el aviso ya no le echa la culpa al cable.
+
 ## 1.3.1
 
 - **En cola**: los sonidos que toques suenan en orden, cada uno cuando termina el anterior. Cada sonido muestra su turno.

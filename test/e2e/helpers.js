@@ -48,8 +48,11 @@ export function newProfile(t, settings = {}) {
 
 export const savedState = (profile) => JSON.parse(fs.readFileSync(path.join(profile, 'botonera.json'), 'utf8'));
 
-/** Abre la app real. `init` corre en la página antes que la app, para simular dispositivos. */
-export async function launch(t, profile, { args = [], executablePath = process.env.BOTONERA_EXE, init } = {}) {
+/**
+ * Abre la app real. `init` corre en la página antes que la app, para simular dispositivos.
+ * `patience` son los ms que espera la ventana: en Mac no aparece hasta que se contesta el permiso.
+ */
+export async function launch(t, profile, { args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000 } = {}) {
   const app = await electron.launch({
     executablePath,
     args: [...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, ...args],
@@ -62,7 +65,7 @@ export async function launch(t, profile, { args = [], executablePath = process.e
     await app.close();
   };
   onEnd(t, close);
-  const page = await app.firstWindow();
+  const page = await app.firstWindow({ timeout: patience });
   // El mouse de verdad, si pasa por encima, suelta el botón que la prueba tiene apretado.
   await app.evaluate(({ BrowserWindow }) => {
     const [window] = BrowserWindow.getAllWindows();

@@ -6,7 +6,10 @@ test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
   const { app, page } = await launch(t, newProfile(t));
   const seen = await page.evaluate(async () => ({
     node: [typeof process, typeof require, typeof module],
-    camera: await navigator.mediaDevices.getUserMedia({ video: true }).then(() => 'permitida', (error) => error.name),
+    cameraPermission: (await navigator.permissions.query({ name: 'camera' })).state,
+    // Sin una cámara conectada, el pedido falla antes de llegar al permiso.
+    camera: await navigator.mediaDevices.getUserMedia({ video: true })
+      .then(() => 'permitida', (error) => error.name.replace('NotFoundError', 'NotAllowedError')),
     notifications: await Notification.requestPermission(),
     popup: window.open('https://example.com') === null,
     inline: await new Promise((resolve) => {
@@ -29,6 +32,7 @@ test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
   }));
   assert.deepEqual(seen, {
     node: ['undefined', 'undefined', 'undefined'],
+    cameraPermission: 'denied',
     camera: 'NotAllowedError',
     notifications: 'denied',
     popup: true,

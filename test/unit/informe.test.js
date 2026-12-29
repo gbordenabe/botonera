@@ -33,10 +33,24 @@ test('un nombre con barra no rompe la tabla, ni un error con comillas el bloque 
 });
 
 test('si no falló nada lo dice, y sin nadie presente no inventa respuestas', () => {
-  const text = buildReport({ ...DATA, person: [], tests: [DATA.tests[0], { ...DATA.tests[0], name: 'otra' }] });
+  const text = buildReport({ ...DATA, person: null, tests: [DATA.tests[0], { ...DATA.tests[0], name: 'otra' }] });
   assert.match(text, /2 pasaron, ninguna falló y ninguna se salteó/);
   assert.doesNotMatch(text, /## Fallas/);
   assert.match(text, /No había nadie/);
+});
+
+test('si había alguien pero no llegó a contestar, no dice que no había nadie', () => {
+  const text = buildReport({ ...DATA, person: [] });
+  assert.doesNotMatch(text, /No había nadie/);
+  assert.match(text, /No llegó a contestar/);
+});
+
+test('un informe a medio hacer lo dice arriba de todo, con lo que haya hasta ahí', () => {
+  const text = buildReport({ ...DATA, finished: false });
+  assert.ok(text.indexOf('Se cortó antes de terminar') < text.indexOf('1 pasó'));
+  assert.match(text, /Se cortó antes de terminar/);
+  assert.match(text, /### filtra/);
+  assert.doesNotMatch(buildReport({ ...DATA, finished: true }), /Se cortó/);
 });
 
 test('si las pruebas no llegaron a correr, no parece que pasó todo', () => {
@@ -46,5 +60,8 @@ test('si las pruebas no llegaron a correr, no parece que pasó todo', () => {
 test('no lleva el usuario de la computadora', () => {
   const person = { home: '/Users/juanperez', user: 'juanperez' };
   assert.equal(hidePerson('en /Users/juanperez/Desktop, de JuanPerez', person), 'en ~/Desktop, de (usuario)');
-  assert.equal(hidePerson('una casa', { home: '/Users/a', user: 'a' }), 'una casa', 'un usuario muy corto está en cualquier palabra');
+  const ana = { home: '/Users/ana', user: 'ana' };
+  assert.equal(hidePerson('la ventana de ana, en /Users/ana/x', ana), 'la ventana de (usuario), en ~/x', 'tachado adentro de una palabra, delata cuál es');
+  assert.equal(hidePerson('AirPods de Ana', ana), 'AirPods de (usuario)');
+  assert.equal(hidePerson('Peña y peñas', { home: '/Users/peña', user: 'peña' }), '(usuario) y peñas');
 });

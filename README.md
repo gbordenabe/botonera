@@ -2,9 +2,12 @@
 
 Mezcla sonidos con tu micrófono para que los escuchen en Discord u otro chat de voz.
 
-**[Descargar Botonera para Windows](https://github.com/gbordenabe/botonera/releases/latest/download/Botonera-Instalador.exe)** · [Qué trae cada versión](https://github.com/gbordenabe/botonera/releases)
+**[Descargar para Windows](https://github.com/gbordenabe/botonera/releases/latest/download/Botonera-Instalador.exe)** · **[Descargar para Mac](https://github.com/gbordenabe/botonera/releases/latest/download/Botonera-Mac.dmg)** (en prueba) · [Qué trae cada versión](https://github.com/gbordenabe/botonera/releases)
 
-Windows avisa que el instalador no es conocido, porque no está firmado: **Más información → Ejecutar de todas formas**. Para actualizar, instalá la versión nueva encima: tus sonidos quedan.
+- **Windows** avisa que el instalador no es conocido, porque no está firmado: **Más información → Ejecutar de todas formas**.
+- **Mac**: para instalarla y configurarla, seguí [En Mac](#en-mac).
+
+Para actualizar, instalá la versión nueva encima: tus sonidos quedan.
 
 ```
 Micrófono → filtro de ruido ─┐
@@ -14,14 +17,12 @@ Micrófono → filtro de ruido ─┐
 
 ## 1. Instalar el cable virtual (una sola vez)
 
-**Windows: VB-CABLE**, gratis, desde <https://vb-audio.com/Cable/>.
+Es **VB-CABLE**, gratis, desde <https://vb-audio.com/Cable/>.
 
 1. Descargá el zip y descomprimilo entero.
 2. Clic derecho en `VBCABLE_Setup_x64.exe` → **Ejecutar como administrador** → **Install Driver**.
 3. Reiniciá la computadora.
 4. Fijate en Configuración → Sistema → Sonido que la **salida** siga siendo tus auriculares. Si quedó en CABLE Input, cambiala: si no, tus amigos escuchan todo lo que suena en tu PC. La app también te avisa.
-
-**macOS: BlackHole 2ch**, desde <https://existential.audio/blackhole/>. El soporte para macOS está escrito, pero no se probó.
 
 ## 2. Configurar Discord
 
@@ -72,6 +73,54 @@ Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y
 - También sirve un `.zip` cualquiera con audios, como el que arma Drive al descargar una carpeta. Esos sonidos van al último tablero abierto.
 - Los audios de más de 10 segundos no se importan. Agregalos sueltos para recortarlos.
 
+## En Mac
+
+Sirve para Mac con chip Apple o Intel, con macOS 13 o superior. **Está en prueba**: si algo no anda, mandá [el informe](#probarla-y-mandar-un-informe).
+
+### Instalarla
+
+1. Abrí `Botonera-Mac.dmg` y arrastrá Botonera a Aplicaciones.
+2. Abrila. macOS va a decir que no pudo verificarla, porque no está firmada con una cuenta paga de Apple. Tocá **Listo**, no «Mover a la papelera».
+3. Andá a **Configuración del Sistema → Privacidad y seguridad**, bajá hasta Seguridad y tocá **Abrir igualmente** (o **Abrir de todos modos**). Pide tu contraseña. Es una sola vez por versión.
+4. Cuando pregunte por el **micrófono**, aceptá: sin eso no puede mandar nada. Si lo rechazaste, habilitala en Privacidad y seguridad → Micrófono y volvé a abrirla. Al actualizar puede preguntar de nuevo.
+
+### Instalar BlackHole
+
+Es el cable virtual, y se instala una sola vez.
+
+1. Descargá **[BlackHole 2ch](https://existential.audio/downloads/BlackHole2ch-0.7.1.pkg)** del sitio de su autor. Es gratis; si te sirve, podés donarle en [su página](https://existential.audio/blackhole/).
+2. Abrilo, instalalo y **reiniciá la Mac**.
+3. Fijate en Configuración del Sistema → Sonido que la **salida** siga siendo tus auriculares, no BlackHole.
+
+Si la app dice que el audio no llega por BlackHole, abrí Configuración de Audio MIDI, elegí BlackHole 2ch y subile el volumen al máximo.
+
+### Configurar Discord
+
+Igual que [en Windows](#2-configurar-discord), pero el **Micrófono** es **BlackHole 2ch**. El perfil de entrada también es **Studio**.
+
+### Qué cambia respecto de Windows
+
+- Los atajos llevan **Control** u **Option** en lugar de Ctrl y Alt. Algunas versiones de macOS no dejan usar Option solo: sumale Control.
+- Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**. Por ejemplo, Cortar todo es Control + Shift + fn + F9.
+- Para elegir varios sonidos es **Cmd + clic**.
+- Todo se guarda en `~/Library/Application Support/Botonera`. Para desinstalar la app, mandala a la papelera: esa carpeta queda.
+
+### Probarla y mandar un informe
+
+Revisa la app en tu Mac y deja `Botonera-informe.md` en el Escritorio. No instala nada y no toca tus sonidos.
+
+1. Hacé antes los pasos de arriba, y abrí Botonera al menos una vez.
+2. Cerrá Botonera y Discord con Cmd + Q. Las pruebas mandan sonidos por el cable: que no haya ninguna llamada abierta.
+3. Abrí la app **Terminal**, pegá esta línea y apretá Enter:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/gbordenabe/botonera/main/scripts/probar-en-mac.sh | bash
+   ```
+
+4. Si pregunta si la Terminal puede usar el micrófono o el Escritorio, aceptá.
+5. Contestá las preguntas del principio y leé algo en voz alta cuando te lo pida. Después corre sola entre 5 y 10 minutos, abriendo y cerrando ventanas: no uses la Mac hasta que termine.
+6. Mandale el archivo por privado a quien te pasó Botonera. Lleva el modelo de tu Mac y los nombres de tus dispositivos de audio, pero no tu usuario.
+
 ## Desarrollo
 
 Hace falta Node 22.12 o superior.
@@ -83,9 +132,11 @@ npm test           # pruebas de lógica
 npm run test:app   # pruebas sobre la app real; abre ventanas
 npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
 npm run dist       # genera el instalador en dist/
-npm run release    # prueba, genera el instalador y lo publica en GitHub con su etiqueta
+npm run release    # prueba, genera los instaladores y los publica en GitHub con su etiqueta
 ```
 
-Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.4.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
+Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.5.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
+
+La versión de Mac no se puede armar desde Windows: `npm run release` la pide a dos Mac de GitHub, uno con chip Apple y otro Intel (`.github/workflows/mac.yml`), que la instalan, le corren las pruebas y generan el informe. Son gratis en repos públicos, y corren solo cuando se publica. A veces no hay uno libre: alcanza con que la apruebe el otro.
 
 La letra es Barlow Semi Condensed, con licencia OFL (`src/renderer/fonts/LICENSE.txt`). El filtro de ruido es DeepFilterNet3, con licencia MIT; su origen y cómo actualizarlo están en `src/renderer/ruido/ORIGEN.md`. Los `.zip` se leen y escriben con yauzl y yazl, con licencia MIT.

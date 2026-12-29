@@ -29,7 +29,13 @@ function block(text) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
-export function buildReport({ version, date, computer, app, devices, person, tests }) {
+function answers(person) {
+  if (!person) return 'No había nadie para contestar.';
+  return person.length ? table(['Qué', 'Resultado'], person) : 'No llegó a contestar.';
+}
+
+/** `person` es null si no había nadie. `finished: false` es un informe a medio hacer. */
+export function buildReport({ version, date, computer, app, devices, person, tests, finished = true }) {
   const failures = tests.filter((item) => item.status === 'fail');
   const line = ({ file, name, status, ms, reason }) => {
     const detail = status === 'skip' ? reason || 'salteada' : `${(ms / 1000).toFixed(1)} s`;
@@ -37,11 +43,12 @@ export function buildReport({ version, date, computer, app, devices, person, tes
   };
   return [
     `# Botonera ${version} en Mac`,
+    ...(finished ? [] : ['**Se cortó antes de terminar.** Esto es lo que había hasta ahí.']),
     `${summary(tests)}\n\n${date}`,
     `## Esta Mac\n\n${table(['Dato', 'Valor'], computer)}`,
     `## Qué ve la app\n\n${table(['Dato', 'Valor'], app)}`,
     `### Dispositivos de audio\n\n${table(['Tipo', 'Nombre'], devices)}`,
-    `## Con alguien presente\n\n${person.length ? table(['Qué', 'Resultado'], person) : 'No había nadie para contestar.'}`,
+    `## Con alguien presente\n\n${answers(person)}`,
     ...(failures.length ? ['## Fallas'] : []),
     ...failures.map(({ name, file, error }) => `### ${name}\n\n\`${file}\`\n\n${block(error)}`),
     `## Todas las pruebas\n\n${tests.map(line).join('\n')}`,
@@ -52,5 +59,7 @@ export function buildReport({ version, date, computer, app, devices, person, tes
 export function hidePerson(text, { home, user }) {
   const clean = text.replaceAll(home, '~');
   if (user.length < 3) return clean;
-  return clean.replace(new RegExp(user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '(usuario)');
+  const name = user.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Solo la palabra entera: tachado adentro de otra, se adivina cuál es.
+  return clean.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, 'giu'), '(usuario)');
 }

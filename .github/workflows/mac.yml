@@ -54,10 +54,12 @@ jobs:
           sudo killall coreaudiod || true
           sleep 3
           system_profiler SPAudioDataType
+      # Igual que en la Terminal de cualquiera: por curl, con el bash de macOS y en español.
       - name: Correr las pruebas y armar el informe
         env:
-          BOTONERA_PRUEBAS: salida/Botonera-Pruebas-Mac.tar.gz
-        run: bash scripts/probar-en-mac.sh
+          BOTONERA_PRUEBAS: file://${{ github.workspace }}/salida/Botonera-Pruebas-Mac.tar.gz
+          LANG: es_AR.UTF-8
+        run: curl -fsSL "file://$PWD/scripts/probar-en-mac.sh" | /bin/bash
       - name: Mostrar el informe
         if: always()
         run: |

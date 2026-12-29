@@ -107,7 +107,9 @@ function simulate() {
     /** Graba lo que sale por el cable y devuelve su nivel medio en dB. */
     async listen(seconds) {
       // MediaRecorder no depende de este hilo: leer un analizador cada tanto daba niveles al azar.
-      const recorder = new MediaRecorder(taps.get(await airContext()).stream, { audioBitsPerSecond: 256000 });
+      const context = await airContext();
+      const since = context.currentTime;
+      const recorder = new MediaRecorder(taps.get(context).stream, { audioBitsPerSecond: 256000 });
       const stopped = new Promise((resolve) => {
         recorder.ondataavailable = ({ data }) => resolve(data);
       });
@@ -115,7 +117,13 @@ function simulate() {
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
       recorder.stop();
       const bytes = await (await stopped).arrayBuffer();
-      const samples = (await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes)).getChannelData(0);
+      const size = bytes.byteLength;
+      const recorded = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(bytes).catch(async (error) => {
+        const same = await airContext() === context;
+        throw new Error(`No se grabó bien (${size} bytes). El audio avanzó ${(context.currentTime - since).toFixed(2)} s `
+          + `de ${seconds}, está ${context.state} y ${same ? 'es el mismo' : 'la app lo rearmó'}. ${error.message}`);
+      });
+      const samples = recorded.getChannelData(0);
       return 10 * Math.log10(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length + 1e-12);
     },
   };
