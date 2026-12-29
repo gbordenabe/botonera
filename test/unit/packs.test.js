@@ -8,9 +8,15 @@ import yazl from 'yazl';
 import { openPack, writePack } from '../../src/main/packs.js';
 import { MAX_STORED_BYTES } from '../../src/shared/limits.js';
 
+const opened = [];
+
 function tempDir(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'botonera-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => {
+    // Windows no borra una carpeta con un archivo abierto adentro.
+    for (const pack of opened.splice(0)) pack.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
   return dir;
 }
 
@@ -25,9 +31,10 @@ async function zip(dir, entries, patch = (bytes) => bytes) {
   return file;
 }
 
+/** Se cierra al terminar la prueba, antes de borrar su carpeta. */
 async function open(t, file) {
   const pack = await openPack(file);
-  t.after(() => pack.close());
+  opened.push(pack);
   return pack;
 }
 

@@ -24,20 +24,44 @@ jobs:
       - run: npm test
       - name: Armar la app
         run: npm run dist -- --mac --publish never
+      - name: Instalarla desde el .dmg, como cualquiera
+        run: |
+          hdiutil attach dist/Botonera-Mac-*.dmg -nobrowse -mountpoint /tmp/botonera
+          ls -la /tmp/botonera
+          cp -R /tmp/botonera/Botonera.app /Applications/
+          hdiutil detach /tmp/botonera
       - name: Revisar la firma y que sirva para Intel y Apple
         run: |
-          app=dist/mac-universal/Botonera.app
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -dv "$app"
-          lipo -archs "$app/Contents/MacOS/Botonera"
-          ls -l dist/*.dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/Botonera.app
+          codesign -dv /Applications/Botonera.app
+          lipo /Applications/Botonera.app/Contents/MacOS/Botonera -verify_arch x86_64 arm64
+      - name: Juntar las pruebas que baja quien la prueba en su Mac
+        run: |
+          mkdir salida
+          tar -czf salida/Botonera-Pruebas-Mac.tar.gz package.json src test \
+            node_modules/playwright-core node_modules/yauzl node_modules/pend node_modules/yazl node_modules/buffer-crc32
+          cp dist/Botonera-Mac-*.dmg salida/Botonera-Mac.dmg
+          ls -l salida
       - name: Instalar el cable virtual
         run: |
           brew install --cask blackhole-2ch
           sudo killall coreaudiod || true
           sleep 3
           system_profiler SPAudioDataType
-      - name: Pruebas sobre la app armada
+      - name: Correr las pruebas y armar el informe
         env:
-          BOTONERA_EXE: ${{ github.workspace }}/dist/mac-universal/Botonera.app/Contents/MacOS/Botonera
-        run: npm run test:app
+          BOTONERA_PRUEBAS: salida/Botonera-Pruebas-Mac.tar.gz
+        run: bash scripts/probar-en-mac.sh
+      - name: Mostrar el informe
+        if: always()
+        run: |
+          cp ~/Desktop/Botonera-informe.md salida/
+          cat ~/Desktop/Botonera-informe.md
+      # Se guarda un día por si falla la descarga: release.js lo borra apenas lo baja.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mac
+          path: salida/
+          retention-days: 1
+          compression-level: 0
