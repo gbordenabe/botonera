@@ -391,11 +391,13 @@ export class AudioEngine extends EventTarget {
     const outputs = onlyMonitor ? [start(this.#monitor)] : [start(this.#monitor), start(this.#air)];
     const voice = { outputs, onlyMonitor, duration, startedAt: performance.now() };
     this.#voices.set(id, voice);
-    outputs.at(-1).source.addEventListener('ended', () => {
+    const finish = () => {
       if (this.#voices.get(id) !== voice) return;
       this.#voices.delete(id);
       this.#announceVoices();
-    });
+    };
+    // Vale la primera que termina: sin cable, la salida muda puede atrasar respecto de lo que se escucha.
+    outputs.forEach(({ source }) => source.addEventListener('ended', finish));
     this.#announceVoices();
   }
 

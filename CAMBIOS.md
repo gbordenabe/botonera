@@ -1,9 +1,10 @@
 # Cambios
 
-## 1.3.0
+## 1.3.1
 
 - **En cola**: los sonidos que toques suenan en orden, cada uno cuando termina el anterior. Cada sonido muestra su turno.
 - **Cortar todo** también vacía la cola.
+- Con la salida al cable apagada, un sonido podía seguir marcado como sonando después de terminar, y la cola esperaba de más.
 
 ## 1.2.0
 

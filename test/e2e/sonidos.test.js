@@ -103,6 +103,28 @@ const playingNames = (page) => page.locator('.pad.playing .pad-name').allTextCon
 const waitPlaying = (page, name) => page.waitForFunction(
   (expected) => [...document.querySelectorAll('.pad.playing .pad-name')].map((node) => node.textContent).join() === expected, name,
 );
+
+test('sin cable, un sonido termina cuando se deja de escuchar, aunque la salida muda vaya más lenta', async (t) => {
+  const { page } = await launch(t, newProfile(t), {
+    // Según cómo esté la computadora, el reloj de la salida muda atrasa. Acá, siempre a la mitad.
+    init: () => {
+      const { start } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function slow(...args) {
+        if (typeof this.context.sinkId === 'object') this.playbackRate.value = 0.5;
+        return start.apply(this, args);
+      };
+    },
+  });
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  await page.click('#queue');
+  await pad(page, 'bocina').locator('.pad-key').click();
+  await pad(page, 'risas').locator('.pad-key').click();
+  await page.waitForTimeout(2400);
+  assert.deepEqual(await playingNames(page), ['risas']);
+  await page.waitForTimeout(2200);
+  assert.deepEqual(await playingNames(page), []);
+});
+
 const turns = (page) => page.locator('.pad').evaluateAll((pads) => Object.fromEntries(pads
   .filter((node) => !node.querySelector('.pad-turn').hidden)
   .map((node) => [node.querySelector('.pad-name').textContent, node.querySelector('.pad-turn').textContent])));
