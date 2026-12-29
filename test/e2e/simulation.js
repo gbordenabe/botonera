@@ -124,6 +124,9 @@ function simulate() {
     // Hace de cable la salida digital, que no tiene parlantes: el micrófono no se escucha en la pieza.
     const real = (await enumerate())
       .map(({ kind, deviceId, label: name }) => ({ kind, deviceId, label: name }))
+      // Si el cable real quedó por defecto en esta computadora, las pruebas no se tienen que enterar.
+      .map((device) => (['default', 'communications'].includes(device.deviceId)
+        ? { ...device, label: device.label.replace(/ - .*VB-Audio.*/i, ' - Dispositivo común') } : device))
       .filter((device) => !/VB-Audio/i.test(device.label));
     const list = real
       .map((device) => (/Digital Output/i.test(device.label) ? { ...device, label } : device))
