@@ -94,6 +94,6 @@ export const meter = (page, id) => page.locator(id).evaluate((node) => Number(no
 export const sampleAt = (frame) => 0.5 * Math.sin((2 * Math.PI * (200 + Math.floor(frame / 48000) * 25) * frame) / 48000);
 
 export function writeLongWav(file, seconds) {
-  const samples = Float32Array.from({ length: seconds * 48000 }, (_, frame) => sampleAt(frame));
+  const samples = Float32Array.from({ length: Math.round(seconds * 48000) },(_, frame) => sampleAt(frame));
   fs.writeFileSync(file, new Uint8Array(encodeWav([samples, samples], 48000)));
 }

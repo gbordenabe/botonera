@@ -3,9 +3,9 @@ import { COLORS } from '../shared/limits.js';
 import { AudioEngine } from './audio-engine.js';
 import { DeviceManager } from './devices.js';
 import { $, askName, confirmAction, mountShortcutField, openDialog, toast } from './dialogs.js';
-import { prepareSound } from './importer.js';
+import { chooseRanges } from './editor.js';
+import { prepareSounds } from './importer.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
-import { chooseRange } from './trimmer.js';
 
 const api = window.botonera;
 const { notice, cable: cableInfo, ...initial } = await api.getState();
@@ -223,11 +223,11 @@ function addFiles(files) {
     button.textContent = 'Cargando…';
     for (const file of files) {
       try {
-        const sound = await prepareSound(file, {
+        const sounds = prepareSounds(file, {
           decode: (bytes) => engine.decode(bytes),
-          chooseRange: (buffer, name) => chooseRange(engine, buffer, name),
+          chooseRanges: (buffer, name) => chooseRanges(engine, buffer, name),
         });
-        if (sound) update(await api.addSound(boardId, sound));
+        for await (const sound of sounds) update(await api.addSound(boardId, sound));
       } catch (error) {
         toast(`«${file.name}»: ${error.message}`, 'error');
       }

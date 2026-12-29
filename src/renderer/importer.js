@@ -55,10 +55,11 @@ export async function sliceToWav(buffer, start = 0, end = buffer.duration) {
 }
 
 /**
- * Prepara un archivo para guardarlo. `chooseRange(buffer, name)` abre el editor si dura más de
- * lo permitido y devuelve { name, start, end }, o null si se cancela.
+ * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria.
+ * Si dura más de lo permitido, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos
+ * elegidos, cada uno { name, start, end }.
  */
-export async function prepareSound(file, { decode, chooseRange }) {
+export async function* prepareSounds(file, { decode, chooseRanges }) {
   const { name, ext } = splitName(file.name);
   if (!EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Pesa más de 200 MB. Cortalo antes de agregarlo.');
@@ -74,12 +75,14 @@ export async function prepareSound(file, { decode, chooseRange }) {
   if (buffer.length === 0) throw new Error('El archivo no tiene audio.');
 
   if (buffer.duration > MAX_SECONDS) {
-    const range = await chooseRange(buffer, name);
-    return range && { name: range.name, ...await sliceToWav(buffer, range.start, range.end) };
+    for (const range of await chooseRanges(buffer, name)) {
+      yield { name: range.name, ...await sliceToWav(buffer, range.start, range.end) };
+    }
+    return;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const format = detectFormat(bytes);
   // Si el contenido no se reconoce o pesa demasiado, se guarda lo decodificado.
-  if (!format || bytes.byteLength > MAX_STORED_BYTES) return { name, ...await sliceToWav(buffer) };
-  return { name, ext: format, duration: buffer.duration, bytes };
+  if (!format || bytes.byteLength > MAX_STORED_BYTES) yield { name, ...await sliceToWav(buffer) };
+  else yield { name, ext: format, duration: buffer.duration, bytes };
 }

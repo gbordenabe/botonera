@@ -34,7 +34,7 @@
         <div class="empty" id="empty" hidden>
           <p><strong>Este tablero está vacío.</strong></p>
           <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
-          <p>Cada sonido dura hasta 10 segundos. Si el archivo es más largo, elegís qué tramo usar.</p>
+          <p>Cada sonido dura hasta 10 segundos. Si el archivo es más largo, elegís un tramo o lo dividís en partes.</p>
         </div>
       </main>
     </div>
@@ -117,7 +117,14 @@
 
     <dialog id="trim-dialog" class="wide">
       <form method="dialog">
-        <h2>Elegí el tramo</h2>
+        <div class="trim-head">
+          <h2>Recortar audio</h2>
+          <fieldset class="switch">
+            <legend>Cómo recortar</legend>
+            <label class="inline"><input type="radio" name="mode" value="range" checked>Un tramo</label>
+            <label class="inline"><input type="radio" name="mode" value="parts">Varias partes</label>
+          </fieldset>
+        </div>
         <p class="hint" data-intro></p>
         <div class="overview" data-overview>
           <canvas></canvas>
@@ -125,23 +132,44 @@
         </div>
         <div class="wave" data-wave>
           <canvas></canvas>
-          <div class="wave-selection" data-drag="whole"></div>
-          <div class="wave-handle" data-drag="start" role="slider" tabindex="0" aria-label="Inicio del tramo"></div>
-          <div class="wave-handle" data-drag="end" role="slider" tabindex="0" aria-label="Fin del tramo"></div>
+          <div class="wave-selection" data-only="range" data-drag="whole"></div>
+          <div class="wave-handle" data-only="range" data-drag="start" role="slider" tabindex="0" aria-label="Inicio del tramo"></div>
+          <div class="wave-handle" data-only="range" data-drag="end" role="slider" tabindex="0" aria-label="Fin del tramo"></div>
+          <div data-only="parts" data-parts aria-hidden="true"></div>
           <div class="wave-playhead" hidden></div>
         </div>
-        <div class="trim-fields">
+        <div class="trim-fields" data-only="range">
           <label>Inicio <input name="start" type="text" inputmode="decimal" autocomplete="off"></label>
           <label>Fin <input name="end" type="text" inputmode="decimal" autocomplete="off"></label>
           <p class="trim-length" data-length></p>
           <button type="button" data-preview>Escuchar tramo solo yo</button>
         </div>
-        <label>Nombre <input name="name" type="text" maxlength="60" required autocomplete="off"></label>
-        <div class="dialog-actions">
+        <div class="parts-bar" data-only="parts">
+          <label class="inline">Cada parte dura <input name="size" type="text" inputmode="decimal" autocomplete="off"> s</label>
+          <button type="button" data-size="5">5 s</button>
+          <button type="button" data-size="10">10 s</button>
+          <p class="hint" data-summary aria-live="polite"></p>
+          <button class="quiet" type="button" data-all>Destildar todas</button>
+        </div>
+        <ol class="parts" data-only="parts" data-part-list></ol>
+        <div class="trim-foot">
+          <label class="inline">Nombre<input name="name" type="text" maxlength="60" required autocomplete="off"></label>
           <button type="button" data-cancel>Cancelar</button>
           <button class="primary" value="ok">Guardar sonido</button>
         </div>
       </form>
     </dialog>
+
+    <template id="part-row">
+      <li class="part">
+        <label class="inline"><input type="checkbox"><strong data-number></strong></label>
+        <span class="part-range" data-range></span>
+        <label class="inline">Dura <input type="text" inputmode="decimal" autocomplete="off"> s</label>
+        <button type="button"></button>
+      </li>
+    </template>
+    <template id="part-segment">
+      <div class="wave-part"><span></span><div class="wave-edge"></div></div>
+    </template>
   </body>
 </html>
