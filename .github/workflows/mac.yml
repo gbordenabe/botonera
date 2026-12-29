@@ -1,17 +1,23 @@
 # Arma y prueba Botonera en un Mac, porque desde Windows no se puede.
 # Corre solo cuando lo pide scripts/release.js: no agregar push ni pull_request.
-# Usa la máquina estándar, gratis en repos públicos. Las que terminan en -large o -xlarge se cobran.
+# Usa máquinas estándar, gratis en repos públicos. Las que terminan en -large o -xlarge se cobran.
 name: Mac
 
 on:
   workflow_dispatch:
+    inputs:
+      mac:
+        description: Chip Apple (macos-26) o Intel. A veces GitHub no tiene libres de alguno.
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 
 permissions:
   contents: read
 
 jobs:
   mac:
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
