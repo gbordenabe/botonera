@@ -184,7 +184,12 @@ test('en la ventana mínima entra todo, y lo que se puede hacer con lo elegido q
     (nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.className || node.id),
   );
   assert.deepEqual(await cut('#board-name, #board-head, .pad-actions'), []);
+  await page.evaluate(() => {
+    document.querySelector('#import-packs').textContent = 'Importando 1280 de 3000';
+  });
+  assert.deepEqual(await cut('.boards'), []);
   await button(page, 'Seleccionar').click();
+  await button(page, 'Elegir todos').click();
   assert.deepEqual(await cut('#selection-bar, #selection-bar button'), []);
   await page.evaluate(() => document.querySelector('#board').scrollTo(0, 9999));
   assert.ok(await page.evaluate(() => document.querySelector('#board').scrollTop) > 20, 'tiene que haber algo para bajar');

@@ -30,6 +30,16 @@ async function zip(file, entries) {
   return file;
 }
 
+/** Un mp3 de 9 s sin nada que diga cuánto dura: arranca liviano, y por eso parece que dura más de un minuto. */
+function variableMp3() {
+  const frame = (index, kbps) => {
+    const bytes = Buffer.alloc(Math.floor((144000 * kbps) / 48000));
+    bytes.set([0xff, 0xfb, (index << 4) | 0x04, 0xc0]);
+    return bytes;
+  };
+  return Buffer.concat([...Array(80).fill(frame(1, 32)), ...Array(300).fill(frame(14, 320))]);
+}
+
 const lastToast = (page, text) => page.waitForFunction(
   (expected) => [...document.querySelectorAll('.toast')].some((item) => item.textContent.includes(expected)), text, { timeout: 20000 },
 );
@@ -99,6 +109,83 @@ test('exportar lo elegido lleva solo eso, y cancelar no hace nada ni pierde lo e
   assert.deepEqual(savedState(other).boards[0].sounds.map((sound) => sound.name), ['bocina', 'grillo']);
 });
 
+test('mientras exporta se puede seguir eligiendo, y un doble clic no exporta dos veces', async (t) => {
+  const dir = tempDir(t);
+  const { app, page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
+  await app.evaluate(({ dialog }, filePath) => {
+    global.asked = 0;
+    dialog.showSaveDialog = async () => {
+      global.asked += 1;
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      return { canceled: false, filePath };
+    };
+  }, path.join(dir, 'uno.zip'));
+  await pad(page, 'bocina').locator('.pad-key').click({ modifiers: ['Control'] });
+  await page.evaluate(() => {
+    const exportButton = document.querySelector('[data-bulk=export]');
+    exportButton.click();
+    exportButton.click();
+  });
+  assert.equal(await page.isDisabled('[data-bulk=remove]'), true);
+  await pad(page, 'risas').locator('.pad-key').click();
+  await lastToast(page, 'Guardé 1 sonido en «uno.zip»');
+  assert.equal(await app.evaluate(() => global.asked), 1);
+  assert.equal(await page.textContent('#selection-count'), '2 elegidos', 'lo que se eligió después sigue elegido');
+  assert.equal(await page.isDisabled('[data-bulk=remove]'), false);
+});
+
+test('mientras importa se puede seguir usando la app: no se mueve la lista ni se pierden clics', async (t) => {
+  const dir = tempDir(t);
+  const { app, page } = await launch(t, newProfile(t), {
+    init: () => {
+      const { decodeAudioData } = BaseAudioContext.prototype;
+      BaseAudioContext.prototype.decodeAudioData = async function slow(bytes) {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        return decodeAudioData.call(this, bytes);
+      };
+    },
+  });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(820, 600));
+  await newBoard(page, 'Otro');
+  await addFiles(page, [fixture('risas.mp3'), fixture('bocina.wav'), fixture('gol.m4a'), fixture('grillo.ogg')]);
+  const entries = {};
+  for (let index = 0; index < 18; index += 1) {
+    writeLongWav(path.join(dir, 'a.wav'), 0.5 + index / 100);
+    entries[`${index}.wav`] = fs.readFileSync(path.join(dir, 'a.wav'));
+  }
+  const file = await zip(path.join(dir, 'muchos.zip'), entries);
+  await page.setInputFiles('#pack-input', [file]);
+  await page.waitForFunction(() => /^Importando 2 de 18$/.test(document.querySelector('#import-packs').textContent));
+  assert.equal(await page.isDisabled('#delete-board'), true);
+  assert.equal(await page.isDisabled('#rename-board'), true);
+
+  // Se toca el primero, que queda con el foco, y se baja a buscar otro.
+  await pad(page, 'risas').locator('.pad-key').click();
+  const pads = await page.locator('.pad').count();
+  const top = await page.evaluate(() => {
+    const board = document.querySelector('#board');
+    board.scrollTo(0, 150);
+    return board.scrollTop;
+  });
+  assert.ok(top > 100, String(top));
+  await page.waitForFunction((before) => document.querySelectorAll('.pad').length > before, pads);
+  assert.ok(await page.evaluate(() => document.querySelector('#board').scrollTop) >= top);
+
+  // Apretar y soltar despacio, con un redibujo de por medio.
+  await page.click('#stop-all');
+  await page.evaluate(() => document.querySelector('#board').scrollTo(0, 0));
+  const { x, y } = await pad(page, 'bocina').locator('.pad-key').boundingBox();
+  await page.mouse.move(x + 20, y + 20);
+  await page.mouse.down();
+  await page.waitForTimeout(1300);
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('.pad.playing .pad-name')?.textContent === 'bocina', null, { timeout: 1500 });
+  await lastToast(page, 'Agregué 18 sonidos.');
+  await waitForPads(page, 22);
+  assert.equal(await page.isDisabled('#delete-board'), false);
+});
+
 test('un .zip cualquiera: agrega lo que sirve y cuenta repetidos, largos y dañados', async (t) => {
   const dir = tempDir(t);
   const profile = newProfile(t);
@@ -113,13 +200,14 @@ test('un .zip cualquiera: agrega lo que sirve y cuenta repetidos, largos y daña
     'Audios/la misma bocina.wav': read(fixture('bocina.wav')),
     'Audios/largo.wav': read(path.join(dir, 'largo.wav')),
     'Audios/justo.wav': read(path.join(dir, 'justo.wav')),
+    'Audios/variable.mp3': variableMp3(),
     'Audios/roto.mp3': Buffer.from('esto no es un audio'),
     'Audios/leeme.txt': Buffer.from('hola'),
   });
   await importZip(page, [file],
-    'Agregué 2 sonidos. 1 ya lo tenías. 1 dura más de 10 segundos: agregalo suelto para recortarlo. 1 no se pudo leer.');
+    'Agregué 3 sonidos. 1 ya lo tenías. 1 dura más de 10 segundos: agregalo suelto para recortarlo. 1 no se pudo leer.');
   assert.deepEqual(savedState(profile).boards.map((board) => board.sounds.map((sound) => sound.name)),
-    [['bocina'], ['Qué golazo, Ñoño', 'justo']]);
+    [['bocina'], ['Qué golazo, Ñoño', 'justo', 'variable']]);
   assert.equal(await page.locator('dialog[open]').count(), 0, 'no abre el editor');
   assert.equal(await button(page, 'Importar').isEnabled(), true);
 

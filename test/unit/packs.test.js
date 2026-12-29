@@ -69,6 +69,9 @@ test('al exportar, un audio que falta no frena al resto, y si falla no pisa el a
   assert.equal((await open(t, file)).sounds.length, 1);
   await assert.rejects(writePack(path.join(dir, 'otro.zip'), [gone]), /falta el audio/);
   await assert.rejects(writePack(path.join(dir, 'no-existe', 'x.zip'), [good]), /No pude guardar/);
+  const access = t.mock.method(fs.promises, 'access', async () => {});
+  await assert.rejects(writePack(path.join(dir, 'otro.zip'), [good, gone]), /Se borró un sonido/);
+  access.mock.restore();
   fs.mkdirSync(path.join(dir, 'ocupado.zip'));
   await assert.rejects(writePack(path.join(dir, 'ocupado.zip'), [good]), /No pude guardar/);
   assert.deepEqual(fs.readdirSync(dir).filter((name) => name.endsWith('.tmp')), []);
@@ -110,6 +113,22 @@ test('los datos raros de adentro se corrigen o se ignoran', async (t) => {
   for (const json of ['{', 'null', '[]', '{"sounds": 5}']) {
     assert.equal((await open(t, await zip(dir, { ...audio, 'botonera.json': json }))).sounds.length, 2, json);
   }
+});
+
+test('los nombres con acentos del Explorador de Windows se leen bien', async (t) => {
+  const file = await zip(tempDir(t), {
+    'botonera.json': JSON.stringify({ sounds: [{ file: 'Xltimos/Yrbitro.wav', name: 'Árbitro', board: 'Últimos' }] }).replace('Xltimos/Yrbitro', 'Últimos/Árbitro'),
+    'Xltimos/Yrbitro.wav': 'RIFF', 'Wndice Zpera.wav': 'RIFF',
+  }, (bytes) => {
+    // Como los escribe el Explorador: en cp850 y sin la marca de UTF-8.
+    const text = bytes.toString('latin1').replaceAll('Xltimos/Yrbitro', '\xe9ltimos/\xb5rbitro').replaceAll('Wndice Zpera', '\xd6ndice \xe0pera');
+    const patched = Buffer.from(text, 'latin1');
+    const header = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+    for (let at = patched.indexOf(header); at !== -1; at = patched.indexOf(header, at + 1)) patched.writeUInt16LE(0, at + 8);
+    return patched;
+  });
+  assert.deepEqual((await open(t, file)).sounds.map(({ name, board }) => [name, board]),
+    [['Árbitro', 'Últimos'], ['Índice Ópera', null]]);
 });
 
 test('una ruta que intenta salir de la carpeta queda en un nombre común', async (t) => {

@@ -57,6 +57,9 @@ export async function writePack(file, sounds) {
     await fs.promises.rename(temporary, file);
   } catch (error) {
     await fs.promises.rm(temporary, { force: true }).catch(() => {});
+    if (error.code === 'ENOENT' && sounds.some((sound) => sound.path === error.path)) {
+      throw new Error('Se borró un sonido mientras lo exportaba. Volvé a exportar.', { cause: error });
+    }
     throw new Error('No pude guardar el .zip. Fijate que haya espacio en el disco y que otro programa no lo tenga abierto.', { cause: error });
   }
   const { size } = await fs.promises.stat(file);
@@ -71,13 +74,22 @@ async function readEntry(archive, entry, limit) {
   return bytes;
 }
 
+// El Explorador de Windows en español escribe los nombres en cp850, y el formato manda leerlos en cp437.
+// Coinciden en todo lo que se usa en castellano menos en estas cuatro.
+const FROM_CP850 = { '╡': 'Á', '╓': 'Í', α: 'Ó', Θ: 'Ú' };
+const UTF8_FLAG = 0x800;
+const UNICODE_PATH_FIELD = 0x7075;
+
+/** Es solo una etiqueta: nunca se usa como ruta en el disco. */
+function pathOf({ generalPurposeBitFlag, fileNameRaw, extraFields }) {
+  const path = yauzl.getFileNameLowLevel(generalPurposeBitFlag, fileNameRaw, extraFields, false);
+  const isUnicode = generalPurposeBitFlag & UTF8_FLAG || extraFields.some(({ id }) => id === UNICODE_PATH_FIELD);
+  return isUnicode ? path : path.replace(/[╡╓αΘ]/g, (char) => FROM_CP850[char]);
+}
+
 async function listFiles(archive) {
   const files = [];
-  for await (const entry of archive.eachEntry()) {
-    // Es solo una etiqueta: nunca se usa como ruta en el disco.
-    const path = yauzl.getFileNameLowLevel(entry.generalPurposeBitFlag, entry.fileNameRaw, entry.extraFields, false);
-    files.push({ path, entry });
-  }
+  for await (const entry of archive.eachEntry()) files.push({ path: pathOf(entry), entry });
   return files;
 }
 

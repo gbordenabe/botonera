@@ -247,6 +247,26 @@ test('para exportar entrega todo menos lo archivado, o justo lo elegido', (t) =>
   assert.deepEqual(store.soundsToExport([two.id]).map((sound) => sound.name), ['dos']);
 });
 
+test('un audio que otro programa tiene tomado no frena el borrado del resto', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const { id } = store.createBoard('A');
+  const sounds = ['uno', 'dos', 'tres', 'cuatro'].map((name) => store.addSound(id, { ...wav, name }));
+  const audios = () => fs.readdirSync(path.join(dir, 'audio'));
+  const real = fs.rmSync;
+  const remove = t.mock.method(fs, 'rmSync', (file, options) => {
+    if (file.endsWith(sounds[0].file) || file.endsWith(sounds[2].file)) throw Object.assign(new Error('EPERM'), { code: 'EPERM' });
+    return real(file, options);
+  });
+  store.deleteSounds([sounds[0].id, sounds[1].id]);
+  assert.deepEqual(store.state.boards.at(-1).sounds.map((sound) => sound.name), ['tres', 'cuatro']);
+  assert.ok(!audios().includes(sounds[1].file));
+  store.deleteBoard(id);
+  assert.equal(store.state.boards.length, 1);
+  assert.deepEqual(audios().sort(), [sounds[0].file, sounds[2].file].sort());
+  remove.mock.restore();
+});
+
 test('la pestaña abierta se recuerda, y Archivados se cierra sola al quedar vacía', (t) => {
   const dir = tempDir(t);
   const store = openStore(dir);

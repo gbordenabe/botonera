@@ -3,6 +3,8 @@ import { detectFormat } from '../shared/signature.js';
 import { encodeWav } from './wav.js';
 
 const READABLE = EXTENSIONS.join(', ');
+// Un mp3 de 10 s en la mejor calidad pesa 400 KB.
+const SMALL_BYTES = 500 * 1000;
 
 function splitName(fileName) {
   const dot = fileName.lastIndexOf('.');
@@ -66,8 +68,8 @@ export async function* prepareSounds(file, { decode, chooseRanges }) {
   if (!EXTENSIONS.includes(ext)) throw new Error(`El formato no sirve. Usá ${READABLE}.`);
   if (file.size > MAX_IMPORT_BYTES) throw new Error('Pesa más de 200 MB. Cortalo antes de agregarlo.');
   const seconds = await probeDuration(file);
-  // El encabezado puede ser impreciso: solo ahorra decodificar lo que se pasa por mucho.
-  if (!chooseRanges && seconds > 3 * MAX_SECONDS) throw new TooLongError();
+  // Ahorra decodificar lo que seguro se pasa. En un archivo chico no alcanza: hay mp3 que estiman muy mal.
+  if (!chooseRanges && seconds > 3 * MAX_SECONDS && file.size > SMALL_BYTES) throw new TooLongError();
   if (seconds > MAX_IMPORT_SECONDS) throw new Error('Dura más de 20 minutos. Cortalo antes de agregarlo.');
 
   let buffer;

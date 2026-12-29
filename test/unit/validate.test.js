@@ -14,6 +14,8 @@ test('ids: solo UUID, nunca rutas', () => {
 test('nombres: recorta espacios, saca saltos y limita el largo', () => {
   assert.equal(asName('  Gol\n del  Diego '), 'Gol del Diego');
   assert.equal(asName('a'.repeat(200)).length, 60);
+  assert.equal(asName(`${'a'.repeat(59)}🎉🎉`), 'a'.repeat(59), 'no deja un emoji cortado por la mitad');
+  assert.equal(asName('Gol 🎉'), 'Gol 🎉');
   for (const bad of ['', '   ', null, 3]) assert.throws(() => asName(bad));
 });
 

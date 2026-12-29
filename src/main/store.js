@@ -110,7 +110,13 @@ export function openStore(dir) {
   }
 
   const audioPath = (sound) => path.join(audioDir, sound.file);
-  const removeAudio = (sound) => fs.rmSync(audioPath(sound), { force: true, maxRetries: 3 });
+  function removeAudio(sound) {
+    try {
+      fs.rmSync(audioPath(sound), { force: true, maxRetries: 3 });
+    } catch {
+      // Lo tiene tomado otro programa. El sonido ya no está: el archivo queda suelto y no frena al resto.
+    }
+  }
 
   /** Guarda el audio y suma el sonido al tablero que devuelva `target`. Si falla no queda el audio suelto. */
   function storeSound({ name, ext, duration, bytes, color = null, volume = 1 }, target) {

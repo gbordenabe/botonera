@@ -92,7 +92,17 @@ function createWindow() {
   window.on('closed', () => {
     window = null;
   });
-  window.loadURL(`${ORIGIN}/renderer/index.html`);
+  const open = () => window.loadURL(`${ORIGIN}/renderer/index.html`);
+  // Si la interfaz se cae, con ella se corta la voz: se abre de nuevo sola. Si se cae seguido, no insiste.
+  let crashes = 0;
+  window.webContents.on('render-process-gone', () => {
+    crashes += 1;
+    setTimeout(() => {
+      crashes -= 1;
+    }, 60_000);
+    if (window && crashes <= 3) open();
+  });
+  open();
 }
 
 async function start() {

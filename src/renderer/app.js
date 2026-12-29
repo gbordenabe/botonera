@@ -31,7 +31,7 @@ function update(next) {
   state = { ...next, settings: { ...state.settings, stopShortcut } };
   const focused = document.activeElement?.dataset.key;
   render();
-  if (focused) $(`[data-key="${focused}"]`)?.focus();
+  if (focused) $(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
 }
 
 async function run(action) {
@@ -209,6 +209,7 @@ async function playSound(id, onlyMonitor = false) {
 }
 
 let importing = Promise.resolve();
+let importingPacks = false;
 
 function addFiles(files) {
   const boardId = state.activeBoardId;
@@ -253,8 +254,19 @@ function receiveFiles(files) {
   const zips = files.filter(isPack);
   const audios = files.filter((file) => !isPack(file));
   const boardId = state.activeBoardId;
-  if (zips.length) importing = importing.then(() => packs.importPacks(zips, boardId)).catch(fail);
+  if (zips.length) importing = importing.then(() => importPacks(zips, boardId)).catch(fail);
   if (audios.length) addFiles(audios);
+}
+
+async function importPacks(files, boardId) {
+  importingPacks = true;
+  renderBoardActions();
+  try {
+    await packs.importPacks(files, boardId);
+  } finally {
+    importingPacks = false;
+    renderBoardActions();
+  }
 }
 
 async function removeSounds(ids) {
@@ -378,7 +390,13 @@ function renderBoards() {
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
   for (const id of ['#rename-board', '#delete-board', '#add-sounds']) $(id).hidden = !onBoard;
-  $('#delete-board').disabled = state.boards.length === 1;
+  renderBoardActions();
+}
+
+/** Lo que se está importando busca los tableros por su nombre: mientras tanto no se tocan. */
+function renderBoardActions() {
+  $('#rename-board').disabled = importingPacks;
+  $('#delete-board').disabled = importingPacks || state.boards.length === 1;
 }
 
 function renderStopShortcut() {

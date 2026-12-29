@@ -6,6 +6,15 @@ const REDRAW_MS = 1000;
 
 export const isPack = (file) => /\.zip$/i.test(file.name);
 
+/** Si se redibuja entre que se aprieta y se suelta un botón, ese clic se pierde. */
+const pressing = () => Boolean($(':active'));
+
+async function released() {
+  for (let waited = 0; pressing() && waited < 2000; waited += 50) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
 /** Importa y exporta los .zip para compartir sonidos. `update` recibe el estado nuevo para dibujarlo. */
 export function createPacks({ api, decode, update }) {
   let lastRedraw = 0;
@@ -21,8 +30,7 @@ export function createPacks({ api, decode, update }) {
       return error instanceof TooLongError ? 'long' : 'failed';
     }
     const { added, state } = await api.addPackSound(index, boardId, sound);
-    // Redibujar con cada uno haría perder clics mientras se importan cientos.
-    if (performance.now() - lastRedraw > REDRAW_MS) {
+    if (performance.now() - lastRedraw > REDRAW_MS && !pressing()) {
       update(state);
       lastRedraw = performance.now();
     }
@@ -47,6 +55,7 @@ export function createPacks({ api, decode, update }) {
           toast(`«${file.name}»: ${error.message}`, 'error');
         }
       }
+      await released();
       update(await api.closePack());
       button.disabled = false;
       button.textContent = 'Importar';
@@ -56,6 +65,10 @@ export function createPacks({ api, decode, update }) {
     /** Los elegidos, o todo si `ids` es null. Devuelve si se guardó el archivo. */
     async exportPack(ids) {
       const button = $('#export-all');
+      if (button.disabled) {
+        toast('Esperá a que termine la exportación anterior.');
+        return false;
+      }
       button.disabled = true;
       button.textContent = 'Exportando…';
       try {

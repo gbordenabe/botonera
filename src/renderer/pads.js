@@ -9,6 +9,7 @@ import { $, element } from './dialogs.js';
 export function createPads({ getState, playing, isBroken, play, edit, editShortcut, actions }) {
   const selected = new Set();
   let selecting = false;
+  let working = false;
   let shownTab = '';
 
   function action(sound, name, { text, label, className = '', onclick }) {
@@ -112,7 +113,7 @@ export function createPads({ getState, playing, isBroken, play, edit, editShortc
     }
     $('#selection-count').textContent = selected.size === 1 ? '1 elegido' : `${selected.size} elegidos`;
     $('#select-all').textContent = sounds.length > 0 && chosen.length === sounds.length ? 'Elegir ninguno' : 'Elegir todos';
-    for (const button of document.querySelectorAll('[data-bulk]')) button.disabled = chosen.length === 0;
+    for (const button of document.querySelectorAll('[data-bulk]')) button.disabled = working || chosen.length === 0;
     const favorite = $('[data-bulk=favorite]');
     favorite.hidden = view === 'archive';
     favorite.setAttribute('aria-pressed', allFavorites(chosen));
@@ -147,7 +148,14 @@ export function createPads({ getState, playing, isBroken, play, edit, editShortc
 
   for (const button of document.querySelectorAll('[data-bulk]')) {
     button.addEventListener('click', async () => {
-      if (await bulk[button.dataset.bulk]([...selected])) stopSelecting();
+      const ids = [...selected];
+      working = true;
+      drawSelection();
+      const done = await bulk[button.dataset.bulk](ids);
+      working = false;
+      // Si mientras tanto eligió otros, los sigue teniendo elegidos.
+      if (done && [...selected].every((id) => ids.includes(id))) stopSelecting();
+      else drawSelection();
     });
   }
   $('#select').addEventListener('click', () => {

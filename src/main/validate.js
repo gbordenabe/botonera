@@ -40,7 +40,8 @@ export function asBoolean(value) {
 
 export function asName(value) {
   check(typeof value === 'string', 'Nombre inválido');
-  const name = value.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, MAX_NAME_LENGTH).trim();
+  // Al cortar, un emoji puede quedar por la mitad (\p{Cs}): ese resto no se puede escribir en un archivo.
+  const name = value.replace(/[\s\p{Cc}]+/gu, ' ').trim().slice(0, MAX_NAME_LENGTH).replace(/\p{Cs}/gu, '').trim();
   check(name.length > 0, 'El nombre no puede quedar vacío');
   return name;
 }

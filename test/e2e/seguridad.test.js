@@ -63,6 +63,24 @@ test('el protocolo de la app no entrega archivos de afuera de la interfaz', asyn
   for (const [path, status] of Object.entries(statuses)) assert.notEqual(status, 200, path);
 });
 
+test('si la ventana se cae, vuelve a abrirse sola con todo', async (t) => {
+  const { app, page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav')]);
+  const pads = await app.evaluate(async ({ BrowserWindow }) => {
+    const { webContents } = BrowserWindow.getAllWindows()[0];
+    webContents.forcefullyCrashRenderer();
+    const ready = 'document.documentElement.dataset.ready ? document.querySelectorAll(".pad").length : 0';
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (webContents.isCrashed()) continue;
+      const found = await webContents.executeJavaScript(ready).catch(() => 0);
+      if (found) return found;
+    }
+    return 0;
+  });
+  assert.equal(pads, 1);
+});
+
 test('el proceso principal rechaza datos inválidos y no cambia nada', async (t) => {
   const profile = newProfile(t);
   const { page } = await launch(t, profile);
