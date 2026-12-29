@@ -86,14 +86,24 @@ test('con la ventana minimizada, como al jugar, o cerrada con la X, la voz filtr
   if (!hasDigital) return;
   await speak(page, 'voz');
   await page.waitForTimeout(400);
-  const before = await listen(page, 8);
-  for (const action of ['minimize', 'close']) {
-    await app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows()[0][name](), action);
-    await page.waitForTimeout(400);
-    const after = await listen(page, 8);
-    assert.ok(Math.abs(before - after) < 1, `${action}: de ${before} a ${after} dB`);
+  const levels = { visible: await listen(page, 8) };
+  // Otra vez visible, al final: si ahí también baja, es la computadora que no llega y no la ventana.
+  const steps = {
+    minimizada: ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].minimize(),
+    cerrada: ({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close(),
+    'visible otra vez': ({ app: self }) => self.emit('second-instance'),
+  };
+  for (const [name, step] of Object.entries(steps)) {
+    await app.evaluate(step);
+    await page.waitForTimeout(1000);
+    const shown = await app.evaluate(({ BrowserWindow }) => {
+      const [window] = BrowserWindow.getAllWindows();
+      return window.isVisible() && !window.isMinimized();
+    });
+    assert.equal(shown, name === 'visible otra vez', name);
+    levels[name] = await listen(page, 8);
   }
-  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false);
+  for (const level of Object.values(levels)) assert.ok(Math.abs(levels.visible - level) < 1, JSON.stringify(levels));
 });
 
 test('prender y apagar varias veces queda como dice la casilla y no reabre el micrófono', async (t) => {
