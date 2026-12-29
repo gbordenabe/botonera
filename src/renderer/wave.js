@@ -43,10 +43,7 @@ function drawPeaks(canvas, peaks, from, seconds, color) {
 export function onCommit(input, commit, signal) {
   input.addEventListener('change', commit, { signal });
   input.addEventListener('keydown', (event) => {
-    if (event.key !== 'Enter') return;
-    // Enter en un formulario lo enviaría, y se guardaría sin ver el resultado.
-    event.preventDefault();
-    commit();
+    if (event.key === 'Enter') commit();
   }, { signal });
 }
 
@@ -71,7 +68,8 @@ export function drag(event, onMove, onEnd) {
 
 /**
  * `mode` es quien dibuja encima: render() ubica sus marcas, jump(segundos) responde a la vista
- * general y showPreview(tramo) recibe lo que está sonando, o null.
+ * general, showPreview(tramo) recibe lo que está sonando, o null, y follow(), si está, lleva la
+ * vista a lo elegido.
  */
 export function createWave({ dialog, engine, buffer, signal }) {
   const box = $('[data-wave]', dialog);
@@ -101,6 +99,7 @@ export function createWave({ dialog, engine, buffer, signal }) {
       wave.stop();
       mode = next;
       mode.render();
+      mode.follow?.();
     },
 
     draw() {
@@ -149,6 +148,11 @@ export function createWave({ dialog, engine, buffer, signal }) {
     stop: () => engine.stop(PREVIEW_ID),
   };
 
+  // Antes de arrastrar se confirma lo que se estaba escribiendo. Si el campo conservara el foco,
+  // al perderlo después volvería a aplicar su valor y desharía el arrastre.
+  for (const node of [box, overview]) {
+    node.addEventListener('pointerdown', () => document.activeElement.blur(), { signal, capture: true });
+  }
   overview.hidden = duration <= VIEW_SECONDS;
   overview.addEventListener('pointerdown', (event) => {
     const jump = (moved) => {

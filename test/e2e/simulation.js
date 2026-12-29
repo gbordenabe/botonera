@@ -23,6 +23,22 @@ function simulate() {
     return connect.call(this, target, ...rest);
   };
 
+  // Salida que tenía cada contexto al cargar su primer módulo: en ese momento Chromium la reabre.
+  const firstLoads = [];
+  const { addModule } = AudioWorklet.prototype;
+  AudioWorklet.prototype.addModule = function patched(...args) {
+    const context = contexts.find((candidate) => candidate.audioWorklet === this);
+    if (!firstLoads.some((load) => load.context === context)) firstLoads.push({ context, sink: context.sinkId });
+    return addModule.apply(this, args);
+  };
+  const worklets = [];
+  window.AudioWorkletNode = class extends AudioWorkletNode {
+    constructor(...args) {
+      super(...args);
+      worklets.push(this);
+    }
+  };
+
   // Lo que entra por el micrófono: un tono, o lo que ponga la prueba con speak().
   const mouth = new GainNode(world);
   let speaking = new OscillatorNode(world, { frequency: 200 });
@@ -63,6 +79,8 @@ function simulate() {
 
   window.simulation = {
     contexts,
+    worklets,
+    firstLoads,
     cable: false,
     taken: false,
     noise: false,

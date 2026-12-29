@@ -111,6 +111,41 @@ test('queda guardado, y si el audio se traba el filtro vuelve solo', async (t) =
   await check();
 });
 
+test('nada reabre la salida una vez comprobado el cable', async (t) => {
+  const { page, hasDigital } = await onAir(t);
+  if (!hasDigital) return;
+  const loads = () => page.evaluate(() => window.simulation.firstLoads.map(({ sink }) => sink.type ?? 'una salida real'));
+  await speak(page, 'teclado');
+  await page.check('#noise');
+  await waitSilence(page);
+  assert.deepEqual(await loads(), ['none']);
+  await page.evaluate(() => window.simulation.contexts[0].close());
+  await page.waitForFunction(() => window.simulation.contexts.length === 3, null, { timeout: 8000 });
+  await page.waitForSelector('#sign.lit', { timeout: 8000 });
+  assert.deepEqual(await loads(), ['none', 'none']);
+});
+
+test('si la computadora no llega, avisa cada vez que se prende el filtro', async (t) => {
+  const { page, hasDigital } = await onAir(t);
+  if (!hasDigital) return;
+  const overload = async (count) => {
+    await page.waitForFunction((expected) => window.simulation.worklets.length === expected, count);
+    await page.evaluate(() => window.simulation.worklets.at(-1).port.dispatchEvent(
+      new MessageEvent('message', { data: { type: 'overload', load: 0.95 } }),
+    ));
+    await page.waitForFunction(() => /no llega/.test(document.querySelector('#notices').textContent));
+  };
+  await speak(page, 'teclado');
+  await page.check('#noise');
+  await waitSilence(page);
+  await overload(1);
+  await page.uncheck('#noise');
+  assert.doesNotMatch(await notices(page), /no llega/);
+  await page.check('#noise');
+  await waitSilence(page);
+  await overload(2);
+});
+
 test('si el filtro no carga, la voz sale igual, avisa y se puede reintentar', async (t) => {
   const { page, hasDigital } = await onAir(t);
   if (!hasDigital) return;

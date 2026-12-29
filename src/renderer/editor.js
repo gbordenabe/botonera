@@ -35,6 +35,10 @@ export async function chooseRanges(engine, buffer, name) {
     input.addEventListener('change', () => setMode(input.value), { signal });
   }
   nameField.value = name;
+  dialog.addEventListener('keydown', (event) => {
+    // Enter en un campo o una casilla enviaría el formulario, y se guardaría sin ver el resultado.
+    if (event.key === 'Enter' && event.target.matches('input') && event.target !== nameField) event.preventDefault();
+  }, { signal });
 
   const answer = openDialog(dialog);
   setMode('range');

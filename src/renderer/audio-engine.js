@@ -1,6 +1,6 @@
 // Dos salidas independientes. El micrófono solo existe en la de aire: Web Audio no permite
 // conectar nodos de contextos distintos, así que la voz no puede llegar al monitor.
-import { createNoiseFilter } from './noise-filter.js';
+import { createNoiseFilter, prepareNoiseFilter } from './noise-filter.js';
 
 export const SAMPLE_RATE = 48000;
 const SILENT = { type: 'none' };
@@ -173,6 +173,8 @@ export class AudioEngine extends EventTarget {
       gate,
       open: false,
       attempt: 0,
+      // Si falla se nota al armar el filtro, y ahí se avisa.
+      prepared: prepareNoiseFilter(context).catch(() => {}),
       filter: null,
       readMic: createMeter(context, graph.mic),
       readSounds: createMeter(context, graph.sounds),
@@ -250,6 +252,12 @@ export class AudioEngine extends EventTarget {
     if (deviceId !== null && air.open && air.sink === deviceId) return;
     this.closeAir();
     const { attempt } = air;
+    if (deviceId !== null) {
+      // Con el paso cerrado: preparar el módulo reabre la salida, y armar el filtro la frena un
+      // momento, que podría confundirse con un cable que no anda.
+      await air.prepared;
+      await this.#wantedFilter(air);
+    }
     await this.#setSink(air, deviceId);
     if (deviceId === null) return;
     const arrives = Boolean(otherEnd) && await signalArrives(air.context, otherEnd).catch(() => false);
@@ -273,7 +281,11 @@ export class AudioEngine extends EventTarget {
   async setMic(deviceId, filterNoise) {
     this.#filterNoise = filterNoise;
     // Apagar el filtro y volver a prenderlo sirve para reintentar.
-    if (!filterNoise) this.#setFilterProblem(null);
+    if (!filterNoise) {
+      // Cada filtro avisa una sola vez que no llega: para enterarse de nuevo hace falta otro.
+      if (this.#filterProblem === 'slow') this.#air.filter = null;
+      this.#setFilterProblem(null);
+    }
     if (deviceId !== this.#micId || !this.#micLive) {
       this.#closeMic();
       if (!deviceId) return;
@@ -298,13 +310,18 @@ export class AudioEngine extends EventTarget {
     const air = this.#air;
     const source = this.#micNode;
     if (!source) return;
-    const filter = this.#filterNoise && this.#filterProblem !== 'failed' ? await this.#loadFilter(air) : null;
+    const filter = await this.#wantedFilter(air);
     if (this.#air !== air || this.#micNode !== source) return;
     const target = filter ?? air.mic;
     if (this.#micTarget === target) return;
     source.disconnect();
     source.connect(target);
     this.#micTarget = target;
+  }
+
+  /** El filtro ya listo, o null si está apagado o no anda. */
+  async #wantedFilter(air) {
+    return this.#filterNoise && this.#filterProblem !== 'failed' ? this.#loadFilter(air) : null;
   }
 
   /** Se arma una sola vez por contexto. Apagado queda desconectado, y así no consume nada. */

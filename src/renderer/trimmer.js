@@ -70,6 +70,7 @@ export function createTrimmer({ dialog, wave, signal }) {
   return {
     hint: 'Quedate con 10 segundos o menos.',
     render,
+    follow,
     jump(seconds) {
       select(moveWhole(selection, seconds - (selection.start + selection.end) / 2, duration));
       follow();

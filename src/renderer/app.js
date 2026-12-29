@@ -222,14 +222,24 @@ function addFiles(files) {
     button.disabled = true;
     button.textContent = 'Cargando…';
     for (const file of files) {
+      let total = 1;
+      let saved = 0;
       try {
         const sounds = prepareSounds(file, {
           decode: (bytes) => engine.decode(bytes),
-          chooseRanges: (buffer, name) => chooseRanges(engine, buffer, name),
+          async chooseRanges(buffer, name) {
+            const ranges = await chooseRanges(engine, buffer, name);
+            total = ranges.length;
+            return ranges;
+          },
         });
-        for await (const sound of sounds) update(await api.addSound(boardId, sound));
+        for await (const sound of sounds) {
+          update(await api.addSound(boardId, sound));
+          saved += 1;
+        }
       } catch (error) {
-        toast(`«${file.name}»: ${error.message}`, 'error');
+        const progress = saved ? `guardé ${saved} de ${total} sonidos y no pude seguir. ` : '';
+        toast(`«${file.name}»: ${progress}${error.message}`, 'error');
       }
     }
     button.disabled = false;

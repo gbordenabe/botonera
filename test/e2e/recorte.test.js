@@ -20,8 +20,24 @@ async function openEditor(t, seconds) {
       .map((sound) => ({ sound, wav: fs.readFileSync(path.join(profile, 'audio', sound.file)) }));
   };
   const save = async () => (await saveAll(1))[0];
-  return { ...session, profile, field, range, save, saveAll };
+  /** Arrastra sobre la onda, que muestra 30 s, de un segundo a otro. */
+  const drag = async (from, to, offset = 0) => {
+    const box = await session.page.locator('[data-wave]').boundingBox();
+    const at = (second) => box.x + (second / 30) * box.width;
+    await session.page.mouse.move(at(from) + offset, box.y + 60);
+    await session.page.mouse.down();
+    await session.page.mouse.move((at(from) + at(to)) / 2, box.y + 60);
+    await session.page.mouse.move(at(to), box.y + 60);
+    await session.page.mouse.up();
+  };
+  return { ...session, profile, field, range, save, saveAll, drag };
 }
+
+const toNumber = (text) => Number(text.replace(',', '.'));
+const assertNear = (values, expected) => {
+  const close = values.length === expected.length && values.every((value, i) => Math.abs(value - expected[i]) < 0.3);
+  assert.ok(close, `${values} en vez de ${expected}`);
+};
 
 /** Lo mismo, ya en «Varias partes». */
 async function openParts(t, seconds) {
@@ -70,25 +86,13 @@ test('los campos numéricos eligen el tramo exacto que se guarda', async (t) => 
 });
 
 test('los bordes y el tramo se arrastran, y nunca pasa de 10 segundos', async (t) => {
-  const { page, range, save } = await openEditor(t, 30);
-  const box = await page.locator('[data-wave]').boundingBox();
-  const at = (seconds) => box.x + (seconds / 30) * box.width;
-  const drag = async (from, to) => {
-    await page.mouse.move(from, box.y + 60);
-    await page.mouse.down();
-    await page.mouse.move((from + to) / 2, box.y + 60);
-    await page.mouse.move(to, box.y + 60);
-    await page.mouse.up();
-  };
-  const near = async (start, end) => {
-    const values = (await range()).map((text) => Number(text.replace(',', '.')));
-    assert.ok(Math.abs(values[0] - start) < 0.3 && Math.abs(values[1] - end) < 0.3, `${values} en vez de ${start}, ${end}`);
-  };
-  await drag(at(0) - 5, at(4));
+  const { range, save, drag } = await openEditor(t, 30);
+  const near = async (...expected) => assertNear((await range()).map(toNumber), expected);
+  await drag(0, 4, -5);
   await near(4, 10);
-  await drag(at(10) + 5, at(20));
+  await drag(10, 20, 5);
   await near(10, 20);
-  await drag(at(15), at(12));
+  await drag(15, 12);
   await near(7, 17);
   const { sound } = await save();
   assert.ok(sound.duration <= 10 && sound.duration > 9.9, String(sound.duration));
@@ -130,29 +134,16 @@ test('divide en varias partes que encajan y guarda solo las tildadas', async (t)
 });
 
 test('el borde de una parte se arrastra y corre las siguientes; cancelar no guarda nada', async (t) => {
-  const { page, profile, row, lengths } = await openParts(t, 30);
-  const box = await page.locator('[data-wave]').boundingBox();
-  const at = (seconds) => box.x + (seconds / 30) * box.width;
-  const drag = async (from, to) => {
-    await page.mouse.move(from, box.y + 60);
-    await page.mouse.down();
-    await page.mouse.move((from + to) / 2, box.y + 60);
-    await page.mouse.move(to, box.y + 60);
-    await page.mouse.up();
-  };
-  const near = async (...expected) => {
-    const values = (await lengths()).map((text) => Number(text.replace(',', '.')));
-    assert.equal(values.length, expected.length, `${values}`);
-    values.forEach((value, i) => assert.ok(Math.abs(value - expected[i]) < 0.3, `${values} en vez de ${expected}`));
-  };
-  await drag(at(10), at(6));
+  const { page, profile, row, lengths, drag } = await openParts(t, 30);
+  const near = async (...expected) => assertNear((await lengths()).map(toNumber), expected);
+  await drag(10, 6);
   await near(6, 10, 10, 4);
-  await drag(at(16), at(29));
+  await drag(16, 29);
   await near(6, 10, 10, 4);
-  await drag(at(26), at(20));
+  await drag(26, 20);
   await near(6, 10, 4, 10);
   // El borde del final del audio también sirve: lo que se le saca queda como otra parte.
-  await drag(at(30) - 2, at(27));
+  await drag(30, 27, -2);
   await near(6, 10, 4, 7, 3);
 
   await row(2).getByRole('button').click();
@@ -165,6 +156,70 @@ test('el borde de una parte se arrastra y corre las siguientes; cancelar no guar
   await page.click('#trim-dialog [data-cancel]');
   await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
   assert.equal(savedState(profile).boards[0].sounds.length, 0);
+  // Las filas guardan una referencia al audio, que puede pesar cientos de MB.
+  assert.equal(await page.locator('.part').count(), 0);
+});
+
+test('se guarda lo que se ve: arrastrar después de escribir no vuelve al valor escrito', async (t) => {
+  const { page, lengths, setLength, drag, saveAll } = await openParts(t, 30);
+  await setLength(1, '8');
+  await drag(8, 5);
+  assertNear((await lengths()).map(toNumber), [5, 10, 10, 5]);
+  await page.locator('.part input[type=text]').nth(1).fill('6');
+  await drag(5, 7);
+  assertNear((await lengths()).map(toNumber), [7, 6, 10, 7]);
+  const saved = await saveAll(4);
+  assertNear(saved.map(({ sound }) => sound.duration), [7, 6, 10, 7]);
+});
+
+test('en un tramo también se guarda lo que se ve, y al volver de «Varias partes» queda a la vista', async (t) => {
+  const { page, field, range, drag } = await openEditor(t, 120);
+  await field('start').fill('12');
+  await field('start').press('Enter');
+  await drag(17, 20);
+  await field('name').click();
+  assertNear((await range()).map(toNumber), [15, 25]);
+  await field('start').fill('12');
+  await field('start').press('Enter');
+  const box = await page.locator('[data-overview]').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.75, box.y + 20);
+  await field('name').click();
+  assert.match((await range())[0], /^1:2[45],/);
+
+  await page.getByLabel('Varias partes').check();
+  await page.mouse.click(box.x + 2, box.y + 20);
+  await page.getByLabel('Un tramo').check();
+  const start = await page.locator('[data-wave]').evaluate((node) => parseFloat(node.style.getPropertyValue('--start')));
+  assert.ok(start >= 0 && start <= 100, `inicio en ${start} %`);
+});
+
+test('las partes que aparecen después de destildar todas quedan destildadas', async (t) => {
+  const { page, row, lengths, setLength, saveButton } = await openParts(t, 40);
+  await page.getByRole('button', { name: 'Destildar todas' }).click();
+  await row(2).getByRole('checkbox').check();
+  await setLength(1, '5');
+  assert.equal((await lengths()).length, 5);
+  assert.equal(await saveButton.textContent(), 'Guardar 1 sonido');
+  // Enter en una casilla enviaría el formulario y guardaría sin querer.
+  await row(2).getByRole('checkbox').press('Enter');
+  assert.equal(await page.locator('#trim-dialog[open]').count(), 1);
+});
+
+test('si falla el guardado a la mitad, dice cuántas partes entraron', async (t) => {
+  const { app, page, saveButton } = await openParts(t, 40);
+  await app.evaluate(({ ipcMain }) => {
+    const save = ipcMain._invokeHandlers.get('sound:add');
+    let calls = 0;
+    ipcMain.removeHandler('sound:add');
+    ipcMain.handle('sound:add', (...args) => {
+      calls += 1;
+      return calls === 3 ? { ok: false, error: 'Disco lleno' } : save(...args);
+    });
+  });
+  await saveButton.click();
+  await page.waitForSelector('.toast.error');
+  assert.equal(await page.textContent('.toast.error'), '«partido.wav»: guardé 2 de 4 sonidos y no pude seguir. Disco lleno');
+  assert.equal(await page.locator('.pad').count(), 2);
 });
 
 test('un sobrante muy corto arranca destildado, y sin partes tildadas no se puede guardar', async (t) => {

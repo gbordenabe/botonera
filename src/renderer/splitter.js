@@ -17,14 +17,18 @@ export function createSplitter({ dialog, wave, signal }) {
   // Por posición: las duraciones distintas a la general y lo que se tildó o destildó a mano.
   const custom = new Map();
   const choices = new Map();
+  let dropNew = false;
   let size = MAX_SECONDS;
   let parts = [];
   let playing = null;
   const rows = [];
-  list.replaceChildren();
-  layer.replaceChildren();
+  signal.addEventListener('abort', () => {
+    // Las filas retienen el audio decodificado, que puede ocupar cientos de MB.
+    list.replaceChildren();
+    layer.replaceChildren();
+  });
 
-  const kept = () => parts.map((part, i) => isKept(part, choices.get(i)));
+  const kept = () => parts.map((part, i) => isKept(part, choices.get(i) ?? (dropNew ? false : undefined)));
 
   function change(action) {
     action();
@@ -117,6 +121,7 @@ export function createSplitter({ dialog, wave, signal }) {
       size = clampPart(seconds);
       custom.clear();
       choices.clear();
+      dropNew = false;
     });
     sizeField.value = formatSeconds(size);
   }
@@ -133,6 +138,8 @@ export function createSplitter({ dialog, wave, signal }) {
   allButton.addEventListener('click', () => {
     const keep = !kept().some(Boolean);
     parts.forEach((_, i) => choices.set(i, keep));
+    // Vale también para las partes que aparezcan después, al cambiar una duración.
+    dropNew = !keep;
     render();
   }, { signal });
 
