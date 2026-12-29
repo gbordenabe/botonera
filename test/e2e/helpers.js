@@ -29,7 +29,10 @@ export function tempDir(t) {
   return dir;
 }
 
-/** Perfil nuevo con el monitor bajito, para no aturdir a quien corre las pruebas. */
+/**
+ * Perfil nuevo, con el monitor bajito y la salida al cable apagada: si no, las pruebas mandarían
+ * sonidos y voz a quien esté en una llamada. `cable: null` la deja en automático.
+ */
 export function newProfile(t, settings = {}) {
   const dir = tempDir(t);
   const id = randomUUID();
@@ -37,7 +40,7 @@ export function newProfile(t, settings = {}) {
     version: 1,
     activeBoardId: id,
     boards: [{ id, name: 'Mi tablero', sounds: [] }],
-    settings: { ...defaultSettings(), monitorVolume: 0.03, ...settings },
+    settings: { ...defaultSettings(), monitorVolume: 0.03, cable: { id: 'none', label: '' }, ...settings },
   };
   fs.writeFileSync(path.join(dir, 'botonera.json'), JSON.stringify(state));
   return dir;

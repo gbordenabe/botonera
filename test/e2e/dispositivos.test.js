@@ -91,8 +91,16 @@ const waitStatus = (page, text) => page.waitForFunction(
 const lit = (page) => page.locator('#sign.lit').count();
 const notices = async (page) => (await page.locator('.notice p').allTextContents()).join(' | ');
 
-async function start(t, settings) {
+/** Pone el cable en automático recién con la simulación andando: así nunca se abre el real. */
+async function launchSimulated(t, settings) {
   const session = await launch(t, newProfile(t, settings), { init: simulate });
+  await session.page.selectOption('#cable-select', '');
+  await waitStatus(session.page, 'falta el cable');
+  return session;
+}
+
+async function start(t, settings) {
+  const session = await launchSimulated(t, settings);
   const hasDigital = await session.page.evaluate(async () => {
     window.simulation.cable = true;
     const list = await navigator.mediaDevices.enumerateDevices();
@@ -104,7 +112,7 @@ async function start(t, settings) {
 }
 
 test('sin cable el aire queda mudo, se avisa y no se ofrece ninguna salida real', async (t) => {
-  const { page, problems } = await launch(t, newProfile(t), { init: simulate });
+  const { page, problems } = await launchSimulated(t);
   assert.deepEqual(await sinks(page), [{ sink: 'none', state: 'running' }, { sink: '', state: 'running' }]);
   assert.equal(await lit(page), 0);
   assert.match(await notices(page), /VB-CABLE/);
@@ -199,7 +207,7 @@ test('la música de otro programa en el cable no se confunde con la señal de pr
 });
 
 test('un micrófono ocupado se retoma solo cuando se libera, sin tocar la ventana', async (t) => {
-  const { page } = await launch(t, newProfile(t), { init: simulate });
+  const { page } = await launchSimulated(t);
   await change(page, { micTaken: true, micOut: true });
   await page.waitForFunction(() => /micrófono/i.test(document.querySelector('#notices').textContent));
   await change(page, { micOut: false });
@@ -257,7 +265,7 @@ test('si la salida por defecto queda en el cable, avisa y enmudece el monitor', 
 });
 
 test('si se desconecta el micrófono avisa, los sonidos siguen y al volver se reconecta', async (t) => {
-  const { page, problems } = await launch(t, newProfile(t), { init: simulate });
+  const { page, problems } = await launchSimulated(t);
   await addFiles(page, [fixture('bocina.wav')]);
   await page.waitForFunction(() => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) > 0);
   await change(page, { micOut: true });

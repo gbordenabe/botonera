@@ -24,7 +24,7 @@ async function record(names, seconds) {
 }
 
 test('por el cable salen la voz y los sonidos, y solo lo que corresponde', async (t) => {
-  const { page } = await launch(t, newProfile(t));
+  const { page } = await launch(t, newProfile(t, { cable: null }));
   const names = await page.evaluate(async () => {
     const clean = (label) => label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
     const list = (await navigator.mediaDevices.enumerateDevices()).filter((device) => device.kind === 'audioinput');
