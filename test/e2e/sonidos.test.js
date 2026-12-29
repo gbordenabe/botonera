@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads, waitQuiet,
+  writeLongWav,
 } from './helpers.js';
 
 test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
@@ -215,6 +216,35 @@ test('«Solo yo» suena en el monitor y no en el aire', async (t) => {
   }
   assert.equal(air, 0);
   assert.ok(monitor > 0.1, `monitor ${monitor}`);
+});
+
+test('el volumen de los sonidos cambia lo que se manda y también lo que se escucha', async (t) => {
+  const monitorVolume = 0.03;
+  const { page } = await launch(t, newProfile(t, { monitorVolume }));
+  const tone = path.join(tempDir(t), 'tono.wav');
+  writeLongWav(tone, 9);
+  await addFiles(page, [tone]);
+  const levels = async (volume) => {
+    await page.locator('#sounds-volume').fill(volume);
+    await page.waitForTimeout(400);
+    return { sent: await meter(page, '#sounds-meter'), heard: await meter(page, '#monitor-meter') };
+  };
+  // El medidor va de 0 a 1 en 60 dB.
+  const decibels = (gain) => (20 * Math.log10(gain)) / 60;
+  const near = (value, expected) => assert.ok(Math.abs(value - expected) < 0.02, `${value} en vez de ${expected}`);
+
+  await pad(page, 'tono').locator('.pad-key').click();
+  const loud = await levels('1');
+  const soft = await levels('0.25');
+  near(soft.sent - loud.sent, decibels(0.25));
+  near(soft.heard - loud.heard, decibels(0.25));
+  // Al 100 % del monitor la diferencia sería cero: se escucha igual que lo que sale.
+  near(loud.heard - loud.sent, decibels(monitorVolume));
+
+  await page.click('#stop-all');
+  await pad(page, 'tono').getByText('Solo yo').click();
+  near((await levels('0.5')).heard - loud.heard, decibels(0.5));
+  assert.equal((await levels('0')).heard, 0);
 });
 
 test('un ajuste hecho mientras se guarda otra cosa no se pierde', async (t) => {

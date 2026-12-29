@@ -194,7 +194,7 @@ export class AudioEngine extends EventTarget {
   #openMonitor() {
     const branch = this.#openBranch();
     const { context } = branch;
-    const sounds = gain(context, this.#volumes.monitor);
+    const sounds = gain(context, this.#monitorGain);
     sounds.connect(context.destination);
     this.#monitor = Object.assign(branch, { sounds, readSounds: createMeter(context, sounds) });
     context.addEventListener('error', () => {
@@ -368,7 +368,12 @@ export class AudioEngine extends EventTarget {
     this.#muted = muted;
     smooth(this.#air.mic.gain, muted ? 0 : mic, this.#air.context);
     smooth(this.#air.sounds.gain, sounds, this.#air.context);
-    smooth(this.#monitor.sounds.gain, monitor, this.#monitor.context);
+    smooth(this.#monitor.sounds.gain, this.#monitorGain, this.#monitor.context);
+  }
+
+  /** Sigue al volumen de los sonidos: al 100 % del monitor se escuchan igual que como salen al aire. */
+  get #monitorGain() {
+    return this.#volumes.sounds * this.#volumes.monitor;
   }
 
   levels() {
