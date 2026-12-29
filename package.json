@@ -52,11 +52,24 @@
       "artifactName": "Botonera-Instalador-${version}.${ext}"
     },
     "mac": {
-      "target": "dmg",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
       "category": "public.app-category.music",
+      "identity": "-",
+      "hardenedRuntime": false,
       "extendInfo": {
         "NSMicrophoneUsageDescription": "Botonera mezcla tu voz con los sonidos para mandarlos al chat de voz."
       }
+    },
+    "dmg": {
+      "title": "Botonera ${version}",
+      "artifactName": "Botonera-Mac-${version}.${ext}"
     }
   },
   "dependencies": {

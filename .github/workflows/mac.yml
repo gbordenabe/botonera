@@ -1,0 +1,43 @@
+# Arma y prueba Botonera en un Mac, porque desde Windows no se puede.
+# Corre solo cuando lo pide scripts/release.js: no agregar push ni pull_request.
+# Usa la máquina estándar, gratis en repos públicos. Las que terminan en -large o -xlarge se cobran.
+name: Mac
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - name: Armar la app
+        run: npm run dist -- --mac --publish never
+      - name: Revisar la firma y que sirva para Intel y Apple
+        run: |
+          app=dist/mac-universal/Botonera.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -dv "$app"
+          lipo -archs "$app/Contents/MacOS/Botonera"
+          ls -l dist/*.dmg
+      - name: Instalar el cable virtual
+        run: |
+          brew install --cask blackhole-2ch
+          sudo killall coreaudiod || true
+          sleep 3
+          system_profiler SPAudioDataType
+      - name: Pruebas sobre la app armada
+        env:
+          BOTONERA_EXE: ${{ github.workspace }}/dist/mac-universal/Botonera.app/Contents/MacOS/Botonera
+        run: npm run test:app
