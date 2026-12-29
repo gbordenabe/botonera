@@ -1,5 +1,16 @@
 # Cambios
 
+## 1.5.0
+
+- **Encendido / Apagado**, arriba a la izquierda, reemplaza a «Al aire»: muestra si te escuchan, y se cambia con un clic.
+- «Cortar todo» ahora se llama **Detener audio actual**. Hace lo mismo: frena lo que suena y vacía la cola.
+- **Atajos**: todas las teclas en una sola ventana, también la de detener.
+- **En Mac los atajos pueden llevar Cmd.** En instalaciones nuevas, el de detener es Cmd + Shift + 0. Si ya la tenías, queda el tuyo: lo cambiás en Atajos.
+- **Sonidos de hasta 1 minuto**, antes 10 segundos. Un audio largo se puede dividir en partes de 5, 10, 15, 20 o 30 segundos, de 1 minuto, o de lo que quieras.
+- Las partes de un mismo audio comparten color, de más claro a más oscuro. Las que ya tenías no cambian.
+- El volumen de «Sonidos» también cambia lo que escuchás vos, así podés probar cómo les llega a tus amigos. Con el monitor como viene, los vas a oír un poco más bajos que antes: subilo si hace falta.
+- Un `.zip` con sonidos de más de 10 segundos necesita la 1.5.0: las versiones anteriores saltean los largos.
+
 ## 1.4.0
 
 - **Versión para Mac**, en prueba. Trae su propia guía y una forma de probarla y mandar un informe.

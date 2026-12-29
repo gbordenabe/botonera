@@ -44,17 +44,19 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 
 ## 3. Usar la app
 
-- **Al aire** se enciende cuando el audio sale de verdad por el cable. La app lo elige sola y lo comprueba con un tono que no se oye. Si no llega, no manda nada, así tu voz nunca termina en los parlantes.
+- **Encendido / Apagado**, arriba a la izquierda, dice si te escuchan, y se cambia con un clic. Pasa a Encendido cuando el audio sale de verdad por el cable: la app lo elige sola y lo comprueba con un tono que no se oye. Si no llega, no manda nada, así tu voz nunca termina en los parlantes.
 - Al enchufar o desenchufar un dispositivo de audio, vuelve a comprobarlo y tu voz se corta un instante.
 - **Filtrar ruido de fondo** saca teclado, perros y ventiladores de tu voz antes de mezclarla con los sonidos. No saca otras voces. Tu voz sale 0,07 segundos más tarde, y se corta un instante la primera vez que lo prendés.
-- Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Si duran más de 10 segundos, se abre el editor:
-  - **Un tramo**: te quedás con un pedazo.
-  - **Varias partes**: lo divide completo, en partes iguales o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan.
+- El volumen de **Sonidos** es el que les llega a tus amigos, y también cambia lo que oís vos. Con el **Monitor** al 100 % los oís igual que ellos. «Solo yo», debajo de cada sonido, sirve para probar sin que lo escuchen.
+- Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Cada uno dura hasta 1 minuto. Si el archivo pasa los 10 segundos, se abre el editor:
+  - **Un tramo**: lo guardás entero, si no pasa el minuto, o te quedás con un pedazo.
+  - **Varias partes**: lo divide completo, en partes iguales (5 segundos, 10, 15 o los que quieras) o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan. Comparten color, de más claro a más oscuro.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
+- **Atajos**, a la izquierda, los muestra todos juntos para cambiarlos o quitarlos, también el de detener.
 - La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
 - Si tocás un sonido que ya está sonando, vuelve a empezar. Los que son distintos se superponen.
 - **En cola**, arriba, hace que suenen en orden: cada sonido que toques, con clic o con su atajo, espera a que termine el anterior. El número en cada sonido es su turno. Si tocás uno que ya suena, se suma otra vez al final. «Solo yo» no espera.
-- **Cortar todo**, o **Ctrl + Shift + F9**, frena lo que suena y vacía la cola. La tecla se cambia haciendo clic en ella, arriba a la derecha.
+- **Detener audio actual**, o **Ctrl + Shift + F9**, frena lo que suena y vacía la cola. La tecla se cambia ahí mismo, con **Cambiar**.
 - La **estrella** suma el sonido a Favoritos, que junta los de todos los tableros.
 - **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
 - **Archivar** esconde un sonido sin borrarlo, y su atajo deja de andar. Está en Editar y al seleccionar. Desde Archivados se puede devolver a su tablero.
@@ -71,7 +73,8 @@ Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y
 
 - Importar no repite: si el audio ya está, lo saltea aunque tenga otro nombre. Cuando sumes sonidos, exportá de nuevo y que importen el `.zip` nuevo: se agrega solo lo que falta.
 - También sirve un `.zip` cualquiera con audios, como el que arma Drive al descargar una carpeta. Esos sonidos van al último tablero abierto.
-- Los audios de más de 10 segundos no se importan. Agregalos sueltos para recortarlos.
+- Los audios de más de 1 minuto no se importan. Agregalos sueltos para recortarlos.
+- Si hay sonidos de más de 10 segundos, tu amigo necesita la versión 1.5.0 o superior: las anteriores los saltean.
 
 ## En Mac
 
@@ -100,8 +103,10 @@ Igual que [en Windows](#2-configurar-discord), pero el **Micrófono** es **Black
 
 ### Qué cambia respecto de Windows
 
-- Los atajos llevan **Control** u **Option** en lugar de Ctrl y Alt. Algunas versiones de macOS no dejan usar Option solo: sumale Control.
-- Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**. Por ejemplo, Cortar todo es Control + Shift + fn + F9.
+- Los atajos llevan **Cmd**, **Control** u **Option** en lugar de Ctrl y Alt. Algunas versiones de macOS no dejan usar Option solo: sumale Cmd o Control.
+- **Detener audio actual** es **Cmd + Shift + 0**. Si venís de la 1.4.0 queda Control + Shift + F9: cambialo en Atajos.
+- Si al elegir una combinación no pasa nada, la está usando macOS: probá otra.
+- Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**.
 - Para elegir varios sonidos es **Cmd + clic**.
 - Todo se guarda en `~/Library/Application Support/Botonera`. Para desinstalar la app, mandala a la papelera: esa carpeta queda.
 
@@ -135,7 +140,7 @@ npm run dist       # genera el instalador en dist/
 npm run release    # prueba, genera los instaladores y los publica en GitHub con su etiqueta
 ```
 
-Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.5.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
+Para publicar una versión: contar qué trae en `CAMBIOS.md`, subir el número con `npm version 1.6.0 --no-git-tag-version`, hacer commit y correr `npm run release`. Hace falta Windows y [GitHub CLI](https://cli.github.com/) con la sesión iniciada.
 
 La versión de Mac no se puede armar desde Windows: `npm run release` la pide a dos Mac de GitHub, uno con chip Apple y otro Intel (`.github/workflows/mac.yml`), que la instalan, le corren las pruebas y generan el informe. Son gratis en repos públicos, y corren solo cuando se publica. A veces no hay uno libre: alcanza con que la apruebe el otro.
 
