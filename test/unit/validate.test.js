@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  asId, asIds, asName, asOriginalFile, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings, normalizeState,
+  asId, asIds, asName, asOriginalFile, asRecut, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings,
+  normalizeState,
 } from '../../src/main/validate.js';
 import { isValidAccelerator } from '../../src/shared/accelerator.js';
 
@@ -161,6 +162,16 @@ test('un sonido nuevo puede decir de qué tramo de un original salió', () => {
   for (const bad of [
     { ...cut, original: '../x' }, { ...cut, end: 3600 }, { ...cut, start: -1 }, { ...cut, end: 3700 }, { ...cut, end: NaN }, null, 'x',
   ]) assert.throws(() => asSoundImport({ ...sound, cut: bad }), undefined, JSON.stringify(bad));
+});
+
+test('volver a recortar: solo el audio nuevo y su tramo', () => {
+  const recut = { ext: 'wav', duration: 3, bytes: wav, start: 5, end: 8 };
+  assert.deepEqual(asRecut(recut), recut);
+  for (const bad of [{ end: 5 }, { end: 100 }, { start: -1 }, { ext: 'mp3' }, { duration: 0 }, { name: 'otro' }, { bytes: 'x' }]) {
+    assert.throws(() => asRecut({ ...recut, ...bad }), undefined, JSON.stringify(bad));
+  }
+  const { start, ...incomplete } = recut;
+  assert.throws(() => asRecut(incomplete));
 });
 
 test('el original de un archivo: solo formatos conocidos y con algo adentro', () => {

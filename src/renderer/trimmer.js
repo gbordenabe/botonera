@@ -11,7 +11,8 @@ import { drag, onCommit } from './wave.js';
 const MOVERS = { start: moveStart, end: moveEnd };
 const PLACERS = { start: placeStart, end: placeEnd };
 
-export function createTrimmer({ dialog, wave, signal, at, name, setSave }) {
+/** `only` es el tramo que ya tiene un sonido: se cambia ese, y no se pueden agregar otros. */
+export function createTrimmer({ dialog, wave, signal, at, current: only, name, setSave }) {
   const fields = { start: $('[name=start]', dialog), end: $('[name=end]', dialog) };
   const handles = { start: $('[data-drag=start]', dialog), end: $('[data-drag=end]', dialog) };
   const whole = $('[data-drag=whole]', dialog);
@@ -26,7 +27,8 @@ export function createTrimmer({ dialog, wave, signal, at, name, setSave }) {
   const ranges = [];
   let created = 0;
   let playing = null;
-  let current = createRange(initialSelection(duration, at));
+  let current = createRange(only ?? initialSelection(duration, at));
+  addButton.hidden = Boolean(only);
   signal.addEventListener('abort', () => {
     // Las filas y las marcas retienen el audio decodificado, que puede ocupar cientos de MB.
     for (const node of [list, waveMarks, overviewMarks]) node.replaceChildren();
@@ -105,7 +107,8 @@ export function createTrimmer({ dialog, wave, signal, at, name, setSave }) {
     list.hidden = !several;
     onlyName.disabled = several;
     addButton.disabled = ranges.length >= MAX_KEPT_PARTS;
-    setSave(several ? `Guardar ${ranges.length} sonidos` : 'Guardar sonido', true);
+    const save = only ? 'Guardar cambios' : 'Guardar sonido';
+    setSave(several ? `Guardar ${ranges.length} sonidos` : save, true);
   }
 
   function select(next) {

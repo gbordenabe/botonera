@@ -193,6 +193,7 @@
       <fieldset class="swatches"><legend>Color</legend></fieldset>
       <label class="fader">Volumen <input name="volume" type="range" min="0" max="1.5" step="0.01"><output></output></label>
       <div class="field"><span>Atajo</span><div data-shortcut></div></div>
+      <div class="cut-field"><button type="button" data-cut>Recortar o alargar</button><p class="hint" data-cut-hint></p></div>
       <div class="dialog-actions">
         <button class="danger push" type="button" data-delete>Borrar sonido</button>
         <button type="button" data-archive>Archivar</button>
@@ -203,7 +204,7 @@
     <dialog id="trim-dialog" class="wide">
       <form method="dialog">
         <div class="trim-head">
-          <h2>Recortar audio</h2>
+          <h2></h2>
           <fieldset class="switch">
             <legend>Cómo recortar</legend>
             <label class="inline"><input type="radio" name="mode" value="range" checked>Elegir tramos</label>

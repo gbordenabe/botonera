@@ -173,23 +173,33 @@ export function asOriginalFile(value) {
   return { title: asName(title), ext: asExt(ext), bytes };
 }
 
+const AUDIO = {
+  duration: asDuration,
+  ext: asExt,
+  bytes(bytes) {
+    check(bytes instanceof Uint8Array, 'Audio inválido');
+    check(bytes.byteLength > 0 && bytes.byteLength <= MAX_STORED_BYTES, 'Tamaño de audio fuera de rango');
+    return bytes;
+  },
+};
+
+function checkAudio({ duration, ext, bytes }) {
+  check(duration && ext && bytes, 'Faltan datos del sonido');
+  check(detectFormat(bytes) === ext, 'El contenido no coincide con el formato');
+}
+
 export function asSoundImport(value) {
-  const sound = asPatch(value, {
-    name: asName,
-    color: asColor,
-    shade: asShade,
-    duration: asDuration,
-    cut: asCut,
-    ext: asExt,
-    bytes(bytes) {
-      check(bytes instanceof Uint8Array, 'Audio inválido');
-      check(bytes.byteLength > 0 && bytes.byteLength <= MAX_STORED_BYTES, 'Tamaño de audio fuera de rango');
-      return bytes;
-    },
-  });
-  check(sound.name && sound.duration && sound.ext && sound.bytes, 'Faltan datos del sonido');
-  check(detectFormat(sound.bytes) === sound.ext, 'El contenido no coincide con el formato');
+  const sound = asPatch(value, { ...AUDIO, name: asName, color: asColor, shade: asShade, cut: asCut });
+  check(sound.name, 'Faltan datos del sonido');
+  checkAudio(sound);
   return sound;
+}
+
+/** El audio nuevo de un sonido, y de qué tramo de su original salió. */
+export function asRecut(value) {
+  const audio = asPatch(value, { ...AUDIO, start: asMoment, end: asMoment });
+  checkAudio(audio);
+  return { ...audio, ...asRange(audio) };
 }
 
 function valueOr(parse, value, fallback) {

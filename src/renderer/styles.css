@@ -360,6 +360,7 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 .shortcut-field .hint.error { color: #ffc46b; }
 .shortcut-value { padding: 0.4rem 0.6rem; border-radius: 4px; background: var(--ranura); font-weight: 600; }
 .capturing .shortcut-value { background: var(--ambar); color: var(--ranura); }
+.cut-field { display: flex; align-items: center; gap: 0.75rem; }
 #shortcuts-dialog { width: min(520px, 92vw); }
 .shortcut-list { display: grid; gap: 0.9rem; max-height: 52vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }
 .shortcut-list li { display: grid; gap: 0.3rem; }

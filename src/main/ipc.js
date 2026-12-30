@@ -5,8 +5,8 @@ import { cableInfo } from '../shared/cable.js';
 import { createLinks } from './links.js';
 import { openPack, writePack } from './packs.js';
 import {
-  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asSettingsPatch, asShortcut, asSoundImport,
-  asSoundPatch, asView,
+  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asRecut, asSettingsPatch, asShortcut,
+  asSoundImport, asSoundPatch, asView,
 } from './validate.js';
 
 /**
@@ -81,6 +81,13 @@ export function registerIpc({
   handle('sound:read', (id) => store.readSound(asId(id)));
 
   handle('original:keep', (file) => store.keepOriginal(asOriginalFile(file)));
+  handle('sound:open', (id) => store.openSound(asId(id)));
+  handle('sound:recut', (id, audio) => {
+    const newId = store.replaceAudio(asId(id), asRecut(audio));
+    shortcuts.apply(store.state);
+    return { id: newId, state: snapshot() };
+  });
+
   /** Lo entero, o el pedazo que empieza en `from` si es larguísimo. */
   handle('original:read', (id, from) => store.readOriginal(asId(id), asMoment(from)));
   handle('original:release', (id) => store.releaseOriginal(asId(id)));

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cutFragments } from '../../src/main/fragments.js';
-import { fixture, launch, newBoard, newProfile, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
+import { fixture, hertzAt, launch, newBoard, newProfile, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
 const LINK = 'https://www.youtube.com/watch?v=abc';
 const ORIGINAL = '11111111-1111-4111-8111-111111111111';
@@ -334,13 +334,7 @@ test('el pedazo de un video largo suena justo desde el momento elegido', async (
   await page.click('#trim-dialog button[value=ok]');
   await waitForPads(page, 1);
   const wav = audioOf(sounds()[0]);
-  const [channels, rate] = [wav.readUInt16LE(22), wav.readUInt32LE(24)];
-  const hertz = (from) => {
-    const at = (i) => wav.readInt16LE(44 + (Math.round(from * rate) + i) * channels * 2);
-    let crossings = 0;
-    for (let i = 1; i < rate / 2; i += 1) if (at(i - 1) < 0 && at(i) >= 0) crossings += 1;
-    return crossings * 2;
-  };
+  const hertz = (from) => hertzAt(wav, from);
   for (const second of [0, 1, 2]) {
     const expected = 300 + 100 * (13 + second);
     assert.ok(Math.abs(hertz(second + 0.25) - expected) < 40, `segundo ${second}: ${hertz(second + 0.25)} Hz en vez de ${expected}`);

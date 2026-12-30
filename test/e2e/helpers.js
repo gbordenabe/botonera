@@ -143,6 +143,49 @@ export const waitMeter = (page, id, problem = `${id} no se mueve`) => page.waitF
   throw new Error(problem, { cause: error });
 });
 
+/**
+ * Un audio de `minutes` minutos como los que entrega YouTube, en fragmentos. Son los diez primeros de
+ * «fragmentado.m4a» repetidos: en cada segundo suena un tono distinto. Devuelve cada cuánto se repite.
+ */
+export function writeLongVideo(file, minutes) {
+  const source = fs.readFileSync(fixture('fragmentado.m4a'));
+  const boxes = [];
+  for (let at = 0; at < source.length; at += source.readUInt32BE(at)) {
+    boxes.push({ type: source.toString('latin1', at + 4, at + 8), bytes: source.subarray(at, at + source.readUInt32BE(at)) });
+  }
+  const scale = () => {
+    const at = source.indexOf('mdhd') + 4;
+    return source.readUInt32BE(at + (source[at] === 1 ? 20 : 12));
+  };
+  /** Dónde dice el fragmento cuándo empieza. */
+  const startAt = (moof) => moof.indexOf('tfdt') + 8;
+  const long = (moof) => moof[startAt(moof) - 4] === 1;
+  const read = (moof) => (long(moof) ? Number(moof.readBigUInt64BE(startAt(moof))) : moof.readUInt32BE(startAt(moof)));
+  const moofs = boxes.filter(({ type }) => type === 'moof').map(({ bytes }) => bytes);
+  const datas = boxes.filter(({ type }) => type === 'mdat').map(({ bytes }) => bytes);
+  const period = read(moofs[10]);
+  const pieces = boxes.filter(({ type }) => type === 'ftyp' || type === 'moov').map(({ bytes }) => bytes);
+  for (let start = 0; start < minutes * 60 * scale(); start += period) {
+    for (let i = 0; i < 10; i += 1) {
+      const moof = Buffer.from(moofs[i]);
+      if (long(moof)) moof.writeBigUInt64BE(BigInt(read(moof) + start), startAt(moof));
+      else moof.writeUInt32BE(read(moof) + start, startAt(moof));
+      pieces.push(moof, datas[i]);
+    }
+  }
+  fs.writeFileSync(file, Buffer.concat(pieces));
+  return period / scale();
+}
+
+/** El tono de medio segundo de un WAV de 16 bits, en hertz, desde el segundo `from`. */
+export function hertzAt(wav, from) {
+  const [channels, rate] = [wav.readUInt16LE(22), wav.readUInt32LE(24)];
+  const at = (i) => wav.readInt16LE(44 + (Math.round(from * rate) + i) * channels * 2);
+  let crossings = 0;
+  for (let i = 1; i < rate / 2; i += 1) if (at(i - 1) < 0 && at(i) >= 0) crossings += 1;
+  return crossings * 2;
+}
+
 /** Señal distinta en cada instante: permite saber de dónde salió un tramo. */
 export const sampleAt = (frame) => 0.5 * Math.sin((2 * Math.PI * (200 + Math.floor(frame / 48000) * 25) * frame) / 48000);
 

@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('botonera', {
   moveSounds: (ids, boardId, before) => call('sounds:move', ids, boardId, before),
   deleteSounds: (ids) => call('sounds:delete', ids),
   readSound: (id) => call('sound:read', id),
+  openSound: (id) => call('sound:open', id),
+  recutSound: (id, audio) => call('sound:recut', id, audio),
   keepOriginal: (file) => call('original:keep', file),
   readOriginal: (id, from) => call('original:read', id, from),
   releaseOriginal: (id) => call('original:release', id),

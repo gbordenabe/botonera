@@ -8,8 +8,11 @@ import { createWave } from './wave.js';
  * Abre el editor de un audio largo y devuelve { ranges, again }. `ranges` son los tramos a guardar, cada
  * uno { name, start, end }, y queda vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se
  * sabe. Con `hasMore`, el audio es una parte de algo más largo, y `again` dice si después se quiere otra.
+ *
+ * `current` es para volver a recortar un sonido: el tramo que tiene, { start, end }. Se cambia ese y nada
+ * más, y `hint` dice qué se puede hacer.
  */
-export async function chooseRanges(engine, buffer, name, { at = null, hasMore = false } = {}) {
+export async function chooseRanges(engine, buffer, name, { at = null, hasMore = false, current = null, hint = '' } = {}) {
   const dialog = $('#trim-dialog');
   const nameField = $('[name=name]', dialog);
   const saveButton = $('button[value=ok]', dialog);
@@ -22,7 +25,7 @@ export async function chooseRanges(engine, buffer, name, { at = null, hasMore = 
     for (const button of [saveButton, againButton]) button.disabled = !enabled;
   }
   const modes = {
-    range: createTrimmer({ dialog, wave, signal, at, name, setSave }),
+    range: createTrimmer({ dialog, wave, signal, at, current, name, setSave }),
     parts: createSplitter({ dialog, wave, signal, setSave }),
   };
   const { duration } = buffer;
@@ -33,7 +36,7 @@ export async function chooseRanges(engine, buffer, name, { at = null, hasMore = 
     mode = modes[key];
     dialog.dataset.mode = key;
     for (const node of dialog.querySelectorAll('[data-only]')) node.hidden = node.dataset.only !== key;
-    $('[data-intro]', dialog).textContent = `${length} ${mode.hint}`;
+    $('[data-intro]', dialog).textContent = `${length} ${hint || mode.hint}`;
     nameField.disabled = false;
     wave.setMode(mode);
   }
@@ -42,6 +45,9 @@ export async function chooseRanges(engine, buffer, name, { at = null, hasMore = 
     input.checked = input.value === 'range';
     input.addEventListener('change', () => setMode(input.value), { signal });
   }
+  $('h2', dialog).textContent = current ? 'Recortar o alargar' : 'Recortar audio';
+  $('.switch', dialog).hidden = Boolean(current);
+  nameField.closest('label').hidden = Boolean(current);
   nameField.value = name;
   againButton.hidden = !hasMore;
   againButton.addEventListener('click', () => {

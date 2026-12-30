@@ -387,6 +387,39 @@ function whenFree(boardId, add) {
   });
 }
 
+/** Vuelve a abrir en el editor un sonido ya hecho, y cambia su audio por el tramo que se elija. */
+async function recut(id) {
+  const { name } = findSound(id) ?? {};
+  if (!name) return;
+  try {
+    const { own, title = name, bytes, ext, convert, offset, ...saved } = await api.openSound(id);
+    const sounds = prepareSounds(new File([bytes], `${title}.${ext}`), {
+      alwaysChoose: true,
+      convert,
+      decode: (audio) => engine.decode(audio),
+      async chooseRanges(buffer, shownName) {
+        const current = { start: saved.start - offset, end: Math.min(saved.end - offset, buffer.duration) };
+        const hint = own
+          ? 'No tengo su audio original, así que solo se puede acortar.'
+          : 'Mové los bordes para acortarlo o alargarlo, hasta 1 minuto.';
+        const { ranges } = await chooseRanges(engine, buffer, shownName, { current, hint });
+        const same = ({ start, end }) => Math.abs(start - current.start) < 0.001 && Math.abs(end - current.end) < 0.001;
+        return ranges.filter((range) => !same(range));
+      },
+    });
+    for await (const { sound: { name: _name, ...audio }, start, end } of sounds) {
+      const next = await api.recutSound(id, { ...audio, start: offset + start, end: offset + end });
+      // Es otro audio, con otro id: los turnos que tenía pasan al nuevo, y el viejo se calla.
+      queue.replace(id, next.id);
+      update(next.state);
+      engine.stop(id);
+      $(`[data-key="edit-${next.id}"]`)?.focus();
+    }
+  } catch (error) {
+    toast(`«${name}»: ${error.message}`, 'error');
+  }
+}
+
 const links = createLinks({ api });
 
 async function addLink(link = '') {
@@ -592,9 +625,14 @@ async function editSound(id) {
     if (await archiveSounds([id], true)) dialog.close('');
   };
 
-  await openDialog(dialog);
+  $('[data-cut-hint]', dialog).textContent = sound.cut ? '' : 'Solo se puede acortar.';
+  $('[data-cut]', dialog).onclick = () => dialog.close('cut');
+
+  const result = await openDialog(dialog);
   await shortcut.close();
   $(`[data-key="edit-${id}"]`)?.focus();
+  // En fila con lo que se esté agregando: el editor es uno solo.
+  if (result === 'cut') importing = importing.then(() => recut(id));
 }
 
 // ---------- Dibujo ----------

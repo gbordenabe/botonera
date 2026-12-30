@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { allSounds, liveSounds, nextColor } from '../shared/library.js';
-import { STOP_NAME } from '../shared/limits.js';
+import { MAX_IMPORT_SECONDS, STOP_NAME } from '../shared/limits.js';
 import { videoIn } from '../shared/link.js';
 import { withRetry } from './files.js';
 import { openOriginals } from './originals.js';
@@ -141,7 +141,11 @@ export function openStore(dir) {
     return sound;
   }
 
-  const findOriginal = (id) => state.originals.find((original) => original.id === id) ?? unused.get(id);
+  /** El original guardado, o undefined si no está o alguien borró su archivo. */
+  function findOriginal(id) {
+    const found = state.originals.find((original) => original.id === id) ?? unused.get(id);
+    return found && originals.exists(found) ? found : undefined;
+  }
 
   const fingerprint = (bytes) => createHash('sha256').update(bytes).digest('hex');
   // Un audio guardado no cambia nunca, así que su huella se calcula una sola vez.
@@ -263,17 +267,36 @@ export function openStore(dir) {
       return fs.readFileSync(audioPath(locate(id).sound));
     },
     /**
+     * Lo que hace falta para volver a recortar un sonido: el tramo que tiene, { start, end }, y su
+     * original (ver readOriginal), del que sale otro tramo. Si no lo tiene, su propio audio, con `own`.
+     */
+    async openSound(id) {
+      const { sound } = locate(id);
+      const original = findOriginal(sound.cut?.original);
+      if (!original) {
+        const bytes = new Uint8Array(await fs.promises.readFile(audioPath(sound)).catch(() => {
+          throw new Error('No encuentro su audio.');
+        }));
+        return { own: true, bytes, ext: path.extname(sound.file).slice(1), convert: false, offset: 0, start: 0, end: sound.duration };
+      }
+      const { start, end } = sound.cut;
+      // Si es larguísimo, los 20 minutos que lo rodean.
+      const from = Math.min((start + end - MAX_IMPORT_SECONDS) / 2, original.duration - MAX_IMPORT_SECONDS);
+      return { own: false, title: original.title, ...await originals.read(original, Math.max(from, 0)), start, end };
+    },
+    /**
      * Cambia el audio de un sonido por otro tramo de su original, y deja todo lo demás igual. Si no
      * tenía original, pasa a serlo el audio que tenía. Devuelve su id nuevo: es otro audio.
      */
     replaceAudio(id, { ext, duration, bytes, start, end }) {
       const { sound: old } = locate(id);
       const newId = randomUUID();
-      const own = old.cut ? null : normalizeOriginal({
+      const kept = findOriginal(old.cut?.original);
+      const own = kept ? null : normalizeOriginal({
         id: randomUUID(), ext: path.extname(old.file).slice(1), title: old.name, duration: old.duration,
       });
       const sound = {
-        ...old, id: newId, file: `${newId}.${ext}`, duration, cut: { original: old.cut?.original ?? own.id, start, end },
+        ...old, id: newId, file: `${newId}.${ext}`, duration, cut: { original: (kept ?? own).id, start, end },
       };
       try {
         saving(() => {
@@ -317,7 +340,7 @@ export function openStore(dir) {
     },
     async readOriginal(id, from = 0) {
       const original = findOriginal(id);
-      if (!original || !originals.exists(original)) throw new Error('Ese audio original ya no lo tengo.');
+      if (!original) throw new Error('Ese audio original ya no lo tengo.');
       return originals.read(original, from);
     },
     /** El que se bajó de ese link o es de ese video (ver videoIn), o null. */
