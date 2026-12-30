@@ -11,21 +11,18 @@ const closeWindow = (app) => app.evaluate(({ BrowserWindow }) => BrowserWindow.g
 
 test('las pruebas no toman el foco ni tapan nada: se puede seguir usando la computadora', { skip: process.platform !== 'win32' }, async (t) => {
   const { app, page } = await launch(t, newProfile(t));
-  const look = () => app.evaluate(({ BrowserWindow, screen }) => {
+  const look = () => app.evaluate(({ BrowserWindow }) => {
     const [window] = BrowserWindow.getAllWindows();
-    const { x, y, width, height } = window.getBounds();
-    const inView = screen.getAllDisplays().some(({ bounds }) => (
-      x < bounds.x + bounds.width && bounds.x < x + width && y < bounds.y + bounds.height && bounds.y < y + height
-    ));
-    return { focused: window.isFocused(), inView };
+    return { focused: window.isFocused(), focusable: window.isFocusable(), opacity: window.getOpacity() };
   });
-  assert.deepEqual(await look(), { focused: false, inView: false });
+  const unnoticed = { focused: false, focusable: false, opacity: 0 };
+  assert.deepEqual(await look(), unnoticed);
   // Tampoco al volver a mostrarla.
   await closeWindow(app);
   await waitVisible(app, page, false);
   await app.evaluate(({ app: self }) => self.emit('second-instance'));
   await waitVisible(app, page, true);
-  assert.deepEqual(await look(), { focused: false, inView: false });
+  assert.deepEqual(await look(), unnoticed);
 });
 
 // Esta sí se ve un momento: comprueba que al abrir la app aparezca la ventana.

@@ -82,11 +82,18 @@ test('mientras se eligen varios, el clic derecho no hace nada', async (t) => {
 });
 
 test('de la línea se saca uno solo, se vacía sin cortar lo que suena, y los sonidos no se mueven de lugar', async (t) => {
-  const { page } = await openWithSounds(t);
+  const { app, page } = await openWithSounds(t);
+  // Así «grillo» queda en la segunda fila, y la línea le tapa el borde de abajo.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 640));
+  await page.waitForFunction(() => window.innerHeight < 645);
   await rightClick(page, 'largo');
   await waitPlaying(page, 'largo');
   const before = await key(page, 'grillo').boundingBox();
-  for (const name of ['risas', 'grillo', 'risas', 'bocina']) await rightClick(page, name);
+  for (const name of ['risas', 'grillo', 'risas', 'bocina']) {
+    // Con las coordenadas, como una persona: `click` desplaza el tablero si el sonido no se ve entero.
+    const { x, y } = await key(page, name).boundingBox();
+    await page.mouse.click(x + 20, y + 15, { button: 'right' });
+  }
   await waitLine(page, '1 risas, 2 grillo, 3 risas, 4 bocina');
   assert.deepEqual(await key(page, 'grillo').boundingBox(), before, 'si se corrieran, el próximo clic caería en otro');
 

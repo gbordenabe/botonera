@@ -51,12 +51,14 @@ export function newProfile(t, settings = {}) {
 export const savedState = (profile) => JSON.parse(fs.readFileSync(path.join(profile, 'botonera.json'), 'utf8'));
 
 /**
- * Deja la ventana, que arrancó escondida, funcionando fuera de la pantalla y sin foco. Si se viera, cada
- * prueba taparía lo que se esté haciendo, y lo que se escriba en otro programa terminaría en la prueba.
+ * Muestra la ventana, que arrancó escondida, transparente y sin foco. Si se viera, cada prueba taparía lo
+ * que se esté haciendo, y lo que se escriba en otro programa terminaría en la prueba. Sacarla de la
+ * pantalla no sirve: Windows le quita el marco, y por dentro mide más que la de verdad.
  */
 const setAside = (app) => app.evaluate(({ BrowserWindow, Tray }) => {
   const [window] = BrowserWindow.getAllWindows();
-  window.setPosition(-20000, -20000);
+  window.setOpacity(0);
+  window.setIgnoreMouseEvents(true);
   // Si no, al cerrar o minimizar otra ventana, Windows puede pasarle el foco a esta.
   window.setFocusable(false);
   window.show = () => window.showInactive();
@@ -68,7 +70,7 @@ const setAside = (app) => app.evaluate(({ BrowserWindow, Tray }) => {
 /**
  * Abre la app real. `init` corre en la página antes que la app, para simular dispositivos.
  * `patience` son los ms que espera la ventana: en Mac no aparece hasta que se contesta el permiso.
- * `inView` la muestra como a cualquiera. En Mac va siempre así, porque no deja sacarla de la pantalla.
+ * `inView` la muestra como a cualquiera. En Mac va siempre así.
  */
 export async function launch(t, profile, {
   args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000, inView = process.platform !== 'win32',

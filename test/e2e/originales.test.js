@@ -77,7 +77,8 @@ const range = async (page) => [await field(page, 'start').inputValue(), await fi
 async function recut(page, name) {
   await pad(page, name).getByText('Editar').click();
   await page.click('#sound-dialog [data-cut]');
-  await page.waitForSelector('#trim-dialog[open]', { timeout: 45000 });
+  // Con 20 minutos de audio, un Mac Intel de GitHub muy cargado llegó a tardar más de 45 segundos.
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 150000 });
 }
 
 /** Cambia los bordes, guarda, y espera a que el sonido sea otro. */

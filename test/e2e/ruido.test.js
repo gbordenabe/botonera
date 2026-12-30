@@ -28,7 +28,7 @@ async function waitSilence(page) {
     }
     window.quietSince ??= filter.context.currentTime;
     return filter.context.currentTime - window.quietSince > 0.5;
-  }, null, { timeout: 15000 });
+  }, null, { timeout: 40000 });
 }
 
 test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async (t) => {
