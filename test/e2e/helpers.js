@@ -31,7 +31,8 @@ export function tempDir(t) {
 
 /**
  * Perfil nuevo, con el monitor bajito y la salida al cable apagada: si no, las pruebas mandarían
- * sonidos y voz a quien esté en una llamada. `cable: null` la deja en automático.
+ * sonidos y voz a quien esté en una llamada. `cable: null` la deja en automático. Los sonidos van más
+ * fuertes que de fábrica, para poder medirlos.
  */
 export function newProfile(t, settings = {}) {
   const dir = tempDir(t);
@@ -40,7 +41,7 @@ export function newProfile(t, settings = {}) {
     version: 1,
     activeBoardId: id,
     boards: [{ id, name: 'Mi tablero', sounds: [] }],
-    settings: { ...defaultSettings(), monitorVolume: 0.03, cable: { id: 'none', label: '' }, ...settings },
+    settings: { ...defaultSettings(), soundsVolume: 0.8, monitorVolume: 0.03, cable: { id: 'none', label: '' }, ...settings },
   };
   fs.writeFileSync(path.join(dir, 'botonera.json'), JSON.stringify(state));
   return dir;

@@ -122,8 +122,9 @@ export const defaultSettings = (mac = onMac) => ({
   lastCable: null,
   monitor: null,
   micVolume: 1,
-  soundsVolume: 0.8,
-  monitorVolume: 0.5,
+  // Bajo, para no aturdir a nadie la primera vez. Quien quiera, lo sube.
+  soundsVolume: 0.1,
+  monitorVolume: 1,
   micMuted: false,
   noiseSuppression: false,
   queueSounds: false,

@@ -112,6 +112,18 @@ test('estado en disco: completa lo que falta y descarta lo que no sirve', () => 
   assert.deepEqual([odd.favorite, odd.archived, odd.shade], [false, false, 0]);
 });
 
+test('de fábrica los sonidos salen bajos y se oyen igual que como les llegan a los demás', () => {
+  const { soundsVolume, monitorVolume } = defaultSettings();
+  assert.deepEqual([soundsVolume, monitorVolume], [0.1, 1]);
+});
+
+test('quien ya usaba la app conserva sus volúmenes', () => {
+  const { settings } = normalizeState({
+    boards: [{ id: ID, name: 'Memes', sounds: [] }], settings: { soundsVolume: 0.8, monitorVolume: 0.5 },
+  });
+  assert.deepEqual([settings.soundsVolume, settings.monitorVolume], [0.8, 0.5]);
+});
+
 test('el atajo de fábrica para detener se puede usar en cada sistema', () => {
   assert.equal(defaultSettings(false).stopShortcut, 'Ctrl+Shift+F9');
   // En Mac, F9 necesita fn, y el modificador de siempre es Cmd.
