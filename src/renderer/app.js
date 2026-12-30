@@ -334,15 +334,16 @@ async function keepOriginal(file, label) {
 /**
  * Suma un audio al tablero, entero o en los tramos que se elijan. `at` es desde dónde ofrecer el
  * tramo, y `options`, lo que haga falta para leerlo (ver prepareSounds). Con `hasMore`, es una parte de
- * algo más largo: devuelve si se quiere sacar otra.
+ * algo más largo: devuelve si se quiere sacar otra. `source` es de dónde salió, si ya está guardado
+ * entero: { original, offset }, con el segundo en que empieza `file`.
  */
-async function addAudio(boardId, { file, label = file.name, at = null, hasMore = false, options = {} }) {
+async function addAudio(boardId, { file, label = file.name, at = null, hasMore = false, source = null, options = {} }) {
   // Las partes de un mismo audio comparten color, de más claro a más oscuro.
   const color = library.nextColor(state.boards.find((board) => board.id === boardId)?.sounds ?? []);
   let total = 1;
   let saved = 0;
   let again = false;
-  let original = null;
+  let original = source?.original;
   try {
     const sounds = prepareSounds(file, {
       ...options,
@@ -356,8 +357,10 @@ async function addAudio(boardId, { file, label = file.name, at = null, hasMore =
     });
     for await (const { sound, start, end, whole } of sounds) {
       // Un archivo entero ya es su propio original.
-      if (!whole) original ??= await keepOriginal(file, label);
-      const cut = !whole && original ? { cut: { original, start, end } } : {};
+      const needsOriginal = source || !whole;
+      if (needsOriginal) original ??= await keepOriginal(file, label);
+      const offset = source?.offset ?? 0;
+      const cut = needsOriginal && original ? { cut: { original, start: offset + start, end: offset + end } } : {};
       update(await api.addSound(boardId, { ...sound, ...cut, color, shade: shadeOf(saved, total) }));
       saved += 1;
     }
@@ -365,7 +368,7 @@ async function addAudio(boardId, { file, label = file.name, at = null, hasMore =
     const progress = saved ? `guardé ${saved} de ${total} sonidos y no pude seguir. ` : '';
     toast(`«${label}»: ${progress}${error.message}`, 'error');
   }
-  if (original) api.releaseOriginal(original).catch(() => {});
+  if (original && !source) api.releaseOriginal(original).catch(() => {});
   return again;
 }
 
@@ -392,12 +395,17 @@ async function addLink(link = '') {
   if (!first) return;
   whenFree(boardId, async () => {
     for (let audio = first; audio;) {
-      const { title, bytes, ext, convert, at, video } = audio;
+      const { title, bytes, ext, convert, at, offset, video, original } = audio;
       const again = await addAudio(boardId, {
-        file: new File([bytes], `${title}.${ext}`), label: title, at, hasMore: Boolean(video), options: { alwaysChoose: true, convert },
+        file: new File([bytes], `${title}.${ext}`),
+        label: title,
+        at,
+        hasMore: Boolean(video),
+        source: { original, offset },
+        options: { alwaysChoose: true, convert },
       });
-      if (video && !again) api.cancelLink(video.id).catch(() => {});
       audio = again ? await links.ask(audio) : null;
+      if (audio?.original !== original) api.releaseOriginal(original).catch(() => {});
     }
   });
 }

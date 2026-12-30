@@ -1,37 +1,44 @@
 // Sin internet: en lugar de yt-dlp contesta la prueba. Con internet, test/red/links.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cutFragments } from '../../src/main/fragments.js';
 import { fixture, launch, newBoard, newProfile, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
 const LINK = 'https://www.youtube.com/watch?v=abc';
+const ORIGINAL = '11111111-1111-4111-8111-111111111111';
 const dialogOpen = (page, id) => page.waitForSelector(`${id}[open]`, { timeout: 15000 });
 const dialogClosed = (page, id) => page.waitForFunction((selector) => !document.querySelector(selector).open, id);
 
 /**
  * Abre la app y contesta por el descargador. `info` es lo que dice del video y `audio` lo que entrega:
- * { file, ext, convert, at }. `errors` son las primeras respuestas. Con `hang`, nunca termina de buscar.
+ * { file, ext, convert, offset }. `errors` son las primeras respuestas. Con `hang`, nunca termina de buscar.
  */
 async function openApp(t, { info, audio, errors = [], hang = false } = {}) {
   const profile = newProfile(t);
   const session = await launch(t, profile);
-  const fake = { errors, hang, audio, info: { id: 7, title: 'Gol del Diego', duration: 8, start: null, ...info } };
+  const fake = { errors, hang, audio, info: { id: 7, original: null, title: 'Gol del Diego', duration: 8, start: null, ...info } };
   await session.app.evaluate(({ ipcMain, BrowserWindow }, { errors: failures, hang: stuck, audio: sound, info: video }) => {
     const { readFileSync } = process.getBuiltinModule('node:fs');
     globalThis.asked = [];
     const tell = (step, percent) => BrowserWindow.getAllWindows()[0].webContents.send('link:progress', { step, percent });
+    let downloads = 0;
+    const originalOf = (number) => `11111111-1111-4111-8111-11111111111${number}`;
+    const piece = () => {
+      const { file, ext, convert = false, offset = 0 } = sound;
+      return { bytes: new Uint8Array(readFileSync(file)), ext, convert, offset };
+    };
     const answers = {
       async 'link:inspect'() {
         tell('program', 45);
         if (stuck) await new Promise(() => {});
         return failures.length ? { ok: false, error: failures.shift() } : { ok: true, value: video };
       },
-      async 'link:download'() {
-        const { file, ext, convert = false, at = null } = sound;
-        return { ok: true, value: { bytes: new Uint8Array(readFileSync(file)), ext, convert, at } };
-      },
+      'link:download': async () => ({ ok: true, value: { original: originalOf(downloads += 1), ...piece() } }),
+      'original:read': async () => ({ ok: true, value: piece() }),
+      'original:release': async () => ({ ok: true, value: undefined }),
       'link:cancel': async () => ({ ok: true, value: undefined }),
     };
     for (const [channel, answer] of Object.entries(answers)) {
@@ -68,14 +75,14 @@ test('un link abre el editor con su título y se guarda en el tablero', async (t
   const [sound] = sounds();
   assert.equal(sound.name, 'Gol del Diego');
   assert.deepEqual(audioOf(sound), fs.readFileSync(fixture('gol.m4a')), 'entero, queda tal cual');
-  assert.deepEqual(await asked(), [['link:inspect', LINK], ['link:download', 7, 0]]);
+  assert.deepEqual(await asked(), [['link:inspect', LINK], ['link:download', 7, 0], ['original:release', ORIGINAL]]);
   assert.deepEqual(problems, []);
 });
 
 test('si el link trae el momento, el tramo empieza ahí', async (t) => {
   const file = path.join(tempDir(t), 'partido.wav');
   writeLongWav(file, 30);
-  const { page, bring, range } = await openApp(t, { info: { duration: 30, start: 12 }, audio: { file, ext: 'wav', at: 12 } });
+  const { page, bring, range } = await openApp(t, { info: { duration: 30, start: 12 }, audio: { file, ext: 'wav' } });
   await bring();
   await dialogOpen(page, '#trim-dialog');
   assert.deepEqual(await range(), ['12,00', '22,00']);
@@ -123,8 +130,8 @@ test('de un video largo se guarda un tramo y se busca en otro minuto, sin volver
   assert.deepEqual(sounds().map((sound) => sound.name), ['relato', 'grito']);
   await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
   assert.deepEqual(await asked(), [
-    ['link:inspect', LINK], ['link:download', 7, 300], ['link:download', 7, 2100], ['link:cancel', 7],
-  ], 'una sola búsqueda, y al terminar se borra lo bajado');
+    ['link:inspect', LINK], ['link:download', 7, 300], ['original:read', ORIGINAL, 2100], ['original:release', ORIGINAL],
+  ], 'una sola descarga, y al terminar avisa que ya no lo necesita');
   assert.deepEqual(problems, []);
 });
 
@@ -140,13 +147,13 @@ test('arrepentirse de buscar en otro minuto no pierde lo guardado, y se puede po
   assert.equal(await page.locator('#link-dialog [data-long]').isVisible(), false);
   await page.keyboard.press('Enter');
   await dialogOpen(page, '#trim-dialog');
-  assert.deepEqual((await asked()).at(-2), ['link:inspect', other]);
+  assert.deepEqual((await asked()).slice(-3), [['link:inspect', other], ['link:download', 7, 60], ['original:release', ORIGINAL]]);
   await again.click();
   await dialogOpen(page, '#link-dialog');
   await page.click('#link-dialog [data-cancel]');
   await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
   assert.equal(sounds().length, 2);
-  assert.deepEqual((await asked()).at(-1), ['link:cancel', null]);
+  assert.deepEqual((await asked()).slice(-2), [['link:cancel'], ['original:release', ORIGINAL.replace(/1$/, '2')]]);
 });
 
 test('un link pegado mientras se guarda un tramo espera su turno', async (t) => {
@@ -190,7 +197,7 @@ test('otro minuto se ofrece solo si el video no entró entero y hay algo para gu
   assert.equal(await again.isEnabled(), false);
   await page.click('#trim-dialog [data-cancel]');
   await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
-  assert.deepEqual((await asked()).at(-1), ['link:cancel', 7], 'cancelar el editor también borra lo bajado');
+  assert.deepEqual((await asked()).at(-1), ['original:release', ORIGINAL], 'cancelar el editor también borra lo bajado');
 
   const file = path.join(tempDir(t), 'partido.wav');
   writeLongWav(file, 15);
@@ -200,10 +207,11 @@ test('otro minuto se ofrece solo si el video no entró entero y hay algo para gu
 });
 
 test('un video largo con el momento en el link no pregunta nada', async (t) => {
-  const { page, bring, asked } = await openApp(t, { info: { duration: 8070, start: 754 }, audio: { file: fixture('gol.m4a'), ext: 'm4a', at: 1 } });
+  const { page, bring, asked, range } = await openApp(t, { info: { duration: 8070, start: 754 }, audio: { file: fixture('gol.m4a'), ext: 'm4a', offset: 753 } });
   await bring();
   await dialogOpen(page, '#trim-dialog');
   assert.deepEqual((await asked()).at(-1), ['link:download', 7, 754]);
+  assert.equal((await range())[0], '1,00');
 });
 
 test('muestra el avance, y cancelar lo frena sin guardar nada', async (t) => {
@@ -214,7 +222,7 @@ test('muestra el avance, y cancelar lo frena sin guardar nada', async (t) => {
   await page.click('#link-dialog [data-cancel]');
   await dialogClosed(page, '#link-dialog');
   for (let i = 0; i < 40 && (await asked()).length < 2; i += 1) await page.waitForTimeout(50);
-  assert.deepEqual((await asked()).at(-1), ['link:cancel', null]);
+  assert.deepEqual((await asked()).at(-1), ['link:cancel']);
   assert.deepEqual(sounds(), []);
   await page.click('#add-link');
   assert.equal(await page.inputValue('#link-dialog [name=link]'), '', 'la próxima vez empieza de cero');
@@ -313,10 +321,10 @@ test('si el video no se puede leer, lo dice', async (t) => {
 test('el pedazo de un video largo suena justo desde el momento elegido', async (t) => {
   const file = path.join(tempDir(t), 'pedazo.m4a');
   // En cada segundo del original suena un tono distinto: 300 Hz más 100 por segundo.
-  const { bytes, offset } = await cutFragments(fixture('fragmentado.m4a'), 13, 9);
+  const { bytes, start, offset } = await cutFragments(fixture('fragmentado.m4a'), 13, 9);
   fs.writeFileSync(file, bytes);
   const { page, bring, range, sounds, audioOf, problems } = await openApp(t, {
-    info: { duration: 8070, start: 13 }, audio: { file, ext: 'm4a', at: offset },
+    info: { duration: 8070, start: 13 }, audio: { file, ext: 'm4a', offset: start },
   });
   await bring();
   await dialogOpen(page, '#trim-dialog');
@@ -337,5 +345,73 @@ test('el pedazo de un video largo suena justo desde el momento elegido', async (
     const expected = 300 + 100 * (13 + second);
     assert.ok(Math.abs(hertz(second + 0.25) - expected) < 40, `segundo ${second}: ${hertz(second + 0.25)} Hz en vez de ${expected}`);
   }
+  assert.deepEqual(problems, []);
+});
+
+/**
+ * Un perfil con un sonido de un video que ya se había bajado. Contesta la app de verdad: si intentara
+ * bajarlo, primero tendría que ir a buscar el descargador, y quedaría su carpeta.
+ */
+async function openWithSaved(t, { file, ext, link, video, duration, cut }) {
+  const profile = newProfile(t);
+  const state = savedState(profile);
+  const sound = randomUUID();
+  for (const [folder, name, from] of [['audio', `${sound}.wav`, fixture('bocina.wav')], ['originales', `${ORIGINAL}.${ext}`, file]]) {
+    fs.mkdirSync(path.join(profile, folder), { recursive: true });
+    fs.copyFileSync(from, path.join(profile, folder, name));
+  }
+  state.boards[0].sounds = [{ id: sound, name: 'gol', file: `${sound}.wav`, duration: 1.5, cut: { original: ORIGINAL, ...cut } }];
+  state.originals = [{ id: ORIGINAL, ext, title: 'Final 2022', link, video, duration }];
+  fs.writeFileSync(path.join(profile, 'botonera.json'), JSON.stringify(state));
+  const session = await launch(t, profile);
+  await waitForPads(session.page, 1);
+  return {
+    ...session,
+    profile,
+    downloads: () => fs.existsSync(path.join(profile, 'descargador')),
+    async bring(pasted) {
+      await session.page.click('#add-link');
+      await session.page.fill('#link-dialog [name=link]', pasted);
+      await session.page.keyboard.press('Enter');
+    },
+  };
+}
+
+test('un link que ya se bajó se abre sin bajarlo de nuevo, aunque esté escrito distinto', async (t) => {
+  const file = path.join(tempDir(t), 'partido.wav');
+  writeLongWav(file, 30);
+  const { page, profile, bring, downloads, problems } = await openWithSaved(t, {
+    file, ext: 'wav', link: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', video: 'youtube:dQw4w9WgXcQ', duration: 30, cut: { start: 1, end: 2 },
+  });
+  await bring('https://youtu.be/dQw4w9WgXcQ?si=abc&t=12');
+  await dialogOpen(page, '#trim-dialog');
+  assert.equal(await page.inputValue('#trim-dialog [name=name]'), 'Final 2022');
+  assert.equal(await page.inputValue('#trim-dialog [name=start]'), '12,00');
+  assert.match(await page.textContent('#toasts'), /no lo bajé de nuevo/);
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 2);
+  const { originals, boards } = savedState(profile);
+  assert.equal(originals.length, 1);
+  assert.deepEqual(boards[0].sounds[1].cut, { original: ORIGINAL, start: 12, end: 22 });
+  assert.equal(downloads(), false);
+  assert.deepEqual(problems, []);
+});
+
+test('de un video largo que ya se bajó se elige el minuto en el momento, y el tramo queda ubicado en el video entero', async (t) => {
+  // Dura 24 segundos, en fragmentos, pero dice que son más de dos horas.
+  const { page, profile, bring, downloads, problems } = await openWithSaved(t, {
+    file: fixture('fragmentado.m4a'), ext: 'm4a', link: 'https://www.tiktok.com/@a/video/1', video: 'tiktok:1', duration: 8070, cut: { start: 1, end: 2 },
+  });
+  await bring('https://www.tiktok.com/@a/video/1');
+  await page.waitForSelector('#link-dialog [data-long]');
+  await page.fill('#link-dialog [name=moment]', '0:13');
+  await page.keyboard.press('Enter');
+  await dialogOpen(page, '#trim-dialog');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 2);
+  const { cut } = savedState(profile).boards[0].sounds[1];
+  assert.ok(Math.abs(cut.start - 13) < 0.001, String(cut.start));
+  assert.equal(downloads(), false);
+  assert.equal(fs.readdirSync(path.join(profile, 'originales')).length, 1);
   assert.deepEqual(problems, []);
 });

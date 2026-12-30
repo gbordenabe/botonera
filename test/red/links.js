@@ -1,5 +1,8 @@
 // Con internet y páginas de verdad: npm run test:links. No es parte de la publicación, porque depende de
 // cada página. Si una frena la descarga por parecerle automática, ese link se saltea y queda dicho.
+//
+// YouTube no se prueba, salvo que se pida con BOTONERA_YOUTUBE=1: después de unos pocos pedidos bloquea la
+// conexión, y deja de andar también para usar la app. Sin internet lo prueba test/e2e/links.test.js.
 import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -38,9 +41,20 @@ async function assertClean(page, profile) {
   assert.deepEqual(leftovers(), []);
 }
 
+const SKIP_YOUTUBE = !process.env.BOTONERA_YOUTUBE && 'Bloquea la conexión. Para probarlo igual: BOTONERA_YOUTUBE=1';
+
+/** Los audios enteros que quedaron guardados. */
+function originals(profile) {
+  const folder = path.join(profile, 'originales');
+  return fs.readdirSync(folder).sort().map((name) => {
+    const { size, mtimeMs } = fs.statSync(path.join(folder, name));
+    return { name, size, mtimeMs };
+  });
+}
+
 describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
   for (const [group, links] of Object.entries(GROUPS)) {
-    test(group, async (t) => {
+    test(group, { skip: group === 'YouTube' && SKIP_YOUTUBE }, async (t) => {
       const profile = newProfile(t);
       const { page, problems } = await launch(t, profile);
       let saved = 0;
@@ -77,19 +91,40 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
     });
   }
 
-  test('dos minutos distintos de un video largo, con una sola descarga', async (t) => {
+  test('un link pegado dos veces se baja una sola', async (t) => {
+    const profile = newProfile(t);
+    const { page, problems } = await launch(t, profile);
+    const [{ link }] = GROUPS['otras páginas'];
+    const times = [];
+    for (const count of [1, 2]) {
+      await page.click('#add-link');
+      await page.fill('#link-dialog [name=link]', link);
+      const began = performance.now();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelector('#trim-dialog').open
+        || document.querySelector('#link-dialog [data-error]').textContent, null, { timeout: PATIENCE });
+      times.push(performance.now() - began);
+      const error = await page.textContent('#link-dialog [data-error]');
+      if (/automática/.test(error)) return void t.skip(error);
+      assert.equal(error, '');
+      if (count === 2) assert.match(await page.textContent('#toasts'), /no lo bajé de nuevo/);
+      await page.click('#trim-dialog button[value=ok]');
+      await waitForPads(page, count);
+      assert.equal(originals(profile).length, 1);
+    }
+    t.diagnostic(`la primera vez ${(times[0] / 1000).toFixed(1)} s, la segunda ${(times[1] / 1000).toFixed(1)} s`);
+    const [first, second] = savedState(profile).boards[0].sounds;
+    assert.deepEqual(first.cut, second.cut);
+    await assertClean(page, profile);
+    assert.deepEqual(problems, []);
+  });
+
+  test('dos minutos distintos de un video largo, con una sola descarga', { skip: SKIP_YOUTUBE }, async (t) => {
     const profile = newProfile(t);
     const { page, problems } = await launch(t, profile);
     const [{ link }] = GROUPS.YouTube.filter(({ long }) => long);
     const opened = () => page.waitForFunction(() => document.querySelector('#trim-dialog').open
       || document.querySelector('#link-dialog [data-error]').textContent, null, { timeout: PATIENCE });
-    /** El video entero que quedó en el disco. */
-    const downloaded = () => {
-      const folder = fs.readdirSync(path.join(profile, 'descargador'), { recursive: true });
-      const [file] = folder.filter((name) => /(^|[\\/])audio\.\w+$/.test(name));
-      const { size, mtimeMs, birthtimeMs } = fs.statSync(path.join(profile, 'descargador', file));
-      return { file, size, mtimeMs, birthtimeMs };
-    };
     await page.click('#add-link');
     await page.fill('#link-dialog [name=link]', link);
     await page.keyboard.press('Enter');
@@ -97,7 +132,8 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
     const error = await page.textContent('#link-dialog [data-error]');
     if (/automática/.test(error)) return void t.skip(error);
     assert.equal(error, '');
-    const before = downloaded();
+    const before = originals(profile);
+    assert.equal(before.length, 1);
     await page.click('#trim-dialog [data-again]');
     await page.waitForSelector('#link-dialog [data-long]');
     await waitForPads(page, 1);
@@ -107,7 +143,7 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
     await opened();
     t.diagnostic(`el segundo pedazo tardó ${((performance.now() - began) / 1000).toFixed(1)} s`);
     assert.equal(await page.textContent('#link-dialog [data-error]'), '');
-    assert.deepEqual(downloaded(), before, 'no lo volvió a bajar');
+    assert.deepEqual(originals(profile), before, 'no lo volvió a bajar');
     await page.click('#trim-dialog button[value=ok]');
     await waitForPads(page, 2);
     const [first, second] = savedState(profile).boards[0].sounds.map(({ file }) => fs.readFileSync(path.join(profile, 'audio', file)));

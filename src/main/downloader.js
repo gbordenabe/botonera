@@ -2,7 +2,7 @@ import { rmSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { EXTENSIONS, MAX_DOWNLOAD_BYTES, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS } from '../shared/limits.js';
-import { cutFragments } from './fragments.js';
+import { toLink } from '../shared/link.js';
 import { YtdlpError } from './ytdlp.js';
 
 const INFO = 'info.json';
@@ -44,8 +44,7 @@ function unknownReason(output) {
 
 /**
  * Trae el audio de un link público, en dos pasos: `inspect` averigua qué es y `download` lo baja. Hay
- * un link a la vez: empezar otro cancela el anterior. `temp` es una carpeta solo para esto. Lo que dura
- * más de 20 minutos queda ahí hasta que se cancele, para sacarle otro pedazo sin volver a bajarlo.
+ * un link a la vez: empezar otro cancela el anterior. `temp` es una carpeta solo para esto.
  *
  * `onProgress` recibe { step, percent }: 'program' es yt-dlp bajándose, 'data' la consulta y 'audio' el
  * audio. `percent` es null cuando no se sabe.
@@ -94,26 +93,24 @@ export function createDownloader({ ytdlp, temp }) {
     }
   }
 
-  /** Lo que bajó yt-dlp, o el pedazo que empieza en `from` si es más de lo que entra en el editor. */
-  async function readAudio({ duration, start }, from) {
+  /** Lo que bajó yt-dlp. De lo que dura más de 20 minutos se lee un pedazo, así que puede pesar más. */
+  async function findAudio({ duration }) {
     const name = (await fs.readdir(temp)).find((file) => /^audio\.\w+$/.test(file));
-    if (!name) throw new Error('Pesa demasiado para traerlo.');
-    const file = path.join(temp, name);
-    const ext = path.extname(name).slice(1).toLowerCase();
-    const convert = !EXTENSIONS.includes(ext);
-    if (duration > MAX_IMPORT_SECONDS) {
-      const part = await cutFragments(file, from, MAX_IMPORT_SECONDS);
-      if (!part) throw new Error('Dura más de 20 minutos, y de esa página no puedo traer solo una parte.');
-      return { bytes: part.bytes, ext, convert, at: part.offset };
+    const file = name && path.join(temp, name);
+    if (!file || (!(duration > MAX_IMPORT_SECONDS) && (await fs.stat(file)).size > MAX_IMPORT_BYTES)) {
+      throw new Error('Pesa demasiado para traerlo.');
     }
-    if ((await fs.stat(file)).size > MAX_IMPORT_BYTES) throw new Error('Pesa demasiado para traerlo.');
-    return { bytes: new Uint8Array(await fs.readFile(file)), ext, convert, at: start };
+    const ext = path.extname(name).slice(1).toLowerCase();
+    return { file, ext, convert: !EXTENSIONS.includes(ext) };
   }
 
   return {
-    /** Qué hay en el link: { id, title, duration, start }, en segundos. Lo que no se sabe es null. */
+    /**
+     * Qué hay en el link: { id, title, duration, start, video }, con los tiempos en segundos. `video` lo
+     * reconoce aunque se llegue por otro link. Lo que no se sabe es null.
+     */
     async inspect(link, onProgress = () => {}) {
-      const mine = { stop: new AbortController(), running: null, info: null, downloaded: false };
+      const mine = { stop: new AbortController(), running: null, info: null, link: null };
       const previous = job;
       job = mine;
       return work(mine, async () => {
@@ -126,7 +123,9 @@ export function createDownloader({ ytdlp, temp }) {
           onProgress(progress);
           if (progress.percent === 100) onProgress({ step: 'data', percent: null });
         }));
-        // Una lista trae sus videos adentro, y un canal, listas adentro de listas.
+        // Una lista trae sus videos adentro, y un canal, listas adentro de listas. Su link no es el del
+        // video: mañana puede traer otro.
+        const isList = Boolean(video?.entries);
         while (video?.entries) [video] = video.entries;
         if (!video) throw new Error('No encontré ningún video en ese link.');
         if (video.is_live) throw new Error('Está en vivo. Probá cuando termine y quede publicado.');
@@ -134,24 +133,24 @@ export function createDownloader({ ytdlp, temp }) {
         await fs.writeFile(path.join(temp, INFO), JSON.stringify(video));
         const known = (value) => (Number.isFinite(value) ? value : null);
         lastId += 1;
+        mine.link = isList ? toLink(video.webpage_url ?? '') : link;
         mine.info = {
           id: lastId, title: video.title || 'Sin nombre', duration: known(video.duration), start: known(video.start_time),
+          video: video.extractor_key && video.id ? `${video.extractor_key.toLowerCase()}:${video.id}` : null,
         };
         return mine.info;
       });
     },
 
     /**
-     * Baja el audio de lo que encontró `inspect`: { bytes, ext, convert, at }. Si dura más de 20 minutos,
-     * trae los 20 que siguen a `from`, y se le puede volver a pedir. `convert` es que adentro puede
-     * haber un video. `at` es dónde quedó, en lo que devuelve, el momento que se eligió o el que traía
-     * el link.
+     * Baja lo que encontró `inspect` y se lo entrega a `keep`, que tiene que mudar el archivo a otro lado:
+     * { file, ext, convert, title, duration, link, video }. `convert` es que adentro puede haber un video.
+     * Devuelve lo que devuelva `keep`.
      */
-    async download(id, from, onProgress = () => {}) {
+    async download(id, keep, onProgress = () => {}) {
       const mine = job;
       if (!mine?.info || mine.info.id !== id) throw new Error('Ese video ya no lo tengo. Pegá el link de nuevo.');
       return work(mine, async () => {
-        if (mine.downloaded) return readAudio(mine.info, from);
         onProgress({ step: 'audio', percent: null });
         await ask([
           '--load-info-json', INFO, '-f', FORMAT, '-S', 'res:720', '-o', 'audio.%(ext)s',
@@ -164,19 +163,17 @@ export function createDownloader({ ytdlp, temp }) {
           const [, done, total] = /^AVANCE ([\d.]+) ([\d.]+)$/.exec(line) ?? [];
           if (total > 0) onProgress({ step: 'audio', percent: Math.min(Math.round((done / total) * 100), 100) });
         });
-        const audio = await readAudio(mine.info, from);
-        mine.downloaded = true;
-        if (mine.info.duration > MAX_IMPORT_SECONDS) return audio;
+        const { title, duration, video } = mine.info;
+        const kept = await keep({ ...await findAudio(mine.info), title, duration, link: mine.link, video });
         await clean();
         if (job === mine) job = null;
-        return audio;
+        return kept;
       });
     },
 
-    /** Frena y borra lo que haya. Con `id`, solo si sigue siendo ese video. */
-    async cancel(id = null) {
+    /** Frena y borra lo que haya. */
+    async cancel() {
       const current = job;
-      if (id !== null && current?.info?.id !== id) return;
       job = null;
       await stop(current);
       if (!job) await clean();

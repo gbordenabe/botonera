@@ -1,7 +1,7 @@
 // La ventana «Agregar desde un link». El audio lo trae el proceso principal: esta ventana no tiene internet.
 import { MAX_IMPORT_SECONDS } from '../shared/limits.js';
 import { formatClock, parseMoment } from '../shared/trim.js';
-import { $, openDialog } from './dialogs.js';
+import { $, openDialog, toast } from './dialogs.js';
 
 const STEPS = { program: 'Preparando el descargador…', data: 'Buscando el video…', audio: 'Bajando el audio…' };
 
@@ -33,11 +33,12 @@ export function createLinks({ api }) {
   }
 
   /**
-   * Pide un link y trae su audio: { title, bytes, ext, convert, at, video }, o null si se cancela. Si el
-   * video no entra en el editor y el link no dice el momento, pregunta desde cuál.
+   * Pide un link y trae su audio: { title, link, original, bytes, ext, convert, offset, at, video }, o
+   * null si se cancela. Si el video no entra en el editor y el link no dice el momento, pregunta desde
+   * cuál. `at` es ese momento dentro de lo que trajo, que empieza en el segundo `offset` del video.
    *
-   * `video` viene solo si quedó una parte afuera. Pasárselo a `ask` ofrece otro pedazo sin volver a
-   * bajarlo, y al terminar hay que avisar con `api.cancelLink(video.id)`.
+   * El audio queda guardado en `original`: al terminar hay que avisar con `api.releaseOriginal`. `video`
+   * viene solo si quedó una parte afuera, y pasárselo a `ask` ofrece otro pedazo sin volver a bajarlo.
    */
   async function ask({ link, video: known = null }) {
     // El video largo del que falta elegir el momento.
@@ -53,16 +54,22 @@ export function createLinks({ api }) {
       momentField.value = '0:00';
     }
 
-    async function bring(found, from) {
-      const rest = found.duration > MAX_IMPORT_SECONDS ? found : null;
-      audio = { title: found.title, link: linkField.value, video: rest, ...await api.downloadLink(found.id, from) };
+    /** Trae el audio desde `moment`, que es null si hay que ofrecerlo desde el principio. */
+    async function bring(found, moment) {
+      const { title, original: saved } = found;
+      const from = moment ?? 0;
+      const part = saved ? { original: saved, ...await api.readOriginal(saved, from) } : await api.downloadLink(found.id, from);
+      const rest = found.duration > MAX_IMPORT_SECONDS ? { ...found, original: part.original } : null;
+      audio = { title, link: linkField.value, video: rest, ...part, at: moment === null ? null : Math.max(moment - part.offset, 0) };
       if (!closed) dialog.close('ok');
+      else api.releaseOriginal(part.original).catch(() => {});
     }
 
     async function search() {
       const found = await api.inspectLink(linkField.value);
+      if (found.original && !closed) toast('Ya tenía el audio de ese link: no lo bajé de nuevo.');
       const fits = !(found.duration > MAX_IMPORT_SECONDS);
-      if (fits || (found.start !== null && found.start < found.duration)) await bring(found, fits ? 0 : found.start);
+      if (fits || (found.start !== null && found.start < found.duration)) await bring(found, found.start);
       else showLong(found);
     }
 

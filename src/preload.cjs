@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('botonera', {
   deleteSounds: (ids) => call('sounds:delete', ids),
   readSound: (id) => call('sound:read', id),
   keepOriginal: (file) => call('original:keep', file),
+  readOriginal: (id, from) => call('original:read', id, from),
   releaseOriginal: (id) => call('original:release', id),
   exportPack: (ids) => call('pack:export', ids),
   // La ruta sale del archivo que eligió la persona: la ventana no puede pedir una cualquiera.
@@ -29,7 +30,7 @@ contextBridge.exposeInMainWorld('botonera', {
   closePack: () => call('pack:close'),
   inspectLink: (link) => call('link:inspect', link),
   downloadLink: (id, from) => call('link:download', id, from),
-  cancelLink: (id = null) => call('link:cancel', id),
+  cancelLink: () => call('link:cancel'),
   onLinkProgress: (listener) => {
     ipcRenderer.on('link:progress', (_event, progress) => listener(progress));
   },

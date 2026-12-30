@@ -2,6 +2,7 @@ import path from 'node:path';
 import { ipcMain, shell } from 'electron';
 import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
+import { createLinks } from './links.js';
 import { openPack, writePack } from './packs.js';
 import {
   asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asSettingsPatch, asShortcut, asSoundImport,
@@ -16,6 +17,7 @@ import {
 export function registerIpc({
   origin, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress,
 }) {
+  const links = createLinks({ store, downloader });
   const snapshot = () => ({
     boards: store.state.boards,
     originals: store.state.originals,
@@ -79,6 +81,8 @@ export function registerIpc({
   handle('sound:read', (id) => store.readSound(asId(id)));
 
   handle('original:keep', (file) => store.keepOriginal(asOriginalFile(file)));
+  /** Lo entero, o el pedazo que empieza en `from` si es larguísimo. */
+  handle('original:read', (id, from) => store.readOriginal(asId(id), asMoment(from)));
   handle('original:release', (id) => store.releaseOriginal(asId(id)));
 
   handle('pack:export', async (ids) => {
@@ -125,9 +129,9 @@ export function registerIpc({
     return snapshot();
   });
 
-  handle('link:inspect', (link) => downloader.inspect(asLink(link), sendLinkProgress));
-  handle('link:download', (id, from) => downloader.download(asLinkId(id), asMoment(from), sendLinkProgress));
-  handle('link:cancel', (id) => downloader.cancel(id === null ? null : asLinkId(id)));
+  handle('link:inspect', (link) => links.inspect(asLink(link), sendLinkProgress));
+  handle('link:download', (id, from) => links.download(asLinkId(id), asMoment(from), sendLinkProgress));
+  handle('link:cancel', () => downloader.cancel());
 
   handle('shortcut:capture',(active) => capture(asBoolean(active)));
   mutate('shortcut:set', (target, value) => {
