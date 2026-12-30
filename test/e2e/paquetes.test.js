@@ -119,8 +119,9 @@ test('mientras exporta se puede seguir eligiendo, y un doble clic no exporta dos
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
   await app.evaluate(({ dialog }, filePath) => {
     global.asked = 0;
-    dialog.showSaveDialog = async () => {
+    dialog.showSaveDialog = async (_window, { defaultPath }) => {
       global.asked += 1;
+      global.suggested = defaultPath;
       await new Promise((resolve) => setTimeout(resolve, 700));
       return { canceled: false, filePath };
     };
@@ -135,6 +136,7 @@ test('mientras exporta se puede seguir eligiendo, y un doble clic no exporta dos
   await pad(page, 'risas').locator('.pad-key').click();
   await lastToast(page, 'Guardé 1 sonido en «uno.zip»');
   assert.equal(await app.evaluate(() => global.asked), 1);
+  assert.match(await app.evaluate(() => global.suggested), /^\d\d-\d\d-20\d\d-sonidos-botonera-\d\d-\d\d\.zip$/);
   assert.equal(await page.textContent('#selection-count'), '2 elegidos', 'lo que se eligió después sigue elegido');
   assert.equal(await page.isDisabled('[data-bulk=remove]'), false);
 });

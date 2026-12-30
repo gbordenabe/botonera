@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import yazl from 'yazl';
-import { openPack, writePack } from '../../src/main/packs.js';
+import { openPack, packFileName, writePack } from '../../src/main/packs.js';
 import { MAX_PACK_SOUND_BYTES } from '../../src/shared/limits.js';
 
 const opened = [];
@@ -53,6 +53,11 @@ test('lo exportado se vuelve a leer igual: audio, nombre, color, volumen y table
   const pack = await open(t, file);
   assert.deepEqual(pack.sounds, sounds.map(({ path: _, ...sound }) => ({ ...sound, long: false })));
   for (const [index, sound] of sounds.entries()) assert.deepEqual(await pack.read(index), fs.readFileSync(sound.path));
+});
+
+test('el archivo se llama con la fecha y la hora en que se exporta', () => {
+  assert.equal(packFileName(new Date(2026, 11, 29, 22, 23)), '29-12-2026-sonidos-botonera-22-23.zip');
+  assert.equal(packFileName(new Date(2027, 0, 5, 9, 4)), '05-01-2027-sonidos-botonera-09-04.zip');
 });
 
 test('adentro, los nombres sirven para Windows y no se pisan', async (t) => {

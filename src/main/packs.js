@@ -13,6 +13,13 @@ const MANIFEST = 'botonera.json';
 const MAX_MANIFEST_BYTES = 5 * 1024 * 1024;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 
+/** Cómo se llama lo que se exporta en ese momento: «29-12-2026-sonidos-botonera-22-23.zip». */
+export function packFileName(date) {
+  const two = (number) => String(number).padStart(2, '0');
+  const day = [two(date.getDate()), two(date.getMonth() + 1), date.getFullYear()].join('-');
+  return `${day}-sonidos-botonera-${two(date.getHours())}-${two(date.getMinutes())}.zip`;
+}
+
 /** Deja un nombre que sirva como archivo en Windows y en Mac. */
 function safeName(name) {
   const clean = name.replace(/[<>:"/\\|?*\p{Cc}]/gu, '_').replace(/[. ]+$/, '');

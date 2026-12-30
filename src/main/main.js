@@ -6,6 +6,7 @@ import {
 import { createDownloader } from './downloader.js';
 import { registerIpc } from './ipc.js';
 import { MAC_MENU } from './menu.js';
+import { packFileName } from './packs.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
@@ -201,7 +202,7 @@ async function start() {
   shortcuts.apply(store.state);
   const choosePackFile = () => dialog.showSaveDialog(window, {
     title: 'Exportar sonidos',
-    defaultPath: 'Sonidos de Botonera.zip',
+    defaultPath: packFileName(new Date()),
     filters: [{ name: 'Archivo .zip', extensions: ['zip'] }],
   });
   const ignoreMenu = (ignore) => window?.webContents.setIgnoreMenuShortcuts(ignore);
