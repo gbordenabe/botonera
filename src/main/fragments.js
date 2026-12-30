@@ -75,7 +75,8 @@ async function readFragments(file, size) {
  * Saca `seconds` segundos de un audio largo sin decodificarlo: entero no entraría en la memoria. Sirve
  * para el m4a en fragmentos que entrega YouTube; con cualquier otro archivo devuelve null.
  *
- * Corta donde empieza un fragmento. `offset` es a cuántos segundos del comienzo quedó `from`.
+ * Corta donde empieza un fragmento. `start` es en qué segundo del audio largo cae ese corte, y `offset`, a
+ * cuántos segundos del corte quedó `from`.
  */
 export async function cutFragments(path, from, seconds) {
   const file = await fs.open(path);
@@ -107,7 +108,8 @@ export async function cutFragments(path, from, seconds) {
       writeTime(moof, tfdt, 4, 4, start - origin);
       pieces.push(moof, await read(file, data));
     }
-    return { bytes: new Uint8Array(Buffer.concat(pieces)), offset: Math.max(from - origin / scale, 0) };
+    const start = origin / scale;
+    return { bytes: new Uint8Array(Buffer.concat(pieces)), start, offset: Math.max(from - start, 0) };
   } finally {
     await file.close();
   }

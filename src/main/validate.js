@@ -1,7 +1,7 @@
 // Todo lo que llega por IPC o se lee del disco pasa por acá antes de usarse.
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
-  COLORS, EXTENSIONS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
+  COLORS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { toLink } from '../shared/link.js';
@@ -100,6 +100,16 @@ function asDuration(value) {
   return value;
 }
 
+/** Un tramo de un audio, en segundos. */
+function asRange(value) {
+  const { start, end } = asRecord(value);
+  check(asMoment(end) > asMoment(start) && end - start <= MAX_SECONDS + 0.01, 'Tramo inválido');
+  return { start, end };
+}
+
+/** De qué tramo de qué original salió un sonido. */
+const asCut = (value) => ({ original: asId(asRecord(value).original), ...asRange(value) });
+
 const SETTINGS = {
   mic: asDevice,
   cable: asDevice,
@@ -151,16 +161,26 @@ function asPatch(value, fields) {
 export const asSettingsPatch = (value) => asPatch(value, SETTINGS);
 export const asSoundPatch = (value) => asPatch(value, SOUND);
 
+function asExt(value) {
+  check(EXTENSIONS.includes(value), 'Formato no admitido');
+  return value;
+}
+
+/** El archivo del que salió un sonido, para guardarlo entero. */
+export function asOriginalFile(value) {
+  const { title, ext, bytes } = asRecord(value);
+  check(bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= MAX_IMPORT_BYTES, 'Tamaño de audio fuera de rango');
+  return { title: asName(title), ext: asExt(ext), bytes };
+}
+
 export function asSoundImport(value) {
   const sound = asPatch(value, {
     name: asName,
     color: asColor,
     shade: asShade,
     duration: asDuration,
-    ext(ext) {
-      check(EXTENSIONS.includes(ext), 'Formato no admitido');
-      return ext;
-    },
+    cut: asCut,
+    ext: asExt,
     bytes(bytes) {
       check(bytes instanceof Uint8Array, 'Audio inválido');
       check(bytes.byteLength > 0 && bytes.byteLength <= MAX_STORED_BYTES, 'Tamaño de audio fuera de rango');
@@ -195,6 +215,30 @@ function normalizeSound(raw) {
     archived: valueOr(asBoolean, raw.archived, false),
     file: `${id}.${ext}`,
     duration: asDuration(raw.duration),
+    cut: valueOr(asCut, raw.cut, null),
+  };
+}
+
+function asVideo(value) {
+  check(typeof value === 'string' && value.length > 0 && value.length <= 300, 'Video inválido');
+  return value;
+}
+
+/**
+ * Un audio entero del que salieron sonidos. `link` es de dónde se bajó y `video`, cómo se reconoce ese
+ * video aunque el link sea otro. `convert` es que adentro puede haber un video.
+ */
+export function normalizeOriginal(raw) {
+  const { id, ext, title, link, video, duration, convert } = asRecord(raw);
+  check(typeof ext === 'string' && /^[a-z0-9]{1,5}$/.test(ext), 'Archivo original inválido');
+  return {
+    id: asId(id),
+    ext,
+    title: valueOr(asName, title, 'Sin nombre'),
+    link: valueOr(asLink, link, null),
+    video: valueOr(asVideo, video, null),
+    duration: valueOr(asMoment, duration, null),
+    convert: convert === true,
   };
 }
 
@@ -225,6 +269,15 @@ export function closeEmptyArchive(state) {
   if (state.view === 'archive' && archivedSounds(state).length === 0) state.view = 'board';
 }
 
+/** Saca los originales que no usa ningún sonido, y las referencias a los que no están. */
+export function matchOriginals(state) {
+  const sounds = state.boards.flatMap((board) => board.sounds);
+  const known = new Set(state.originals.map(({ id }) => id));
+  for (const sound of sounds) if (!known.has(sound.cut?.original)) sound.cut = null;
+  const used = new Set(sounds.map((sound) => sound.cut?.original));
+  state.originals = state.originals.filter(({ id }) => used.has(id));
+}
+
 /** Rearma el estado leído del disco. Lanza si no hay ningún tablero utilizable. */
 export function normalizeState(raw) {
   const seen = new Set();
@@ -250,7 +303,11 @@ export function normalizeState(raw) {
     if (Object.hasOwn(saved, key)) settings[key] = valueOr(parse, saved[key], settings[key]);
   }
   const active = boards.find((board) => board.id === raw.activeBoardId) ?? boards[0];
-  const state = { version: 1, activeBoardId: active.id, view: valueOr(asView, raw.view, 'board'), boards, settings };
+  const originals = collect(raw.originals, normalizeOriginal);
+  const state = {
+    version: 1, activeBoardId: active.id, view: valueOr(asView, raw.view, 'board'), boards, originals, settings,
+  };
+  matchOriginals(state);
   dropRepeatedShortcuts(state);
   closeEmptyArchive(state);
   return state;

@@ -4,8 +4,8 @@ import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
 import { openPack, writePack } from './packs.js';
 import {
-  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch,
-  asView,
+  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asSettingsPatch, asShortcut, asSoundImport,
+  asSoundPatch, asView,
 } from './validate.js';
 
 /**
@@ -18,6 +18,7 @@ export function registerIpc({
 }) {
   const snapshot = () => ({
     boards: store.state.boards,
+    originals: store.state.originals,
     activeBoardId: store.state.activeBoardId,
     view: store.state.view,
     settings: store.state.settings,
@@ -54,8 +55,9 @@ export function registerIpc({
   }
 
   handle('state:get', () => {
-    // La interfaz se pudo recargar mientras se elegía un atajo o se traía un link.
+    // La interfaz se pudo recargar mientras se elegía un atajo, se traía un link o se recortaba.
     capture(false);
+    store.releaseUnused();
     downloader.cancel().catch(() => {});
     return { ...snapshot(), notice: store.notice, cable: cableInfo(process.platform), version: updates.status() };
   });
@@ -75,6 +77,9 @@ export function registerIpc({
   ));
   mutate('sounds:delete', (ids) => store.deleteSounds(asIds(ids)));
   handle('sound:read', (id) => store.readSound(asId(id)));
+
+  handle('original:keep', (file) => store.keepOriginal(asOriginalFile(file)));
+  handle('original:release', (id) => store.releaseOriginal(asId(id)));
 
   handle('pack:export', async (ids) => {
     const sounds = store.soundsToExport(ids === null ? null : asIds(ids));

@@ -3,25 +3,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { allSounds, liveSounds, nextColor } from '../shared/library.js';
 import { STOP_NAME } from '../shared/limits.js';
-import { closeEmptyArchive, defaultSettings, normalizeState } from './validate.js';
+import { videoIn } from '../shared/link.js';
+import { withRetry } from './files.js';
+import { openOriginals } from './originals.js';
+import { closeEmptyArchive, defaultSettings, matchOriginals, normalizeOriginal, normalizeState } from './validate.js';
 
-const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
-
-/** Un antivirus o un backup pueden tomar el archivo un instante: se reintenta antes de fallar. */
-function withRetry(action) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return action();
-    } catch (error) {
-      if (attempt === 5 || !LOCKED.has(error.code)) throw error;
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
-    }
-  }
-}
+const DAMAGED = 'botonera.dañado-';
 
 function newState() {
   const board = { id: randomUUID(), name: 'Mi tablero', sounds: [] };
-  return { version: 1, activeBoardId: board.id, view: 'board', boards: [board], settings: defaultSettings() };
+  return { version: 1, activeBoardId: board.id, view: 'board', boards: [board], originals: [], settings: defaultSettings() };
 }
 
 function writeState(file, state) {
@@ -60,7 +51,14 @@ export function openStore(dir) {
   if (!main.state && spare.state) notice = 'backup';
   else if (!main.state && (main.exists || spare.exists)) notice = 'reset';
 
-  if (main.exists && !main.state) fs.renameSync(file, path.join(dir, `botonera.dañado-${Date.now()}.json`));
+  if (main.exists && !main.state) fs.renameSync(file, path.join(dir, `${DAMAGED}${Date.now()}.json`));
+  const originals = openOriginals(path.join(dir, 'originales'));
+  // Los que se guardaron y todavía no tienen ningún sonido: id → original.
+  const unused = new Map();
+  state.originals = state.originals.filter(originals.exists);
+  matchOriginals(state);
+  // Si alguna vez se recuperaron los datos, puede haber originales que solo conoce el archivo dañado.
+  if (!notice && !fs.readdirSync(dir).some((name) => name.startsWith(DAMAGED))) originals.sweep(state.originals);
   if (!main.state) writeState(file, state);
 
   function board(id, from = state) {
@@ -90,11 +88,14 @@ export function openStore(dir) {
     const draft = structuredClone(state);
     const result = change(draft);
     closeEmptyArchive(draft);
+    matchOriginals(draft);
     saving(() => {
       withRetry(() => fs.copyFileSync(file, backup));
       writeState(file, draft);
     });
+    const removed = state.originals.filter(({ id }) => !draft.originals.some((original) => original.id === id));
     state = draft;
+    removed.forEach(originals.remove);
     return result;
   }
 
@@ -119,10 +120,10 @@ export function openStore(dir) {
   }
 
   /** Guarda el audio y suma el sonido al tablero que devuelva `target`. Si falla no queda el audio suelto. */
-  function storeSound({ name, ext, duration, bytes, color = null, shade = 0, volume = 1 }, target) {
+  function storeSound({ name, ext, duration, bytes, color = null, shade = 0, volume = 1, cut = null }, target) {
     const id = randomUUID();
     const sound = {
-      id, name, color, shade, volume, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration,
+      id, name, color, shade, volume, shortcut: null, favorite: false, archived: false, file: `${id}.${ext}`, duration, cut,
     };
     try {
       saving(() => fs.writeFileSync(audioPath(sound), bytes));
@@ -130,13 +131,17 @@ export function openStore(dir) {
         const { sounds } = target(draft);
         sound.color ??= nextColor(sounds);
         sounds.push(sound);
+        if (unused.has(cut?.original)) draft.originals.push(unused.get(cut.original));
       });
+      unused.delete(cut?.original);
     } catch (error) {
       removeAudio(sound);
       throw error;
     }
     return sound;
   }
+
+  const findOriginal = (id) => state.originals.find((original) => original.id === id) ?? unused.get(id);
 
   const fingerprint = (bytes) => createHash('sha256').update(bytes).digest('hex');
   // Un audio guardado no cambia nunca, así que su huella se calcula una sola vez.
@@ -256,6 +261,79 @@ export function openStore(dir) {
     },
     readSound(id) {
       return fs.readFileSync(audioPath(locate(id).sound));
+    },
+    /**
+     * Cambia el audio de un sonido por otro tramo de su original, y deja todo lo demás igual. Si no
+     * tenía original, pasa a serlo el audio que tenía. Devuelve su id nuevo: es otro audio.
+     */
+    replaceAudio(id, { ext, duration, bytes, start, end }) {
+      const { sound: old } = locate(id);
+      const newId = randomUUID();
+      const own = old.cut ? null : normalizeOriginal({
+        id: randomUUID(), ext: path.extname(old.file).slice(1), title: old.name, duration: old.duration,
+      });
+      const sound = {
+        ...old, id: newId, file: `${newId}.${ext}`, duration, cut: { original: old.cut?.original ?? own.id, start, end },
+      };
+      try {
+        saving(() => {
+          fs.writeFileSync(audioPath(sound), bytes);
+          if (own) originals.copyFrom(own, audioPath(old));
+        });
+        commit((draft) => {
+          const { owner, sound: replaced } = locate(id, draft);
+          owner.sounds[owner.sounds.indexOf(replaced)] = sound;
+          if (own) draft.originals.push(own);
+        });
+      } catch (error) {
+        removeAudio(sound);
+        if (own) originals.remove(own);
+        throw error;
+      }
+      removeAudio(old);
+      return newId;
+    },
+
+    /**
+     * Guarda un audio entero, para los sonidos que salgan de él, y devuelve su id. Viene en `bytes`, o
+     * en `file`, que se muda. Hasta que un sonido lo use hay que soltarlo con `releaseOriginal`.
+     */
+    async keepOriginal({ bytes, file: source, ...details }) {
+      const same = bytes && await originals.findSame([...state.originals, ...unused.values()], bytes);
+      if (same) return same.id;
+      const original = normalizeOriginal({ ...details, id: randomUUID() });
+      await originals.save(original, { bytes, file: source }).catch((error) => saving(() => { throw error; }));
+      unused.set(original.id, original);
+      return original.id;
+    },
+    /** Lo borra, si no lo usa ningún sonido. */
+    releaseOriginal(id) {
+      if (unused.has(id)) originals.remove(unused.get(id));
+      unused.delete(id);
+    },
+    /** Los que se guardaron y no llegó a usar ningún sonido. */
+    releaseUnused() {
+      for (const id of unused.keys()) this.releaseOriginal(id);
+    },
+    async readOriginal(id, from = 0) {
+      const original = findOriginal(id);
+      if (!original || !originals.exists(original)) throw new Error('Ese audio original ya no lo tengo.');
+      return originals.read(original, from);
+    },
+    /** El que se bajó de ese link o es de ese video (ver videoIn), o null. */
+    findOriginal({ link, video = null }) {
+      const wanted = new Set([video, videoIn(link)].filter(Boolean));
+      return state.originals.find((original) => (
+        (original.link === link || wanted.has(original.video)) && originals.exists(original)
+      )) ?? null;
+    },
+    /** Cuánto ocupa cada uno: id → bytes. */
+    originalSizes: () => Object.fromEntries(state.originals.map((original) => [original.id, originals.size(original)])),
+    /** Libera su lugar. Sus sonidos siguen, pero ya no se pueden alargar. */
+    deleteOriginals(ids) {
+      commit((draft) => {
+        draft.originals = draft.originals.filter(({ id }) => !ids.includes(id));
+      });
     },
 
     updateSettings(patch) {

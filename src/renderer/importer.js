@@ -9,7 +9,7 @@ const READABLE = EXTENSIONS.join(', ');
 // Un mp3 de un minuto en la mejor calidad pesa 2,4 MB.
 const SMALL_BYTES = 3 * 1000 * 1000;
 
-function splitName(fileName) {
+export function splitName(fileName) {
   const dot = fileName.lastIndexOf('.');
   const name = (dot > 0 ? fileName.slice(0, dot) : fileName).slice(0, MAX_NAME_LENGTH).trim() || 'Sin nombre';
   return { name, ext: dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '' };
@@ -62,7 +62,9 @@ export async function sliceToWav(buffer, start = 0, end = buffer.duration) {
 export class TooLongError extends Error {}
 
 /**
- * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria.
+ * Prepara un archivo y entrega los sonidos para guardar, de a uno para no juntarlos en memoria:
+ * { sound, start, end, whole }. `whole` es que se guarda el archivo entero, tal cual.
+ *
  * Si es largo, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos elegidos, cada uno
  * { name, start, end }. Sin `chooseRanges` va entero, y lanza TooLongError si dura más de lo permitido.
  *
@@ -93,8 +95,9 @@ export async function* prepareSounds(file, { decode, chooseRanges, alwaysChoose 
   const choose = chooseRanges && buffer.duration > (alwaysChoose ? MIN_SECONDS : EDITOR_SECONDS);
   const ranges = choose ? await chooseRanges(buffer, name) : [whole];
   for (const { name: chosen, start, end } of ranges) {
-    const complete = start === whole.start && end === whole.end;
-    yield { name: chosen, ...await (complete && !convert ? keepWhole(file, buffer) : sliceToWav(buffer, start, end)) };
+    const complete = !convert && start === whole.start && end === whole.end;
+    const audio = await (complete ? keepWhole(file, buffer) : sliceToWav(buffer, start, end));
+    yield { sound: { name: chosen, ...audio }, start, end, whole: complete };
   }
 }
 

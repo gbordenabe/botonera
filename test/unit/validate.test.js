@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  asId, asIds, asName, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings, normalizeState,
+  asId, asIds, asName, asOriginalFile, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings, normalizeState,
 } from '../../src/main/validate.js';
 import { isValidAccelerator } from '../../src/shared/accelerator.js';
 
@@ -152,4 +152,23 @@ test('estado en disco: un atajo repetido queda en el tablero abierto, y Archivad
 
 test('estado en disco: sin tableros utilizables no es un estado válido', () => {
   for (const bad of [null, [], {}, { boards: [] }, { boards: 'x' }]) assert.throws(() => normalizeState(bad));
+});
+
+test('un sonido nuevo puede decir de qué tramo de un original salió', () => {
+  const sound = { name: 'Gol', ext: 'wav', duration: 3, bytes: wav };
+  const cut = { original: ID, start: 3600, end: 3603 };
+  assert.deepEqual(asSoundImport({ ...sound, cut }).cut, cut);
+  for (const bad of [
+    { ...cut, original: '../x' }, { ...cut, end: 3600 }, { ...cut, start: -1 }, { ...cut, end: 3700 }, { ...cut, end: NaN }, null, 'x',
+  ]) assert.throws(() => asSoundImport({ ...sound, cut: bad }), undefined, JSON.stringify(bad));
+});
+
+test('el original de un archivo: solo formatos conocidos y con algo adentro', () => {
+  const file = { title: ' Partido ', ext: 'mp3', bytes: wav };
+  assert.deepEqual(asOriginalFile(file), { ...file, title: 'Partido' });
+  // Lo que no se espera, como de qué link salió, no pasa.
+  assert.deepEqual(Object.keys(asOriginalFile({ ...file, file: 'C:/x', link: 'https://a.com' })), ['title', 'ext', 'bytes']);
+  for (const bad of [{ ext: 'exe' }, { ext: '../a' }, { bytes: new Uint8Array() }, { bytes: 'x' }, { title: '' }]) {
+    assert.throws(() => asOriginalFile({ ...file, ...bad }), undefined, JSON.stringify(bad));
+  }
 });

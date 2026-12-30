@@ -25,7 +25,7 @@ export function createPacks({ api, decode, update }) {
     try {
       const bytes = await api.readPackSound(index);
       if (!bytes) return 'repeated';
-      [sound] = await Array.fromAsync(prepareSounds(new File([bytes], fileName), { decode }));
+      [{ sound }] = await Array.fromAsync(prepareSounds(new File([bytes], fileName), { decode }));
     } catch (error) {
       return error instanceof TooLongError ? 'long' : 'failed';
     }

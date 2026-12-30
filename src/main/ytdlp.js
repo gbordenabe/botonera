@@ -1,13 +1,12 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import { saveVerified } from './download.js';
+import { moveFile } from './files.js';
 
 const RELEASES = 'https://github.com/yt-dlp/yt-dlp/releases';
 const VERSION = String.raw`\d{4}\.\d{2}\.\d{2}(?:\.\d+)?`;
 const CHECK_EVERY = 24 * 60 * 60 * 1000;
-const LOCKED = new Set(['EBUSY', 'EPERM', 'EACCES']);
 
 /** El programa contestó con un error. `output` es lo que dijo. */
 export class YtdlpError extends Error {
@@ -26,18 +25,6 @@ function killTree(child) {
   } catch {
     // Ya había terminado.
     child.kill('SIGKILL');
-  }
-}
-
-/** El antivirus suele tomar un instante lo recién descargado. */
-async function rename(from, to) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await fs.rename(from, to);
-    } catch (error) {
-      if (attempt === 20 || !LOCKED.has(error.code)) throw error;
-      await wait(100);
-    }
   }
 }
 
@@ -88,7 +75,7 @@ export function createYtdlp({
       const expected = sums.split('\n').map((line) => line.trim().split(/\s+\*?/)).find(([, name]) => name === asset)?.[0];
       const response = await request(`${from}/${asset}`, { signal, ms: 10 * 60_000 });
       await saveVerified(response, temporary, { sha256: expected, onPercent: onInstall, signal, mode: 0o755 });
-      await rename(temporary, fileOf(version));
+      await moveFile(temporary, fileOf(version));
     } finally {
       await fs.rm(temporary, { force: true, maxRetries: 5, retryDelay: 100 });
     }

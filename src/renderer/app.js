@@ -10,7 +10,7 @@ import {
   $, askName, confirmAction, element, mountShortcutField, onMac, openDialog, shortcutLabel, toast,
 } from './dialogs.js';
 import { chooseRanges } from './editor.js';
-import { prepareSounds } from './importer.js';
+import { prepareSounds, splitName } from './importer.js';
 import { createLinks } from './links.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
@@ -320,6 +320,17 @@ function drawQueue() {
 let importing = Promise.resolve();
 let importingPacks = false;
 
+/** Guarda el archivo del que salen unos tramos, para poder alargarlos después. '' si no se pudo. */
+async function keepOriginal(file, label) {
+  const { name: title, ext } = splitName(file.name);
+  try {
+    return await api.keepOriginal({ title, ext, bytes: new Uint8Array(await file.arrayBuffer()) });
+  } catch {
+    toast(`«${label}»: no pude guardar el audio original. El sonido queda, pero después no lo vas a poder alargar.`, 'error');
+    return '';
+  }
+}
+
 /**
  * Suma un audio al tablero, entero o en los tramos que se elijan. `at` es desde dónde ofrecer el
  * tramo, y `options`, lo que haga falta para leerlo (ver prepareSounds). Con `hasMore`, es una parte de
@@ -331,6 +342,7 @@ async function addAudio(boardId, { file, label = file.name, at = null, hasMore =
   let total = 1;
   let saved = 0;
   let again = false;
+  let original = null;
   try {
     const sounds = prepareSounds(file, {
       ...options,
@@ -342,14 +354,18 @@ async function addAudio(boardId, { file, label = file.name, at = null, hasMore =
         return chosen.ranges;
       },
     });
-    for await (const sound of sounds) {
-      update(await api.addSound(boardId, { ...sound, color, shade: shadeOf(saved, total) }));
+    for await (const { sound, start, end, whole } of sounds) {
+      // Un archivo entero ya es su propio original.
+      if (!whole) original ??= await keepOriginal(file, label);
+      const cut = !whole && original ? { cut: { original, start, end } } : {};
+      update(await api.addSound(boardId, { ...sound, ...cut, color, shade: shadeOf(saved, total) }));
       saved += 1;
     }
   } catch (error) {
     const progress = saved ? `guardé ${saved} de ${total} sonidos y no pude seguir. ` : '';
     toast(`«${label}»: ${progress}${error.message}`, 'error');
   }
+  if (original) api.releaseOriginal(original).catch(() => {});
   return again;
 }
 
