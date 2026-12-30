@@ -37,7 +37,11 @@ const OURS = 'Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($env:
 const running = () => JSON.parse(powershell(
   `$p = @(${OURS}); @{ count = $p.Count; visible = @($p | Where-Object { $_.MainWindowHandle -ne 0 }).Count -gt 0 } | ConvertTo-Json`,
 ));
-const killOurs = () => powershell(`${OURS} | Stop-Process -Force -ErrorAction SilentlyContinue; exit 0`);
+// Insiste, porque mientras se cierran la app puede reponer uno auxiliar, que quedaría suelto unos 15 segundos.
+const killOurs = () => powershell(`for ($i = 0; $i -lt 50; $i++) {
+  $p = @(${OURS}); if (!$p) { break }
+  $p | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 200
+}; exit 0`);
 // Windows la escribe con cuatro números: 1.7.0.0.
 const versionOf = () => powershell('(Get-Item -LiteralPath $env:BOTONERA_PROGRAMA).VersionInfo.ProductVersion').split('.').slice(0, 3).join('.');
 
