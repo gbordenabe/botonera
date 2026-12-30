@@ -26,8 +26,8 @@ contextBridge.exposeInMainWorld('botonera', {
   addPackSound: (index, boardId, sound) => call('pack:add', index, boardId, sound),
   closePack: () => call('pack:close'),
   inspectLink: (link) => call('link:inspect', link),
-  downloadLink: (from) => call('link:download', from),
-  cancelLink: () => call('link:cancel'),
+  downloadLink: (id, from) => call('link:download', id, from),
+  cancelLink: (id = null) => call('link:cancel', id),
   onLinkProgress: (listener) => {
     ipcRenderer.on('link:progress', (_event, progress) => listener(progress));
   },

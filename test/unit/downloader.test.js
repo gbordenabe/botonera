@@ -32,12 +32,25 @@ function setup(t, { info = VIDEO, audio = 'gol.m4a', as = 'audio.m4a', fails = [
     },
     update: async () => updates.shift() ?? false,
   };
-  return { downloader: createDownloader({ ytdlp, temp }), temp, calls, files: () => (fs.existsSync(temp) ? fs.readdirSync(temp) : []) };
+  const downloader = createDownloader({ ytdlp, temp });
+  /** Los dos pasos seguidos. */
+  async function bring(from = 0, onProgress = undefined) {
+    const { id } = await downloader.inspect(LINK, onProgress);
+    return downloader.download(id, from, onProgress);
+  }
+  return { downloader, bring, temp, calls, files: () => (fs.existsSync(temp) ? fs.readdirSync(temp) : []) };
 }
+
+/** Lo que dice del video, sin el número que le pone para reconocerlo después. */
+const describe = async (inspecting) => {
+  const { id, ...rest } = await inspecting;
+  assert.ok(Number.isInteger(id), String(id));
+  return rest;
+};
 
 test('dice el título, cuánto dura y el momento que traía el link', async (t) => {
   const { downloader } = setup(t, { info: { ...VIDEO, start_time: 12 } });
-  assert.deepEqual(await downloader.inspect(LINK), { title: 'Gol del Diego', duration: 40, start: 12 });
+  assert.deepEqual(await describe(downloader.inspect(LINK)), { title: 'Gol del Diego', duration: 40, start: 12 });
 });
 
 test('el link va separado de las opciones', async (t) => {
@@ -47,10 +60,9 @@ test('el link va separado de las opciones', async (t) => {
 });
 
 test('entrega el audio tal cual, avisa el avance y no deja nada en el disco', async (t) => {
-  const { downloader, files } = setup(t, { info: { ...VIDEO, start_time: 12 } });
+  const { bring, files } = setup(t, { info: { ...VIDEO, start_time: 12 } });
   const progress = [];
-  await downloader.inspect(LINK, (step) => progress.push(step));
-  const { bytes, ...rest } = await downloader.download(0, (step) => progress.push(step));
+  const { bytes, ...rest } = await bring(0, (step) => progress.push(step));
   assert.deepEqual(rest, { ext: 'm4a', convert: false, at: 12 });
   assert.deepEqual(Buffer.from(bytes), fs.readFileSync(path.join(FIXTURES, 'gol.m4a')));
   assert.deepEqual(progress, [
@@ -60,24 +72,46 @@ test('entrega el audio tal cual, avisa el avance y no deja nada en el disco', as
 });
 
 test('si vino un video, avisa que hay que quedarse solo con el sonido', async (t) => {
-  const { downloader } = setup(t, { as: 'audio.mp4' });
-  await downloader.inspect(LINK);
-  const { ext, convert } = await downloader.download(0);
+  const { bring } = setup(t, { as: 'audio.mp4' });
+  const { ext, convert } = await bring();
   assert.deepEqual({ ext, convert }, { ext: 'mp4', convert: true });
 });
 
+const LONG = { info: { ...VIDEO, duration: 8000 }, audio: 'fragmentado.m4a' };
+
 test('de un video de más de 20 minutos trae el pedazo desde el momento elegido', async (t) => {
-  const { downloader } = setup(t, { info: { ...VIDEO, duration: 8000 }, audio: 'fragmentado.m4a' });
-  await downloader.inspect(LINK);
-  const { bytes, at } = await downloader.download(9);
+  const { bring } = setup(t, LONG);
+  const { bytes, at } = await bring(9);
   assert.ok(at >= 0 && at < 3, String(at));
   assert.ok(bytes.length < fs.statSync(path.join(FIXTURES, 'fragmentado.m4a')).size);
 });
 
+test('de un video largo se sacan varios pedazos con una sola descarga, y al terminar no queda nada', async (t) => {
+  const { downloader, calls, files } = setup(t, LONG);
+  const { id } = await downloader.inspect(LINK);
+  const first = await downloader.download(id, 3);
+  const second = await downloader.download(id, 13);
+  assert.equal(calls.length, 2, 'una consulta y una descarga');
+  assert.notDeepEqual(Buffer.from(first.bytes), Buffer.from(second.bytes));
+  assert.deepEqual(Buffer.from((await downloader.download(id, 3)).bytes), Buffer.from(first.bytes));
+  await downloader.cancel(id);
+  assert.deepEqual(files(), []);
+  await assert.rejects(downloader.download(id, 3), /ya no lo tengo/);
+});
+
+test('un link pedido en el medio no se mezcla con el anterior', async (t) => {
+  const { downloader } = setup(t, LONG);
+  const old = await downloader.inspect(LINK);
+  await downloader.download(old.id, 3);
+  const { id } = await downloader.inspect(LINK);
+  await assert.rejects(downloader.download(old.id, 13), /ya no lo tengo/);
+  await downloader.cancel(old.id);
+  assert.ok((await downloader.download(id, 3)).bytes.length > 0, 'terminar con el viejo no cancela el nuevo');
+});
+
 test('si de un video largo no se puede traer un pedazo, lo dice', async (t) => {
-  const { downloader } = setup(t, { info: { ...VIDEO, duration: 8000 } });
-  await downloader.inspect(LINK);
-  await assert.rejects(downloader.download(0), /más de 20 minutos/);
+  const { bring } = setup(t, { info: { ...VIDEO, duration: 8000 } });
+  await assert.rejects(bring(), /más de 20 minutos/);
 });
 
 test('rechaza lo que está en vivo, lo que no tiene sonido y los links sin video', async (t) => {
@@ -89,21 +123,20 @@ test('rechaza lo que está en vivo, lo que no tiene sonido y los links sin video
 });
 
 test('de una lista toma el primer video, y sin duración conocida sigue igual', async (t) => {
-  const { downloader } = setup(t, { info: { _type: 'playlist', entries: [{ ...VIDEO, duration: undefined }] } });
-  assert.deepEqual(await downloader.inspect(LINK), { title: 'Gol del Diego', duration: null, start: null });
-  assert.equal((await downloader.download(0)).ext, 'm4a');
+  const { downloader, bring } = setup(t, { info: { _type: 'playlist', entries: [{ ...VIDEO, duration: undefined }] } });
+  assert.deepEqual(await describe(downloader.inspect(LINK)), { title: 'Gol del Diego', duration: null, start: null });
+  assert.equal((await bring()).ext, 'm4a');
 });
 
 test('del link de un canal, que trae listas adentro de listas, también toma un solo video', async (t) => {
-  const { downloader } = setup(t, { info: { title: 'Canal', entries: [{ title: 'Videos', entries: [VIDEO, VIDEO] }] } });
+  const { downloader, bring } = setup(t, { info: { title: 'Canal', entries: [{ title: 'Videos', entries: [VIDEO, VIDEO] }] } });
   assert.equal((await downloader.inspect(LINK)).title, 'Gol del Diego');
-  await downloader.download(0);
+  await bring();
 });
 
 test('si pesa demasiado, yt-dlp no lo baja y se avisa', async (t) => {
-  const { downloader } = setup(t, { as: null });
-  await downloader.inspect(LINK);
-  await assert.rejects(downloader.download(0), /Pesa demasiado/);
+  const { bring } = setup(t, { as: null });
+  await assert.rejects(bring(), /Pesa demasiado/);
 });
 
 test('ante un error desconocido actualiza el programa y prueba una vez más', async (t) => {
@@ -128,7 +161,7 @@ test('cancelar corta lo que está haciendo y limpia', async (t) => {
   await downloader.cancel();
   await inspecting;
   assert.deepEqual(files(), []);
-  await assert.rejects(downloader.download(0), /Primero/);
+  await assert.rejects(downloader.download(1, 0), /ya no lo tengo/);
 });
 
 test('un link nuevo reemplaza al anterior', async (t) => {

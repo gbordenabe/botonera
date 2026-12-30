@@ -348,7 +348,8 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 .trim-fields { display: grid; grid-template-columns: 110px 110px 1fr auto auto; align-items: end; gap: 0.75rem; }
 .trim-length { padding-bottom: 0.4rem; }
 .trim-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.trim-foot { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; }
+.trim-foot { display: flex; gap: 0.6rem; }
+.trim-foot label { flex: 1; min-width: 0; }
 
 .switch { display: flex; padding: 3px; border: 0; border-radius: 6px; background: var(--ranura); }
 .switch legend { position: absolute; clip-path: inset(50%); }

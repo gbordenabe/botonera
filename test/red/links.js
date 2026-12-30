@@ -30,6 +30,14 @@ function loudest(wav) {
   return peak / 32768;
 }
 
+/** Al terminar queda yt-dlp y nada de lo que bajó. */
+async function assertClean(page, profile) {
+  const leftovers = () => fs.readdirSync(path.join(profile, 'descargador')).filter((name) => !/^(yt-dlp-|cache$)/.test(name));
+  // Se borra después de cerrar la ventana.
+  for (let i = 0; i < 40 && leftovers().length; i += 1) await page.waitForTimeout(50);
+  assert.deepEqual(leftovers(), []);
+}
+
 describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
   for (const [group, links] of Object.entries(GROUPS)) {
     test(group, async (t) => {
@@ -64,11 +72,48 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
           assert.ok(loudest(fs.readFileSync(path.join(profile, 'audio', sound.file))) > 0.02, 'está mudo');
         });
       }
-      const leftovers = () => fs.readdirSync(path.join(profile, 'descargador')).filter((name) => !/^(yt-dlp-|cache$)/.test(name));
-      // Cancelar limpia después de cerrar la ventana.
-      for (let i = 0; i < 40 && leftovers().length; i += 1) await page.waitForTimeout(50);
-      assert.deepEqual(leftovers(), []);
+      await assertClean(page, profile);
       assert.deepEqual(problems, []);
     });
   }
+
+  test('dos minutos distintos de un video largo, con una sola descarga', async (t) => {
+    const profile = newProfile(t);
+    const { page, problems } = await launch(t, profile);
+    const [{ link }] = GROUPS.YouTube.filter(({ long }) => long);
+    const opened = () => page.waitForFunction(() => document.querySelector('#trim-dialog').open
+      || document.querySelector('#link-dialog [data-error]').textContent, null, { timeout: PATIENCE });
+    /** El video entero que quedó en el disco. */
+    const downloaded = () => {
+      const folder = fs.readdirSync(path.join(profile, 'descargador'), { recursive: true });
+      const [file] = folder.filter((name) => /(^|[\\/])audio\.\w+$/.test(name));
+      const { size, mtimeMs, birthtimeMs } = fs.statSync(path.join(profile, 'descargador', file));
+      return { file, size, mtimeMs, birthtimeMs };
+    };
+    await page.click('#add-link');
+    await page.fill('#link-dialog [name=link]', link);
+    await page.keyboard.press('Enter');
+    await opened();
+    const error = await page.textContent('#link-dialog [data-error]');
+    if (/automática/.test(error)) return void t.skip(error);
+    assert.equal(error, '');
+    const before = downloaded();
+    await page.click('#trim-dialog [data-again]');
+    await page.waitForSelector('#link-dialog [data-long]');
+    await waitForPads(page, 1);
+    await page.fill('#link-dialog [name=moment]', '5:00');
+    const began = performance.now();
+    await page.keyboard.press('Enter');
+    await opened();
+    t.diagnostic(`el segundo pedazo tardó ${((performance.now() - began) / 1000).toFixed(1)} s`);
+    assert.equal(await page.textContent('#link-dialog [data-error]'), '');
+    assert.deepEqual(downloaded(), before, 'no lo volvió a bajar');
+    await page.click('#trim-dialog button[value=ok]');
+    await waitForPads(page, 2);
+    const [first, second] = savedState(profile).boards[0].sounds.map(({ file }) => fs.readFileSync(path.join(profile, 'audio', file)));
+    assert.ok(loudest(first) > 0.02 && loudest(second) > 0.02, 'está mudo');
+    assert.notDeepEqual(first, second);
+    await assertClean(page, profile);
+    assert.deepEqual(problems, []);
+  });
 });

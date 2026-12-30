@@ -7,13 +7,12 @@ import { drag, onCommit } from './wave.js';
 const FIRST_SIZE = 10;
 const sounds = (count) => (count === 1 ? '1 sonido' : `${count} sonidos`);
 
-export function createSplitter({ dialog, wave, signal }) {
+export function createSplitter({ dialog, wave, signal, setSave }) {
   const list = $('[data-part-list]', dialog);
   const layer = $('[data-parts]', dialog);
   const sizeField = $('[name=size]', dialog);
   const allButton = $('[data-all]', dialog);
   const summary = $('[data-summary]', dialog);
-  const saveButton = $('button[value=ok]', dialog);
   // Por posición: las duraciones distintas a la general y lo que se tildó o destildó a mano.
   const custom = new Map();
   const choices = new Map();
@@ -115,8 +114,7 @@ export function createSplitter({ dialog, wave, signal }) {
 
     const count = keep.filter(Boolean).length;
     allButton.textContent = count ? 'Destildar todas' : 'Tildar todas';
-    saveButton.textContent = `Guardar ${sounds(count)}`;
-    saveButton.disabled = count === 0 || count > MAX_KEPT_PARTS;
+    setSave(`Guardar ${sounds(count)}`, count > 0 && count <= MAX_KEPT_PARTS);
     summary.textContent = `Tildadas: ${count} de ${parts.length}`;
     if (count === 0) summary.textContent = 'Tildá al menos una parte.';
     if (count > MAX_KEPT_PARTS) summary.textContent = `Se guardan hasta ${MAX_KEPT_PARTS} por vez. Destildá ${count - MAX_KEPT_PARTS}.`;

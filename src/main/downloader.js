@@ -44,13 +44,15 @@ function unknownReason(output) {
 
 /**
  * Trae el audio de un link público, en dos pasos: `inspect` averigua qué es y `download` lo baja. Hay
- * un link a la vez: empezar otro cancela el anterior. `temp` es una carpeta solo para esto.
+ * un link a la vez: empezar otro cancela el anterior. `temp` es una carpeta solo para esto. Lo que dura
+ * más de 20 minutos queda ahí hasta que se cancele, para sacarle otro pedazo sin volver a bajarlo.
  *
  * `onProgress` recibe { step, percent }: 'program' es yt-dlp bajándose, 'data' la consulta y 'audio' el
  * audio. `percent` es null cuando no se sabe.
  */
 export function createDownloader({ ytdlp, temp }) {
   let job = null;
+  let lastId = 0;
 
   function cleanNow() {
     try {
@@ -109,9 +111,9 @@ export function createDownloader({ ytdlp, temp }) {
   }
 
   return {
-    /** Qué hay en el link: { title, duration, start }, en segundos. Lo que no se sabe es null. */
+    /** Qué hay en el link: { id, title, duration, start }, en segundos. Lo que no se sabe es null. */
     async inspect(link, onProgress = () => {}) {
-      const mine = { stop: new AbortController(), running: null, info: null };
+      const mine = { stop: new AbortController(), running: null, info: null, downloaded: false };
       const previous = job;
       job = mine;
       return work(mine, async () => {
@@ -131,20 +133,25 @@ export function createDownloader({ ytdlp, temp }) {
         if (video.formats?.every(({ acodec }) => acodec === 'none')) throw new Error('Ese video no tiene sonido.');
         await fs.writeFile(path.join(temp, INFO), JSON.stringify(video));
         const known = (value) => (Number.isFinite(value) ? value : null);
-        mine.info = { title: video.title || 'Sin nombre', duration: known(video.duration), start: known(video.start_time) };
+        lastId += 1;
+        mine.info = {
+          id: lastId, title: video.title || 'Sin nombre', duration: known(video.duration), start: known(video.start_time),
+        };
         return mine.info;
       });
     },
 
     /**
      * Baja el audio de lo que encontró `inspect`: { bytes, ext, convert, at }. Si dura más de 20 minutos,
-     * trae los 20 que siguen a `from`. `convert` es que adentro puede haber un video. `at` es dónde
-     * quedó, en lo que devuelve, el momento que se eligió o el que traía el link.
+     * trae los 20 que siguen a `from`, y se le puede volver a pedir. `convert` es que adentro puede
+     * haber un video. `at` es dónde quedó, en lo que devuelve, el momento que se eligió o el que traía
+     * el link.
      */
-    async download(from, onProgress = () => {}) {
+    async download(id, from, onProgress = () => {}) {
       const mine = job;
-      if (!mine?.info) throw new Error('Primero hay que elegir un link.');
+      if (!mine?.info || mine.info.id !== id) throw new Error('Ese video ya no lo tengo. Pegá el link de nuevo.');
       return work(mine, async () => {
+        if (mine.downloaded) return readAudio(mine.info, from);
         onProgress({ step: 'audio', percent: null });
         await ask([
           '--load-info-json', INFO, '-f', FORMAT, '-S', 'res:720', '-o', 'audio.%(ext)s',
@@ -158,14 +165,18 @@ export function createDownloader({ ytdlp, temp }) {
           if (total > 0) onProgress({ step: 'audio', percent: Math.min(Math.round((done / total) * 100), 100) });
         });
         const audio = await readAudio(mine.info, from);
+        mine.downloaded = true;
+        if (mine.info.duration > MAX_IMPORT_SECONDS) return audio;
         await clean();
         if (job === mine) job = null;
         return audio;
       });
     },
 
-    async cancel() {
+    /** Frena y borra lo que haya. Con `id`, solo si sigue siendo ese video. */
+    async cancel(id = null) {
       const current = job;
+      if (id !== null && current?.info?.id !== id) return;
       job = null;
       await stop(current);
       if (!job) await clean();

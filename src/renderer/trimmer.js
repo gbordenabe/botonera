@@ -11,12 +11,11 @@ import { drag, onCommit } from './wave.js';
 const MOVERS = { start: moveStart, end: moveEnd };
 const PLACERS = { start: placeStart, end: placeEnd };
 
-export function createTrimmer({ dialog, wave, signal, at, name }) {
+export function createTrimmer({ dialog, wave, signal, at, name, setSave }) {
   const fields = { start: $('[name=start]', dialog), end: $('[name=end]', dialog) };
   const handles = { start: $('[data-drag=start]', dialog), end: $('[data-drag=end]', dialog) };
   const whole = $('[data-drag=whole]', dialog);
   const previewButton = $('[data-preview]', dialog);
-  const saveButton = $('button[value=ok]', dialog);
   const addButton = $('[data-add]', dialog);
   // Con un solo tramo, el nombre es el de abajo. Con más, cada uno lleva el suyo en la lista.
   const onlyName = $('[name=name]', dialog);
@@ -106,8 +105,7 @@ export function createTrimmer({ dialog, wave, signal, at, name }) {
     list.hidden = !several;
     onlyName.disabled = several;
     addButton.disabled = ranges.length >= MAX_KEPT_PARTS;
-    saveButton.textContent = several ? `Guardar ${ranges.length} sonidos` : 'Guardar sonido';
-    saveButton.disabled = false;
+    setSave(several ? `Guardar ${ranges.length} sonidos` : 'Guardar sonido', true);
   }
 
   function select(next) {

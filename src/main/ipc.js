@@ -4,7 +4,8 @@ import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
 import { openPack, writePack } from './packs.js';
 import {
-  asBoolean, asId, asIds, asLink, asMoment, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch, asView,
+  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asSettingsPatch, asShortcut, asSoundImport, asSoundPatch,
+  asView,
 } from './validate.js';
 
 /**
@@ -120,8 +121,8 @@ export function registerIpc({
   });
 
   handle('link:inspect', (link) => downloader.inspect(asLink(link), sendLinkProgress));
-  handle('link:download', (from) => downloader.download(asMoment(from), sendLinkProgress));
-  handle('link:cancel', () => downloader.cancel());
+  handle('link:download', (id, from) => downloader.download(asLinkId(id), asMoment(from), sendLinkProgress));
+  handle('link:cancel', (id) => downloader.cancel(id === null ? null : asLinkId(id)));
 
   handle('shortcut:capture',(active) => capture(asBoolean(active)));
   mutate('shortcut:set', (target, value) => {

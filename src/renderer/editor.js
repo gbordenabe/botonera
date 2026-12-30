@@ -5,18 +5,25 @@ import { createTrimmer } from './trimmer.js';
 import { createWave } from './wave.js';
 
 /**
- * Abre el editor de un audio largo y devuelve los tramos a guardar, cada uno { name, start, end }.
- * La lista vuelve vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se sabe.
+ * Abre el editor de un audio largo y devuelve { ranges, again }. `ranges` son los tramos a guardar, cada
+ * uno { name, start, end }, y queda vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se
+ * sabe. Con `hasMore`, el audio es una parte de algo más largo, y `again` dice si después se quiere otra.
  */
-export async function chooseRanges(engine, buffer, name, at = null) {
+export async function chooseRanges(engine, buffer, name, { at = null, hasMore = false } = {}) {
   const dialog = $('#trim-dialog');
   const nameField = $('[name=name]', dialog);
+  const saveButton = $('button[value=ok]', dialog);
+  const againButton = $('[data-again]', dialog);
   const listeners = new AbortController();
   const { signal } = listeners;
   const wave = createWave({ dialog, engine, buffer, signal });
+  function setSave(text, enabled) {
+    saveButton.textContent = text;
+    for (const button of [saveButton, againButton]) button.disabled = !enabled;
+  }
   const modes = {
-    range: createTrimmer({ dialog, wave, signal, at, name }),
-    parts: createSplitter({ dialog, wave, signal }),
+    range: createTrimmer({ dialog, wave, signal, at, name, setSave }),
+    parts: createSplitter({ dialog, wave, signal, setSave }),
   };
   const { duration } = buffer;
   const length = `«${name}» dura ${formatSeconds(duration)} ${duration < 60 ? 's' : 'min'}.`;
@@ -36,6 +43,10 @@ export async function chooseRanges(engine, buffer, name, at = null) {
     input.addEventListener('change', () => setMode(input.value), { signal });
   }
   nameField.value = name;
+  againButton.hidden = !hasMore;
+  againButton.addEventListener('click', () => {
+    if (nameField.reportValidity()) dialog.close('again');
+  }, { signal });
   dialog.addEventListener('keydown', (event) => {
     // Enter en un campo o una casilla enviaría el formulario, y se guardaría sin ver el resultado.
     if (event.key === 'Enter' && event.target.matches('input') && event.target !== nameField) event.preventDefault();
@@ -48,5 +59,5 @@ export async function chooseRanges(engine, buffer, name, at = null) {
   const result = await answer;
   listeners.abort();
   wave.stop();
-  return result === 'ok' ? mode.result(nameField.value.trim() || name) : [];
+  return { ranges: result ? mode.result(nameField.value.trim() || name) : [], again: result === 'again' };
 }

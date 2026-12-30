@@ -115,8 +115,10 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
       () => api.inspectLink('file:///C:/Windows/win.ini'),
       () => api.inspectLink('--exec=calc'),
       () => api.inspectLink(null),
-      () => api.downloadLink('0'),
-      () => api.downloadLink(0),
+      () => api.downloadLink(1, '0'),
+      () => api.downloadLink('1', 0),
+      () => api.downloadLink(1, 0),
+      () => api.cancelLink('1'),
     ];
     const results = [];
     for (const attempt of attempts) results.push(await attempt().then(() => 'aceptado', (error) => error.message));

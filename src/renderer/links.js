@@ -33,10 +33,13 @@ export function createLinks({ api }) {
   }
 
   /**
-   * Pide un link y trae su audio: { title, bytes, ext, convert, at }, o null si se cancela. Si el video
-   * no entra en el editor y el link no dice el momento, pregunta desde cuál.
+   * Pide un link y trae su audio: { title, bytes, ext, convert, at, video }, o null si se cancela. Si el
+   * video no entra en el editor y el link no dice el momento, pregunta desde cuál.
+   *
+   * `video` viene solo si quedó una parte afuera. Pasárselo a `ask` ofrece otro pedazo sin volver a
+   * bajarlo, y al terminar hay que avisar con `api.cancelLink(video.id)`.
    */
-  async function ask(link) {
+  async function ask({ link, video: known = null }) {
     // El video largo del que falta elegir el momento.
     let video = null;
     let audio = null;
@@ -51,7 +54,8 @@ export function createLinks({ api }) {
     }
 
     async function bring(found, from) {
-      audio = { title: found.title, ...await api.downloadLink(from) };
+      const rest = found.duration > MAX_IMPORT_SECONDS ? found : null;
+      audio = { title: found.title, link: linkField.value, video: rest, ...await api.downloadLink(found.id, from) };
       if (!closed) dialog.close('ok');
     }
 
@@ -86,7 +90,7 @@ export function createLinks({ api }) {
 
     linkField.value = link;
     error.textContent = '';
-    showLong(null);
+    showLong(known);
     setWorking(false);
     const listeners = new AbortController();
     const { signal } = listeners;
@@ -94,7 +98,9 @@ export function createLinks({ api }) {
     linkField.addEventListener('input', () => showLong(null), { signal });
 
     const answer = openDialog(dialog);
-    linkField.select();
+    const first = known ? momentField : linkField;
+    first.focus();
+    first.select();
     const result = await answer;
     closed = true;
     listeners.abort();
@@ -103,5 +109,13 @@ export function createLinks({ api }) {
     return null;
   }
 
-  return { ask };
+  let last = Promise.resolve();
+  return {
+    /** De a una: comparten la ventana, así que otra que llegue en el medio espera a que se cierre. */
+    ask(request) {
+      const answer = last.then(() => ask(request));
+      last = answer.catch(() => {});
+      return answer;
+    },
+  };
 }

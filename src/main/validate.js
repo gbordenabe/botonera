@@ -55,6 +55,12 @@ export function asLink(value) {
   return link;
 }
 
+/** El número con que el descargador reconoce un video. */
+export function asLinkId(value) {
+  check(Number.isSafeInteger(value) && value > 0, 'Video inválido');
+  return value;
+}
+
 /** Un momento de un video, en segundos. */
 export function asMoment(value) {
   check(Number.isFinite(value) && value >= 0 && value <= MAX_MOMENT, 'Momento inválido');
