@@ -4,6 +4,7 @@
 
 - **Acomodá los sonidos arrastrándolos**: a otro lugar del tablero, o sobre el nombre de otro tablero para pasarlos ahí. Si elegiste varios, van juntos. También están **Mover**, al seleccionar, y **Tablero**, en Editar. Conservan atajo, color, volumen y estrella.
 - **Varios sonidos de un mismo audio o video**: en el editor, **Agregar otro tramo** suma otro pedazo de donde quieras, cada uno con su nombre, y se guardan todos juntos.
+- **También se recortan los audios cortos**: al agregar un archivo solo se abre siempre el editor, aunque dure un segundo. Si agregás varios juntos, los de menos de 10 segundos entran directo, como antes.
 - En los videos de más de 20 minutos, **Guardar y buscar en otro minuto** te lleva a otro momento sin volver a bajar el video.
 - «Un tramo» y «Varias partes» ahora se llaman **Elegir tramos** y **Dividir todo**.
 - El `.zip` exportado lleva la fecha y la hora en el nombre: `29-12-2026-sonidos-botonera-22-23.zip`.

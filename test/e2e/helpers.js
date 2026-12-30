@@ -104,9 +104,14 @@ export async function useRealMonitor(page) {
   await page.waitForFunction(() => !/monitor/.test(document.querySelector('#notices').textContent));
 }
 
+/** Agrega sonidos enteros. Si es uno solo se abre el editor, y se guarda como viene. */
 export async function addFiles(page, files) {
   const before = await page.locator('.pad').count();
   await page.setInputFiles('#file-input', files);
+  if (files.length === 1) {
+    await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+    await page.click('#trim-dialog button[value=ok]');
+  }
   await waitForPads(page, before + files.length);
 }
 

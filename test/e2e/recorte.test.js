@@ -96,6 +96,51 @@ test('un audio de menos de un minuto se guarda entero y sin convertir, o dividid
   assert.deepEqual(problems, []);
 });
 
+test('un archivo solo se puede recortar aunque dure un segundo', async (t) => {
+  const { page, field, range, saveAll, problems } = await openEditor(t, 1.05);
+  assert.deepEqual(await range(), ['0,00', '1,05']);
+  await field('start').fill('0,25');
+  await field('start').press('Enter');
+  await field('end').fill('0,75');
+  await field('end').press('Enter');
+  const [{ sound, wav }] = await saveAll(1);
+  assert.equal(sound.duration, 0.5);
+  assertCameFrom(wav, 0.25, 0.5);
+
+  // Sin tocar nada queda el archivo tal cual, y se puede cancelar.
+  const add = async (button) => {
+    await page.setInputFiles('#file-input', [fixture('risas.mp3')]);
+    await page.waitForSelector('#trim-dialog[open]');
+    await page.click(`#trim-dialog ${button}`);
+    await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Agregar sonidos');
+  };
+  await add('[data-cancel]');
+  assert.equal(await page.locator('.pad').count(), 1);
+  await add('button[value=ok]');
+  await waitForPads(page, 2);
+  assert.ok(await page.locator('.pad-name', { hasText: 'risas' }).isVisible());
+
+  // Más corto que el tramo mínimo: no hay nada para recortar.
+  const click = path.join(tempDir(t), 'clic.wav');
+  writeLongWav(click, 0.04);
+  await page.setInputFiles('#file-input', [click]);
+  await waitForPads(page, 3);
+  assert.deepEqual(problems, []);
+});
+
+test('de varios archivos juntos, los cortos entran directo y solo los largos abren el editor', async (t) => {
+  const profile = newProfile(t);
+  const { page } = await launch(t, profile);
+  const long = path.join(tempDir(t), 'largo.wav');
+  writeLongWav(long, 12);
+  await page.setInputFiles('#file-input', [fixture('risas.mp3'), long, fixture('gol.m4a')]);
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  assert.equal(await page.inputValue('#trim-dialog [name=name]'), 'largo');
+  await page.click('#trim-dialog button[value=ok]');
+  await waitForPads(page, 3);
+  assert.deepEqual(savedState(profile).boards[0].sounds.map((sound) => sound.name), ['risas', 'largo', 'gol']);
+});
+
 test('«Otra duración» también vale si se guarda sin tocar «Dividir», y avisa si no se entiende', async (t) => {
   const { page, field, lengths, saveAll } = await openParts(t, 40);
   const divide = page.getByRole('button', { name: 'Dividir', exact: true });

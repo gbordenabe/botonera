@@ -358,8 +358,10 @@ function receiveFiles(files) {
   const boardId = state.activeBoardId;
   if (zips.length) importing = importing.then(() => importPacks(zips, boardId)).catch(fail);
   if (!audios.length) return;
+  // De a varios, los cortos entran directo: si no, habría que cerrar un editor por cada uno.
+  const options = { alwaysChoose: audios.length === 1 };
   whenFree(boardId, async () => {
-    for (const file of audios) await addAudio(boardId, { file });
+    for (const file of audios) await addAudio(boardId, { file, options });
   });
 }
 

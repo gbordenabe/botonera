@@ -1,5 +1,6 @@
 import {
   EDITOR_SECONDS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES,
+  MIN_SECONDS,
 } from '../shared/limits.js';
 import { detectFormat } from '../shared/signature.js';
 import { encodeWav } from './wav.js';
@@ -65,7 +66,7 @@ export class TooLongError extends Error {}
  * Si es largo, `chooseRanges(buffer, name)` abre el editor y devuelve los tramos elegidos, cada uno
  * { name, start, end }. Sin `chooseRanges` va entero, y lanza TooLongError si dura más de lo permitido.
  *
- * Con `alwaysChoose` el editor se abre aunque sea corto. Con `convert`, del archivo queda solo el
+ * Con `alwaysChoose` el editor se abre aunque sea corto, si hay algo para recortar. Con `convert`, del archivo queda solo el
  * sonido: puede ser un video, y de cualquier formato.
  */
 export async function* prepareSounds(file, { decode, chooseRanges, alwaysChoose = false, convert = false }) {
@@ -89,7 +90,7 @@ export async function* prepareSounds(file, { decode, chooseRanges, alwaysChoose 
 
   if (!chooseRanges && buffer.duration > MAX_SECONDS) throw new TooLongError();
   const whole = { name, start: 0, end: buffer.duration };
-  const choose = chooseRanges && (alwaysChoose || buffer.duration > EDITOR_SECONDS);
+  const choose = chooseRanges && buffer.duration > (alwaysChoose ? MIN_SECONDS : EDITOR_SECONDS);
   const ranges = choose ? await chooseRanges(buffer, name) : [whole];
   for (const { name: chosen, start, end } of ranges) {
     const complete = start === whole.start && end === whole.end;

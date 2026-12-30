@@ -1,6 +1,6 @@
 export const MAX_SECONDS = 60;
 export const MIN_SECONDS = 0.05;
-// Desde acá se ofrece recortar o dividir, aunque el audio entre completo.
+// Al agregar varios juntos, desde acá se ofrece recortar o dividir. Uno solo se puede recortar siempre.
 export const EDITOR_SECONDS = 10;
 
 // Decodificar archivos más grandes puede agotar la memoria.

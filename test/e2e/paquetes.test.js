@@ -237,6 +237,8 @@ test('se puede arrastrar un .zip junto con audios sueltos, y lo que suena sigue 
   for (const type of ['dragEnter', 'dragOver', 'drop']) {
     await session.send('Input.dispatchDragEvent', { type, x: x + 60, y: y + 200, data });
   }
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  await page.click('#trim-dialog button[value=ok]');
   await waitForPads(page, 3);
   assert.equal(await page.locator('.pad.playing').count(), 1);
   assert.deepEqual(savedState(profile).boards[0].sounds.map((sound) => sound.name).sort(), ['bocina', 'gol', 'risas']);

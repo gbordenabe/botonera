@@ -320,6 +320,8 @@ test('archivar un sonido que está sonando lo corta, y agregar desde Favoritos v
   await waitForPads(page, 0);
   assert.equal(await page.locator('#add-sounds').isVisible(), false);
   await page.setInputFiles('#file-input', [fixture('aplausos.flac')]);
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  await page.click('#trim-dialog button[value=ok]');
   await waitForPads(page, 3);
   assert.equal(await page.textContent('#board-name'), 'Mi tablero');
 });
