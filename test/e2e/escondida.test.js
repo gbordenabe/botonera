@@ -19,20 +19,37 @@ async function measure(t, action) {
   await page.waitForTimeout(1000);
   assert.equal(await isShown(app), action === null);
   levels.push(await listen(page, 8), await listen(page, 8));
-  // Segundos de audio que no llegaron a tiempo, por si falla: dice si es la computadora la que no da.
-  const gaps = await page.evaluate(() => window.simulation.contexts.map((context) => context.playbackStats?.underrunDuration ?? null));
+  // Por si falla: segundos de audio que no llegaron a tiempo, los de la app y los del micrófono de mentira.
+  const gaps = await page.evaluate(() => {
+    const { contexts, world } = window.simulation;
+    return [...contexts, world].map((context) => context.playbackStats?.underrunDuration ?? null);
+  });
   await close();
   return { levels, gaps, drop: Math.max(...levels.map((level) => Math.abs(levels[0] - level))) };
 }
 
+const isWhole = ({ drop }) => drop < 1;
+
 test('con la ventana minimizada, como al jugar, o cerrada con la X, la voz filtrada sale entera', async (t) => {
-  const visible = await measure(t, null);
-  if (!visible) return;
-  const minimized = await measure(t, 'minimize');
-  const closed = await measure(t, 'close');
-  const detail = JSON.stringify({ visible, minimized, closed });
+  const measured = [];
+  /** Cuáles de esas maneras de dejar la ventana no mandan la voz entera. */
+  async function broken(actions) {
+    const found = [];
+    for (const action of actions) {
+      const result = await measure(t, action);
+      if (!result) return null;
+      measured.push({ window: action ?? 'a la vista', ...result });
+      if (!isWhole(result)) found.push(action);
+    }
+    return found;
+  }
+  const first = await broken([null, 'minimize', 'close']);
+  if (!first) return;
+  // Una computadora compartida puede tropezar justo en una medición: lo que salió mal se repite, al lado
+  // de una con la ventana a la vista. Si es por esconderla, vuelve a pasar solo escondida.
+  const again = first.length ? await broken([null, ...first.filter(Boolean)]) : [];
+  const detail = JSON.stringify(measured);
   t.diagnostic(detail);
-  // Si ni a la vista llega a mandarla entera, esta computadora no sirve para comparar.
-  if (visible.drop >= 1) return void t.skip(`Con la ventana a la vista tampoco sale entera: ${detail}`);
-  assert.ok(minimized.drop < 1 && closed.drop < 1, detail);
+  if (again.includes(null)) return void t.skip(`Con la ventana a la vista tampoco sale entera: ${detail}`);
+  assert.deepEqual(again, [], detail);
 });

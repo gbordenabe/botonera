@@ -36,6 +36,9 @@ function simulate() {
     constructor(...args) {
       super(...args);
       worklets.push(this);
+      this.port.addEventListener('message', ({ data }) => {
+        if (data.type === 'ready') this.ready = true;
+      });
     }
   };
 

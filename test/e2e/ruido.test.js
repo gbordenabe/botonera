@@ -10,16 +10,25 @@ const waitSound = (page) => page.waitForFunction(
   () => Number(document.querySelector('#mic-meter').style.getPropertyValue('--level')) > 0.5,
 );
 
-/** Espera medio segundo seguido casi en silencio: entran varias teclas, si no se filtraran. */
+/**
+ * Espera a que el filtro esté listo y pase medio segundo casi en silencio: entran varias teclas, si no
+ * se filtraran. Cuenta con el reloj del audio, porque mientras se arma el filtro se frena, y el medidor
+ * congelado puede parecer silencio. En una computadora lenta son varios segundos.
+ */
 async function waitSilence(page) {
   await page.evaluate(() => {
     window.quietSince = null;
   });
   await page.waitForFunction(() => {
+    const filter = window.simulation.worklets.at(-1);
     const level = Number(document.querySelector('#mic-meter').style.getPropertyValue('--level'));
-    window.quietSince = level > 0.3 ? null : window.quietSince ?? performance.now();
-    return window.quietSince !== null && performance.now() - window.quietSince > 500;
-  }, null, { timeout: 10000 });
+    if (!filter?.ready || filter.context.state === 'closed' || level > 0.3) {
+      window.quietSince = null;
+      return false;
+    }
+    window.quietSince ??= filter.context.currentTime;
+    return filter.context.currentTime - window.quietSince > 0.5;
+  }, null, { timeout: 15000 });
 }
 
 test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async (t) => {
