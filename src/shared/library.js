@@ -12,6 +12,7 @@ export const favoriteSounds = (state) => liveSounds(state).filter((sound) => sou
 
 export const activeBoard = ({ boards, activeBoardId }) => boards.find((board) => board.id === activeBoardId);
 export const findSound = (state, id) => allSounds(state).find((sound) => sound.id === id);
+export const boardOf = ({ boards }, soundId) => boards.find(({ sounds }) => sounds.some(({ id }) => id === soundId));
 
 /** Color para el próximo audio de un tablero: el que le sigue al último. */
 export const nextColor = (sounds) => COLORS[(COLORS.indexOf(sounds.at(-1)?.color) + 1) % COLORS.length];

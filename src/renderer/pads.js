@@ -1,4 +1,5 @@
 import { activeBoard, soundsInView } from '../shared/library.js';
+import { createArranger } from './arranger.js';
 import { $, element, onMac, shortcutLabel } from './dialogs.js';
 
 // En Mac, Ctrl + clic es clic derecho.
@@ -49,7 +50,8 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
     const key = element('button', {
       type: 'button',
       className: 'pad-key',
-      onclick: (event) => (selecting || wantsToSelect(event) ?toggle(sound.id) : play(sound.id)),
+      draggable: !sound.archived,
+      onclick: (event) => (selecting || wantsToSelect(event) ? toggle(sound.id) : play(sound.id)),
     }, element('span', { className: 'pad-name', text: sound.name }));
     key.dataset.key = `play-${sound.id}`;
     if (isBroken(sound.id)) key.append(element('span', { className: 'pad-problem', text: 'Falta el audio' }));
@@ -125,11 +127,14 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
     for (const button of document.querySelectorAll('[data-bulk]')) button.disabled = working || chosen.length === 0;
     const favorite = $('[data-bulk=favorite]');
     favorite.hidden = view === 'archive';
+    $('[data-bulk=move]').hidden = view === 'archive';
     favorite.setAttribute('aria-pressed', allFavorites(chosen));
     $('[data-bulk=archive]').textContent = view === 'archive' ? 'Desarchivar' : 'Archivar';
   }
 
   const allFavorites = (sounds) => sounds.length > 0 && sounds.every((sound) => sound.favorite);
+  /** Los elegidos, en el orden en que se ven y no en el que se tocaron. */
+  const chosenInOrder = () => soundsInView(getState()).map(({ id }) => id).filter((id) => selected.has(id));
 
   function toggle(id) {
     selecting = true;
@@ -150,6 +155,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
       const chosen = soundsInView(getState()).filter((sound) => ids.includes(sound.id));
       return actions.favorite(ids, !allFavorites(chosen));
     },
+    move: (ids) => actions.move(ids),
     archive: (ids) => actions.archive(ids, getState().view !== 'archive'),
     export: (ids) => actions.export(ids),
     remove: (ids) => actions.remove(ids),
@@ -157,7 +163,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
 
   for (const button of document.querySelectorAll('[data-bulk]')) {
     button.addEventListener('click', async () => {
-      const ids = [...selected];
+      const ids = chosenInOrder();
       working = true;
       drawSelection();
       const done = await bulk[button.dataset.bulk](ids);
@@ -183,5 +189,15 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
     if (selecting && event.key === 'Escape' && !$('dialog[open]')) stopSelecting();
   });
 
-  return { render, drawVoices };
+  const arranger = createArranger({
+    getState,
+    chosen: (id) => (selected.has(id) ? chosenInOrder() : [id]),
+    reorder: actions.reorder,
+    async send(ids, boardId) {
+      const wereSelected = selected.has(ids[0]);
+      if (await actions.send(ids, boardId) && wereSelected) stopSelecting();
+    },
+  });
+
+  return { render, drawVoices, isDragging: arranger.active };
 }

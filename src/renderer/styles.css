@@ -133,8 +133,8 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .empty > div { display: grid; gap: 0.4rem; }
 .empty strong { font-size: 1.375rem; }
 
-.pads { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 0.9rem; }
-.pad { display: grid; border-radius: 7px; background: var(--ranura); padding: 5px; }
+.pads { --gap: 0.9rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: var(--gap); }
+.pad { position: relative; display: grid; border-radius: 7px; background: var(--ranura); padding: 5px; }
 .pad-key {
   position: relative;
   display: flex;
@@ -194,6 +194,20 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .pad-actions button:hover { color: var(--texto); }
 .pad-actions .star { font-size: 1.125rem; line-height: 1.2; }
 .pad-actions .star[aria-pressed=true] { color: var(--ambar); }
+
+/* Al arrastrar, una línea en el espacio entre dos sonidos muestra dónde va a caer. */
+.pad.dragging { opacity: 0.4; }
+.pad[data-drop]::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ambar);
+}
+.pad[data-drop=before]::after { left: calc(var(--gap) / -2 - 2px); }
+.pad[data-drop=after]::after { right: calc(var(--gap) / -2 - 2px); }
+.boards .drop-target { box-shadow: inset 0 0 0 2px var(--ambar); }
 
 /* Al elegir varios, cada sonido muestra su casilla y se esconden sus botones, sin mover nada. */
 .selecting .pad-actions { visibility: hidden; }
@@ -271,6 +285,9 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .inline { display: flex; align-items: center; gap: 0.4rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.25rem; }
 .dialog-actions .push { margin-right: auto; }
+
+.choices { display: grid; gap: 4px; max-height: 52vh; padding: 0; overflow-y: auto; list-style: none; }
+.choices button { width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; }
 
 #link-dialog { width: min(520px, 92vw); }
 #link-dialog [data-video] { overflow-wrap: anywhere; }

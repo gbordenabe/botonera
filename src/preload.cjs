@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('botonera', {
   showView: (view) => call('view:show', view),
   addSound: (boardId, sound) => call('sound:add', boardId, sound),
   updateSounds: (ids, patch) => call('sounds:update', ids, patch),
+  moveSounds: (ids, boardId, before) => call('sounds:move', ids, boardId, before),
   deleteSounds: (ids) => call('sounds:delete', ids),
   readSound: (id) => call('sound:read', id),
   exportPack: (ids) => call('pack:export', ids),

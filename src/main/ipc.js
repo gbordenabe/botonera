@@ -69,6 +69,9 @@ export function registerIpc({
 
   mutate('sound:add', (boardId, sound) => store.addSound(asId(boardId), asSoundImport(sound)));
   mutate('sounds:update', (ids, patch) => store.updateSounds(asIds(ids), asSoundPatch(patch)));
+  mutate('sounds:move', (ids, boardId, before) => (
+    store.moveSounds(asIds(ids), asId(boardId), before === null ? null : asId(before))
+  ));
   mutate('sounds:delete', (ids) => store.deleteSounds(asIds(ids)));
   handle('sound:read', (id) => store.readSound(asId(id)));
 

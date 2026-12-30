@@ -193,6 +193,39 @@ test('los cambios y borrados de a varios se guardan juntos: o todos o ninguno', 
   assert.equal(audios(), 1);
 });
 
+test('mover sonidos los pasa a otro tablero o los cambia de lugar, con todo lo suyo', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  const [from, to] = ['A', 'B'].map((name) => store.createBoard(name).id);
+  const [one, two, three, four] = ['uno', 'dos', 'tres', 'cuatro'].map((name) => store.addSound(from, { ...wav, name }).id);
+  const five = store.addSound(to, { ...wav, name: 'cinco' }).id;
+  const names = (id) => store.state.boards.find((board) => board.id === id).sounds.map((sound) => sound.name).join(' ');
+  store.updateSounds([three], { favorite: true, volume: 0.4, color: 'verde' });
+  store.setSoundShortcut(three, 'Ctrl+3');
+  const before = store.state.boards.at(-2).sounds[2];
+  store.activateBoard(from);
+
+  store.moveSounds([three], to);
+  assert.deepEqual([names(from), names(to)], ['uno dos cuatro', 'cinco tres']);
+  assert.deepEqual(store.state.boards.at(-1).sounds[1], before);
+  assert.deepEqual([...store.readSound(three)], [...wav.bytes]);
+  assert.equal(store.state.activeBoardId, from, 'sigue abierto el mismo');
+
+  store.moveSounds([four, one], to, five);
+  assert.deepEqual([names(from), names(to)], ['dos', 'cuatro uno cinco tres']);
+  store.moveSounds([three], to, four);
+  store.moveSounds([four], to);
+  assert.equal(names(to), 'tres uno cinco cuatro');
+  assert.deepEqual(openStore(dir).state, store.state);
+
+  // O todos o ninguno.
+  const ghost = '11111111-1111-4111-8111-111111111111';
+  assert.throws(() => store.moveSounds([two, ghost], to), /ya no existe/);
+  assert.throws(() => store.moveSounds([two], ghost), /tablero ya no existe/);
+  assert.throws(() => store.moveSounds([two], to, ghost), /ya no existe/);
+  assert.deepEqual([names(from), names(to)], ['dos', 'tres uno cinco cuatro']);
+});
+
 const audio = (text) => new Uint8Array(Buffer.from(`RIFF${text}`));
 
 test('un audio repetido se reconoce por el contenido, con otro nombre, archivado o de antes de abrir', async (t) => {

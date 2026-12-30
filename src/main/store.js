@@ -232,6 +232,20 @@ export function openStore(dir) {
         locate(id, draft).sound.shortcut = shortcut;
       });
     },
+    /** Los deja juntos, en el orden de `ids`, al final del tablero o adelante de `before`, otro de sus sonidos. */
+    moveSounds(ids, boardId, before = null) {
+      commit((draft) => {
+        const { sounds } = board(boardId, draft);
+        const moved = ids.map((id) => {
+          const { owner, sound } = locate(id, draft);
+          owner.sounds.splice(owner.sounds.indexOf(sound), 1);
+          return sound;
+        });
+        const index = before === null ? sounds.length : sounds.findIndex(({ id }) => id === before);
+        if (index === -1) throw new Error('Ese sonido ya no existe');
+        sounds.splice(index, 0, ...moved);
+      });
+    },
     deleteSounds(ids) {
       const removed = commit((draft) => ids.map((id) => {
         const { owner, sound } = locate(id, draft);

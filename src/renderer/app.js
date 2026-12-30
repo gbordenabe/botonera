@@ -383,6 +383,32 @@ async function archiveSounds(ids, archived) {
   return true;
 }
 
+/** Pasa sonidos a otro tablero. Los que ya estaban ahí quedan en su lugar. */
+async function sendSounds(ids, boardId) {
+  const board = state.boards.find(({ id }) => id === boardId);
+  const moving = ids.filter((id) => !board.sounds.some((sound) => sound.id === id));
+  if (!moving.length) {
+    toast(ids.length === 1 ? `«${findSound(ids[0]).name}» ya está en «${board.name}».` : `Ya están en «${board.name}».`);
+    return true;
+  }
+  if (!(await run(() => api.moveSounds(moving, boardId, null)))) return false;
+  toast(`Moví ${moving.length === 1 ? `«${findSound(moving[0]).name}»` : `${moving.length} sonidos`} a «${board.name}».`);
+  return true;
+}
+
+/** Pregunta a qué tablero pasar esos sonidos, y los pasa. */
+async function chooseBoard(ids) {
+  const dialog = $('#move-dialog');
+  const others = state.boards.filter(({ id }) => state.view !== 'board' || id !== state.activeBoardId);
+  $('h2', dialog).textContent = ids.length === 1 ? `Mover «${findSound(ids[0]).name}» a…` : `Mover ${ids.length} sonidos a…`;
+  $('p', dialog).hidden = others.length > 0;
+  $('[data-list]', dialog).replaceChildren(...others.map(({ id, name }) => element('li', {}, element('button', {
+    type: 'button', text: name, onclick: () => dialog.close(id),
+  }))));
+  const boardId = await openDialog(dialog);
+  return boardId !== '' && sendSounds(ids, boardId);
+}
+
 /** Campo del atajo de un sonido, o el de 'stop'. */
 function shortcutField(target) {
   const current = () => (target === 'stop' ? state.settings.stopShortcut : findSound(target)?.shortcut);
@@ -430,6 +456,9 @@ const pads = createPads({
   },
   actions: {
     favorite: (ids, favorite) => run(() => api.updateSounds(ids, { favorite })),
+    reorder: (ids, before) => run(() => api.moveSounds(ids, state.activeBoardId, before)),
+    send: sendSounds,
+    move: chooseBoard,
     archive: archiveSounds,
     export: packs.exportPack,
     remove: removeSounds,
@@ -446,6 +475,16 @@ async function editSound(id) {
   name.value = sound.name;
   name.onchange = async () => {
     if (!name.value.trim() || !(await save({ name: name.value }))) name.value = findSound(id).name;
+  };
+  const board = $('[name=board]', dialog);
+  const showBoard = () => {
+    board.value = library.boardOf(state, id).id;
+  };
+  board.replaceChildren(...state.boards.map((item) => element('option', { value: item.id, text: item.name })));
+  showBoard();
+  board.onchange = async () => {
+    await sendSounds([id], board.value);
+    showBoard();
   };
   volume.value = sound.volume;
   showPercent(volume);
@@ -493,6 +532,7 @@ function renderBoards() {
   $('#board-list').replaceChildren(...state.boards.map((board) => {
     const button = element('button', { type: 'button', text: board.name, onclick: () => openBoard(board.id) });
     button.dataset.key = `board-${board.id}`;
+    button.dataset.board = board.id;
     setCurrent(button, onBoard && board.id === state.activeBoardId);
     return element('li', {}, button);
   }));
@@ -589,6 +629,7 @@ window.addEventListener('paste', (event) => {
 
 const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
 window.addEventListener('dragover', (event) => {
+  if (pads.isDragging()) return;
   event.preventDefault();
   const allowed = carriesFiles(event) && !modalOpen();
   event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
