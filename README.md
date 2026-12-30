@@ -158,7 +158,7 @@ Hace falta Node 22.12 o superior.
 npm install
 npm start          # corre la app
 npm test           # pruebas de lógica
-npm run test:app   # pruebas sobre la app real; abre ventanas
+npm run test:app   # pruebas sobre la app real; en Windows no tapa nada ni saca el foco
 npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
 npm run test:links # trae audios de links de verdad, menos de YouTube, que bloquea la conexión si se lo prueba seguido
 npm run test:update # en Windows, actualiza de punta a punta una «Botonera Prueba»; no toca la instalada

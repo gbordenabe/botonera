@@ -30,7 +30,7 @@ const closeEditor = (page) => page.click('#sound-dialog [data-cancel]');
 
 test('atajos globales con un juego adelante y la app minimizada', { skip }, async (t) => {
   const profile = newProfile(t, { stopShortcut: 'Ctrl+Shift+F9' });
-  const { app, page, problems, close } = await launch(t, profile);
+  const { app, page, problems, close } = await launch(t, profile, { inView: true });
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg'), fixture('gol.m4a')]);
   await page.evaluate(() => {
     window.fired = [];
@@ -120,7 +120,7 @@ test('atajos globales con un juego adelante y la app minimizada', { skip }, asyn
     assert.deepEqual(problems, []);
     await close();
 
-    const again = await launch(t, profile);
+    const again = await launch(t, profile, { inView: true });
     assert.deepEqual(await again.page.locator('.pad-shortcut').allTextContents(), ['Ctrl + 1', 'F6', 'Num 4']);
     await pressKeys('Ctrl+1');
     assert.equal(await again.page.locator('.pad.playing').count(), 1);

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron } from 'playwright-core';
+import { HIDDEN } from '../../src/main/tray.js';
 import { defaultSettings } from '../../src/main/validate.js';
 import { encodeWav } from '../../src/renderer/wav.js';
 
@@ -50,13 +51,35 @@ export function newProfile(t, settings = {}) {
 export const savedState = (profile) => JSON.parse(fs.readFileSync(path.join(profile, 'botonera.json'), 'utf8'));
 
 /**
+ * Deja la ventana, que arrancó escondida, funcionando fuera de la pantalla y sin foco. Si se viera, cada
+ * prueba taparía lo que se esté haciendo, y lo que se escriba en otro programa terminaría en la prueba.
+ */
+const setAside = (app) => app.evaluate(({ BrowserWindow, Tray }) => {
+  const [window] = BrowserWindow.getAllWindows();
+  window.setPosition(-20000, -20000);
+  // Si no, al cerrar o minimizar otra ventana, Windows puede pasarle el foco a esta.
+  window.setFocusable(false);
+  window.show = () => window.showInactive();
+  window.focus = () => {};
+  Tray.prototype.displayBalloon = () => {};
+  window.show();
+});
+
+/**
  * Abre la app real. `init` corre en la página antes que la app, para simular dispositivos.
  * `patience` son los ms que espera la ventana: en Mac no aparece hasta que se contesta el permiso.
+ * `inView` la muestra como a cualquiera. En Mac va siempre así, porque no deja sacarla de la pantalla.
  */
-export async function launch(t, profile, { args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000 } = {}) {
+export async function launch(t, profile, {
+  args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000, inView = process.platform !== 'win32',
+} = {}) {
+  // La que pide arrancar escondida se queda así.
+  const aside = !inView && !args.includes(HIDDEN);
   const app = await electron.launch({
     executablePath,
-    args: [...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, '--sin-buscar-actualizaciones', ...args],
+    args: [
+      ...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, '--sin-buscar-actualizaciones', ...args, ...(aside ? [HIDDEN] : []),
+    ],
     cwd: ROOT,
   });
   let closed = false;
@@ -67,6 +90,7 @@ export async function launch(t, profile, { args = [], executablePath = process.e
   };
   onEnd(t, close);
   const page = await app.firstWindow({ timeout: patience });
+  if (aside) await setAside(app);
   // El mouse de verdad, si pasa por encima, suelta el botón que la prueba tiene apretado.
   await app.evaluate(({ BrowserWindow }) => {
     const [window] = BrowserWindow.getAllWindows();
