@@ -61,12 +61,20 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
   - **Guardar y buscar en otro minuto**, en esos videos largos, guarda lo elegido y te deja ir a otro momento sin volver a bajar el video.
   - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Botonera se conecta a internet únicamente para esto y para fijarse si hay una versión nueva.
   - Si dice que la página frenó la descarga, no es por el video: YouTube a veces desconfía de una conexión por un tiempo. Probá más tarde o con otra.
+  - Un link que ya bajaste no se baja de nuevo: se abre en el momento, aunque lo copies de otra forma.
   - Usalo con contenido tuyo o que tengas permiso de usar: los términos de YouTube no permiten descargar por fuera de sus botones.
+- **Recortar o alargar**, en Editar, cambia el tramo de un sonido ya hecho. Se abre el audio original entero con el tramo actual marcado, y el sonido conserva nombre, lugar, atajo, color, volumen y estrella.
+  - Para eso Botonera guarda el audio original de lo que recortás, y lo borra sola cuando borrás el último sonido que salió de él.
+  - Los sonidos hechos antes de la 1.9.0, y los importados de un `.zip`, no lo tienen: se pueden acortar, pero no alargar.
+  - **Liberar espacio**, abajo a la izquierda, muestra cuánto ocupa cada original y qué sonidos salieron de él, y borra los que elijas. Esos sonidos siguen sonando igual, pero ya no se pueden alargar, y sus links se bajan de nuevo si los volvés a pegar.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
 - **Atajos**, a la izquierda, los muestra todos juntos para cambiarlos o quitarlos, también el de detener.
 - La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
 - Si tocás un sonido que ya está sonando, vuelve a empezar. Los que son distintos se superponen.
+- **Clic derecho** en un sonido: si está sonando, lo para, y sigue el próximo de la cola. Si está sonando otro, lo pone al final de la cola. Si no suena nada, lo reproduce.
 - **En cola**, arriba, hace que suenen en orden: cada sonido que toques, con clic o con su atajo, espera a que termine el anterior. El número en cada sonido es su turno. Si tocás uno que ya suena, se suma otra vez al final. «Solo yo» no espera.
+  - Los que esperan aparecen en una línea, abajo. La ✕ saca uno, arrastrarlos cambia el orden, y **Vaciar** los saca a todos sin cortar el que suena.
+- **Reproducir en cola (▶▶)**, sobre un sonido con partes que le siguen, las hace sonar a todas en orden: desde «relato 4», la 4, la 5 y las demás. Son las del mismo tablero con el mismo nombre y un número más alto. El botón se ve siempre en la primera parte, y en las otras al pasar el mouse.
 - **Detener audio actual**, o **Ctrl + Shift + F9**, frena lo que suena y vacía la cola. La tecla se cambia ahí mismo, con **Cambiar**.
 - **Para acomodar los sonidos, arrastralos**: entre otros dos, para cambiarlos de lugar, o sobre el nombre de un tablero, para pasarlos ahí. Si hay varios elegidos, van todos juntos. Conservan su atajo, su color, su volumen y su estrella.
   - Sin arrastrar: **Mover**, al seleccionar, o **Tablero**, en Editar.
@@ -75,7 +83,7 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para moverlos, borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
 - **Archivar** esconde un sonido sin borrarlo, y su atajo deja de andar. Está en Editar y al seleccionar. Desde Archivados se puede devolver a su tablero.
 
-Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio. Desinstalar la app no borra esa carpeta.
+Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio y los originales. Desinstalar la app no borra esa carpeta.
 
 ## 4. Pasarle los sonidos a un amigo
 
@@ -83,7 +91,7 @@ Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio. Desinstalar
 2. Subí ese `.zip` a Drive y pasale el link, junto con el de esta página: <https://github.com/gbordenabe/botonera>.
 3. Tu amigo descarga Botonera, la instala, sigue los pasos 1 y 2 de esta guía, y suma los sonidos con **Importar** o arrastrando el `.zip` a la ventana.
 
-Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y los favoritos no: cada uno pone los suyos.
+Viajan el nombre, el color, el volumen y el tablero de cada sonido. Los atajos y los favoritos no: cada uno pone los suyos. Los audios originales tampoco, para que el archivo no pese de más.
 
 - Importar no repite: si el audio ya está, lo saltea aunque tenga otro nombre. Cuando sumes sonidos, exportá de nuevo y que importen el `.zip` nuevo: se agrega solo lo que falta.
 - También sirve un `.zip` cualquiera con audios, como el que arma Drive al descargar una carpeta. Esos sonidos van al último tablero abierto.
@@ -121,7 +129,7 @@ Igual que [en Windows](#2-configurar-discord), pero el **Micrófono** es **Black
 - **Detener audio actual** es **Cmd + Shift + 0**. Si venís de la 1.4.0 queda Control + Shift + F9: cambialo en Atajos.
 - Si al elegir una combinación no pasa nada, la está usando macOS: probá otra.
 - Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**.
-- Para elegir varios sonidos es **Cmd + clic**.
+- Para elegir varios sonidos es **Cmd + clic**. Control + clic es lo mismo que el clic derecho.
 - El botón rojo esconde la ventana y tu voz sigue andando: para volver, tocá Botonera en el Dock. Para cerrarla del todo es **Cmd + Q**.
 - **Actualizar** baja la versión nueva y la abre, pero falta un paso a mano: arrastrarla a Aplicaciones, elegir **Reemplazar** y volver a abrirla. macOS solo deja que se actualicen solas las apps firmadas con una cuenta paga de Apple.
 - Todo se guarda en `~/Library/Application Support/Botonera`. Para desinstalar la app, mandala a la papelera: esa carpeta queda.
@@ -152,7 +160,7 @@ npm start          # corre la app
 npm test           # pruebas de lógica
 npm run test:app   # pruebas sobre la app real; abre ventanas
 npm run test:e2e   # lo mismo, y además aprieta teclas de verdad
-npm run test:links # trae audios de links de verdad; depende de internet y de cada página
+npm run test:links # trae audios de links de verdad, menos de YouTube, que bloquea la conexión si se lo prueba seguido
 npm run test:update # en Windows, actualiza de punta a punta una «Botonera Prueba»; no toca la instalada
 npm run dist       # genera el instalador en dist/
 npm run release    # prueba, genera los instaladores y los publica en GitHub con su etiqueta

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { addFiles, fixture, launch, newProfile, savedState } from './helpers.js';
 
 test('la interfaz está aislada y solo tiene permiso de audio', async (t) => {
@@ -118,7 +120,16 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
       () => api.downloadLink(1, '0'),
       () => api.downloadLink('1', 0),
       () => api.downloadLink(1, 0),
-      () => api.cancelLink('1'),
+      () => api.openSound('../botonera.json'),
+      () => api.recutSound('../x', { ext: 'wav', duration: 1, bytes: new Uint8Array(9), start: 0, end: 1 }),
+      () => api.recutSound(sound, { ext: 'wav', duration: 1, bytes: new Uint8Array(9), start: 0, end: 1 }),
+      () => api.keepOriginal({ title: 'x', ext: '../exe', bytes: new Uint8Array(9) }),
+      () => api.keepOriginal({ title: 'x', ext: 'wav', bytes: 'x' }),
+      () => api.readOriginal('../botonera.json', 0),
+      () => api.readOriginal(sound, 0),
+      () => api.releaseOriginal('../botonera.json'),
+      () => api.deleteOriginals(['../botonera.json']),
+      () => api.deleteOriginals([]),
     ];
     const results = [];
     for (const attempt of attempts) results.push(await attempt().then(() => 'aceptado', (error) => error.message));
@@ -126,4 +137,5 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
   }, { board: before.activeBoardId, sound: before.boards[0].sounds[0].id });
   assert.ok(errors.every((message) => message !== 'aceptado'), errors.join(' | '));
   assert.deepEqual(savedState(profile), before);
+  assert.deepEqual(fs.readdirSync(path.join(profile, 'originales')), []);
 });

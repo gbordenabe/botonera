@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.9.0
+
+- **Recortar o alargar un sonido ya hecho**: en Editar. Se abre el audio original entero con el tramo que tiene ahora, y lo cambiás sin perder nombre, lugar, atajo, color, volumen ni estrella. Los sonidos que ya tenías no guardaron su original: esos se pueden acortar, pero no alargar.
+- **Un link que ya bajaste no se baja de nuevo**: se abre en el momento, sin esperar.
+- **Liberar espacio**, abajo a la izquierda: muestra cuánto ocupa cada audio original y qué sonidos salieron de él, para borrar los que quieras. Los sonidos siguen sonando igual, pero ya no se pueden alargar.
+- **Clic derecho en un sonido**: si está sonando, lo para. Si suena otro, lo pone en la cola.
+- **La cola a la vista**: una línea abajo muestra los que esperan. Con la ✕ sacás uno, y arrastrando les cambiás el orden.
+- **Reproducir en cola (▶▶)**: si tenés «relato 1», «relato 2», «relato 3»…, suenan todos seguidos desde el que elijas, con un clic.
+
 ## 1.8.0
 
 - **Acomodá los sonidos arrastrándolos**: a otro lugar del tablero, o sobre el nombre de otro tablero para pasarlos ahí. Si elegiste varios, van juntos. También están **Mover**, al seleccionar, y **Tablero**, en Editar. Conservan atajo, color, volumen y estrella.

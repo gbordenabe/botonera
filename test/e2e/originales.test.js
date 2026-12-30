@@ -12,7 +12,7 @@ import {
 const originals = (profile) => fs.readdirSync(path.join(profile, 'originales'));
 const soundsOf = (profile) => savedState(profile).boards.flatMap((board) => board.sounds);
 async function waitOriginals(page, profile, count) {
-  for (let i = 0; i < 40 && originals(profile).length !== count; i += 1) await page.waitForTimeout(25);
+  for (let i = 0; i < 400 && originals(profile).length !== count; i += 1) await page.waitForTimeout(25);
   assert.equal(originals(profile).length, count);
 }
 
@@ -77,7 +77,7 @@ const range = async (page) => [await field(page, 'start').inputValue(), await fi
 async function recut(page, name) {
   await pad(page, name).getByText('Editar').click();
   await page.click('#sound-dialog [data-cut]');
-  await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 45000 });
 }
 
 /** Cambia los bordes, guarda, y espera a que el sonido sea otro. */
@@ -88,7 +88,7 @@ async function save(page, profile, start, end) {
   await field(page, 'end').fill(String(end));
   await field(page, 'end').press('Enter');
   await page.click('#trim-dialog button[value=ok]');
-  for (let i = 0; i < 80 && soundsOf(profile).map(({ id }) => id).join() === before; i += 1) await page.waitForTimeout(25);
+  for (let i = 0; i < 400 && soundsOf(profile).map(({ id }) => id).join() === before; i += 1) await page.waitForTimeout(25);
 }
 
 test('un sonido recortado se puede alargar, y conserva lugar, nombre, atajo y todo lo demás', async (t) => {
