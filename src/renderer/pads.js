@@ -90,7 +90,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
 
   function drawVoices() {
     const voices = playing();
-    const turns = Map.groupBy(waiting().entries(), ([, id]) => id);
+    const turns = Map.groupBy(waiting().entries(), ([, { id }]) => id);
     for (const pad of document.querySelectorAll('.pad')) {
       const voice = voices.get(pad.dataset.id);
       pad.classList.toggle('playing', Boolean(voice));

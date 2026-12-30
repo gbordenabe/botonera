@@ -220,7 +220,7 @@ let recent = [];
  */
 function preload() {
   const likely = library.soundsToPreload(state, MAX_PRELOAD_SECONDS, recent).map((sound) => sound.id);
-  const wanted = new Set([...likely, ...queue.waiting()]);
+  const wanted = new Set([...likely, ...queue.waiting().map(({ id }) => id)]);
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
@@ -267,7 +267,7 @@ function trigger(id, onlyMonitor = false) {
   if (onlyMonitor || !state.settings.queueSounds) return void playSound(id, onlyMonitor);
   if (!findSound(id)) return;
   queue.add(id);
-  if (queue.waiting().includes(id)) loadBuffer(id).catch(() => {});
+  if (queue.waiting().some((item) => item.id === id)) loadBuffer(id).catch(() => {});
   drawQueue();
 }
 
