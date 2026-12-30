@@ -1,4 +1,5 @@
 import { activeBoard, soundsInView } from '../shared/library.js';
+import { startsOfSeries } from '../shared/series.js';
 import { createArranger } from './arranger.js';
 import { $, element, onMac, shortcutLabel } from './dialogs.js';
 
@@ -9,7 +10,7 @@ const wantsToSelect = (event) => (onMac ? event.metaKey : event.ctrlKey);
  * Los sonidos de la pestaña abierta y el modo para elegir varios.
  * `actions` recibe siempre una lista de ids; las que cambian algo devuelven si se hizo.
  */
-export function createPads({ getState, playing, waiting, isBroken, play, stopOrQueue, edit, editShortcut, actions }) {
+export function createPads({ getState, playing, waiting, isBroken, play, playSeries, stopOrQueue, edit, editShortcut, actions }) {
   const selected = new Set();
   let selecting = false;
   let working = false;
@@ -46,16 +47,13 @@ export function createPads({ getState, playing, waiting, isBroken, play, stopOrQ
     ];
   }
 
-  function renderPad(sound) {
+  /** `starts` dice qué sonidos tienen partes después, y cuáles son la primera. */
+  function renderPad(sound, starts) {
     const key = element('button', {
       type: 'button',
       className: 'pad-key',
       draggable: !sound.archived,
       onclick: (event) => (selecting || wantsToSelect(event) ? toggle(sound.id) : play(sound.id)),
-      oncontextmenu(event) {
-        event.preventDefault();
-        if (!selecting) stopOrQueue(sound.id);
-      },
     }, element('span', { className: 'pad-name', text: sound.name }));
     key.dataset.key = `play-${sound.id}`;
     if (isBroken(sound.id)) key.append(element('span', { className: 'pad-problem', text: 'Falta el audio' }));
@@ -69,7 +67,21 @@ export function createPads({ getState, playing, waiting, isBroken, play, stopOrQ
       }));
     }
     key.append(element('span', { className: 'pad-turn', title: 'Turno en la cola', hidden: true }));
-    const pad = element('article', { className: 'pad' }, key, element('div', { className: 'pad-actions' }, ...padActions(sound)));
+    const pad = element('article', {
+      className: 'pad',
+      oncontextmenu(event) {
+        event.preventDefault();
+        if (!selecting) stopOrQueue(sound.id);
+      },
+    }, key, element('div', { className: 'pad-actions' }, ...padActions(sound)));
+    if (starts.has(sound.id)) {
+      key.after(action(sound, 'series', {
+        text: '▶▶',
+        label: 'Reproducir en cola',
+        className: starts.get(sound.id) ? 'pad-series first' : 'pad-series',
+        onclick: () => playSeries(sound.id),
+      }));
+    }
     pad.dataset.color = sound.color;
     pad.style.setProperty('--shade', sound.shade);
     pad.dataset.id = sound.id;
@@ -82,7 +94,8 @@ export function createPads({ getState, playing, waiting, isBroken, play, stopOrQ
     const tab = `${state.view} ${state.activeBoardId}`;
     if (tab !== shownTab) stopSelecting();
     shownTab = tab;
-    $('#pads').replaceChildren(...sounds.map(renderPad));
+    const starts = new Map(state.boards.flatMap((board) => [...startsOfSeries(board.sounds)]));
+    $('#pads').replaceChildren(...sounds.map((sound) => renderPad(sound, starts)));
     $('#empty').hidden = sounds.length > 0;
     let reason = state.view;
     if (reason === 'board' && activeBoard(state).sounds.length) reason = 'archived';

@@ -134,8 +134,9 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .empty strong { font-size: 1.375rem; }
 
 .pads { --gap: 0.9rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: var(--gap); }
-.pad { position: relative; display: grid; border-radius: 7px; background: var(--ranura); padding: 5px; }
+.pad { --series: 0rem; --turn: 0rem; position: relative; display: grid; grid-template-rows: auto auto; border-radius: 7px; background: var(--ranura); padding: 5px; }
 .pad-key {
+  grid-area: 1 / 1;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -162,10 +163,13 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   overflow: hidden;
 }
 .pad-shortcut, .pad-problem { font-weight: 600; font-size: 0.9375rem; line-height: 1.2; }
+/* Un atajo largo se corta antes de lo que haya a su derecha. */
+.pad-shortcut { max-width: calc(100% - var(--series) - var(--turn)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pad:has(.pad-turn:not([hidden])) { --turn: 2.6rem; }
 .pad-shortcut.busy, .pad-problem { padding: 0 0.35rem; border-radius: 3px; background: var(--ranura); color: var(--ambar); }
 .pad-turn {
   position: absolute;
-  right: 0.6rem;
+  right: calc(0.6rem + var(--series));
   bottom: 0.75rem;
   padding: 0 0.5rem;
   border-radius: 4px;
@@ -175,6 +179,22 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   font-variant-numeric: tabular-nums;
 }
 .selecting .pad-turn { display: none; }
+/* Encima de la tecla, abajo a la derecha. El turno se corre para dejarle lugar. */
+.pad-series {
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: end;
+  margin: 0 0.6rem 0.7rem 0;
+  padding: 0.1rem 0.5rem 0.15rem;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 0.875rem;
+  letter-spacing: -0.15em;
+  opacity: 0;
+}
+.pad-series.first, .pad:hover .pad-series, .pad-series:focus-visible { opacity: 1; }
+.pad:has(.first), .pad:hover:has(.pad-series), .pad:has(.pad-series:focus-visible) { --series: 2.8rem; }
+.selecting .pad-series { display: none; }
 .pad.playing .pad-key {
   background: var(--gel);
   box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.65), 0 0 20px color-mix(in srgb, var(--gel) 55%, transparent);
@@ -242,7 +262,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 [data-color=hueso] { --tone: #e4e9e5; --lighter: 0.065; --darker: 0.25; }
 
 /* Línea de la cola */
-.queue-line { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
+.queue-line { min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
 .queue-line ol { --gap: 0.5rem; flex: 1; min-width: 0; display: flex; gap: var(--gap); padding: 4px 6px; overflow: auto hidden; list-style: none; scrollbar-width: thin; }
 .chip {
   position: relative;

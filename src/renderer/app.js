@@ -2,6 +2,7 @@ import * as library from '../shared/library.js';
 import { COLORS, MAX_PRELOAD_SECONDS, STOP_NAME } from '../shared/limits.js';
 import { toLink } from '../shared/link.js';
 import { createQueue } from '../shared/queue.js';
+import { partsAfter } from '../shared/series.js';
 import { shadeOf } from '../shared/split.js';
 import { AudioEngine } from './audio-engine.js';
 import { CABLE_OFF, DeviceManager, isCableOff } from './devices.js';
@@ -284,6 +285,13 @@ function stopOrQueue(id) {
   else enqueue([id]);
 }
 
+/** Encola ese sonido y las partes que le siguen. Si es el que está sonando, solo las que siguen. */
+function playSeries(id) {
+  const next = partsAfter(library.boardOf(state, id).sounds, id).map((sound) => sound.id);
+  const voice = engine.playing().get(id);
+  enqueue(voice && !voice.onlyMonitor ? next : [id, ...next]);
+}
+
 /** Para los cambios hechos desde la línea de la cola. */
 function changeQueue(change) {
   change();
@@ -494,6 +502,7 @@ const pads = createPads({
   waiting: () => queue.waiting(),
   isBroken: (id) => broken.has(id),
   play: trigger,
+  playSeries,
   stopOrQueue,
   edit: editSound,
   async editShortcut(id) {
