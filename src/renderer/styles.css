@@ -196,8 +196,8 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .pad-actions .star[aria-pressed=true] { color: var(--ambar); }
 
 /* Al arrastrar, una línea en el espacio entre dos sonidos muestra dónde va a caer. */
-.pad.dragging { opacity: 0.4; }
-.pad[data-drop]::after {
+.dragging { opacity: 0.4; }
+[data-drop]::after {
   content: '';
   position: absolute;
   inset-block: 0;
@@ -205,8 +205,8 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   border-radius: 2px;
   background: var(--ambar);
 }
-.pad[data-drop=before]::after { left: calc(var(--gap) / -2 - 2px); }
-.pad[data-drop=after]::after { right: calc(var(--gap) / -2 - 2px); }
+[data-drop=before]::after { left: calc(var(--gap) / -2 - 2px); }
+[data-drop=after]::after { right: calc(var(--gap) / -2 - 2px); }
 .boards .drop-target { box-shadow: inset 0 0 0 2px var(--ambar); }
 
 /* Al elegir varios, cada sonido muestra su casilla y se esconden sus botones, sin mover nada. */
@@ -240,6 +240,28 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 [data-color=verde] { --tone: #85d995; }
 /* Ya es casi blanco: no hay lugar para aclararlo tanto, y sobra para oscurecerlo. */
 [data-color=hueso] { --tone: #e4e9e5; --lighter: 0.065; --darker: 0.25; }
+
+/* Línea de la cola */
+.queue-line { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
+.queue-line ol { --gap: 0.5rem; flex: 1; min-width: 0; display: flex; gap: var(--gap); padding: 4px 6px; overflow: auto hidden; list-style: none; scrollbar-width: thin; }
+.chip {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 15rem;
+  padding-left: 0.5rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--gel) 74%, var(--ranura));
+  color: #151b1e;
+  font-weight: 600;
+  cursor: grab;
+}
+.chip-turn { font-variant-numeric: tabular-nums; }
+.chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip button { padding: 0.25rem 0.55rem; background: none; }
+.chip button:hover { background: rgb(0 0 0 / 0.18); }
 
 /* Consola */
 .console { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; padding: 0.9rem 0.5rem 1rem; background: var(--chasis); }

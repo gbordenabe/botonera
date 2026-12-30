@@ -9,7 +9,7 @@ const wantsToSelect = (event) => (onMac ? event.metaKey : event.ctrlKey);
  * Los sonidos de la pestaña abierta y el modo para elegir varios.
  * `actions` recibe siempre una lista de ids; las que cambian algo devuelven si se hizo.
  */
-export function createPads({ getState, playing, waiting, isBroken, play, edit, editShortcut, actions }) {
+export function createPads({ getState, playing, waiting, isBroken, play, stopOrQueue, edit, editShortcut, actions }) {
   const selected = new Set();
   let selecting = false;
   let working = false;
@@ -52,6 +52,10 @@ export function createPads({ getState, playing, waiting, isBroken, play, edit, e
       className: 'pad-key',
       draggable: !sound.archived,
       onclick: (event) => (selecting || wantsToSelect(event) ? toggle(sound.id) : play(sound.id)),
+      oncontextmenu(event) {
+        event.preventDefault();
+        if (!selecting) stopOrQueue(sound.id);
+      },
     }, element('span', { className: 'pad-name', text: sound.name }));
     key.dataset.key = `play-${sound.id}`;
     if (isBroken(sound.id)) key.append(element('span', { className: 'pad-problem', text: 'Falta el audio' }));

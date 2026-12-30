@@ -14,6 +14,7 @@ import { createLinks } from './links.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
+import { createQueueLine } from './queue-line.js';
 import { createUpdates } from './updates.js';
 
 const api = window.botonera;
@@ -213,6 +214,8 @@ function loadBuffer(id) {
 
 // Del último al primero.
 let recent = [];
+// De los que esperan, cuántos se tienen listos. Todos podrían ser decenas de partes de un minuto.
+const UP_NEXT = 3;
 
 /**
  * Tiene decodificados los sonidos que más se usan, para que suenen al instante, y suelta los demás:
@@ -220,7 +223,7 @@ let recent = [];
  */
 function preload() {
   const likely = library.soundsToPreload(state, MAX_PRELOAD_SECONDS, recent).map((sound) => sound.id);
-  const wanted = new Set([...likely, ...queue.waiting().map(({ id }) => id)]);
+  const wanted = new Set([...likely, ...queue.waiting().slice(0, UP_NEXT).map(({ id }) => id)]);
   for (const id of buffers.keys()) if (!wanted.has(id)) buffers.delete(id);
   for (const id of wanted) if (!broken.has(id)) loadBuffer(id).catch(() => {});
 }
@@ -265,11 +268,36 @@ const queue = createQueue({
 /** Lo que pasa al tocar un sonido o su atajo: en cola, espera a que termine el anterior. */
 function trigger(id, onlyMonitor = false) {
   if (onlyMonitor || !state.settings.queueSounds) return void playSound(id, onlyMonitor);
-  if (!findSound(id)) return;
-  queue.add(id);
-  if (queue.waiting().some((item) => item.id === id)) loadBuffer(id).catch(() => {});
+  if (findSound(id)) enqueue([id]);
+}
+
+/** Los suma al final de la cola. Si no suena nada, el primero arranca. */
+function enqueue(ids) {
+  ids.forEach(queue.add);
+  preload();
   drawQueue();
 }
+
+/** Clic derecho: para al que está sonando, y a cualquier otro lo encola, esté o no prendida la cola. */
+function stopOrQueue(id) {
+  if (engine.playing().has(id)) engine.stop(id);
+  else enqueue([id]);
+}
+
+/** Para los cambios hechos desde la línea de la cola. */
+function changeQueue(change) {
+  change();
+  preload();
+  drawQueue();
+}
+
+const queueLine = createQueueLine({
+  waiting: queue.waiting,
+  findSound,
+  drop: (turn) => changeQueue(() => queue.drop(turn)),
+  move: (turn, before) => changeQueue(() => queue.move(turn, before)),
+  clear: () => changeQueue(queue.clear),
+});
 
 function drawQueue() {
   const button = $('#queue');
@@ -277,6 +305,7 @@ function drawQueue() {
   const label = length ? `En cola (${length})` : 'En cola';
   if (button.textContent !== label) button.textContent = label;
   button.setAttribute('aria-pressed', state.settings.queueSounds);
+  queueLine.draw();
   pads.drawVoices();
 }
 
@@ -465,6 +494,7 @@ const pads = createPads({
   waiting: () => queue.waiting(),
   isBroken: (id) => broken.has(id),
   play: trigger,
+  stopOrQueue,
   edit: editSound,
   async editShortcut(id) {
     await editShortcut(id);
@@ -645,7 +675,7 @@ window.addEventListener('paste', (event) => {
 
 const carriesFiles = (event) => event.dataTransfer?.types.includes('Files');
 window.addEventListener('dragover', (event) => {
-  if (pads.isDragging()) return;
+  if (pads.isDragging() || queueLine.isDragging()) return;
   event.preventDefault();
   const allowed = carriesFiles(event) && !modalOpen();
   event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
