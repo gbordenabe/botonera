@@ -199,17 +199,19 @@
           <h2>Recortar audio</h2>
           <fieldset class="switch">
             <legend>Cómo recortar</legend>
-            <label class="inline"><input type="radio" name="mode" value="range" checked>Un tramo</label>
-            <label class="inline"><input type="radio" name="mode" value="parts">Varias partes</label>
+            <label class="inline"><input type="radio" name="mode" value="range" checked>Elegir tramos</label>
+            <label class="inline"><input type="radio" name="mode" value="parts">Dividir todo</label>
           </fieldset>
         </div>
         <p class="hint" data-intro></p>
         <div class="overview" data-overview>
           <canvas></canvas>
           <div class="overview-window"></div>
+          <div data-only="range" data-overview-ranges></div>
         </div>
         <div class="wave" data-wave>
           <canvas></canvas>
+          <div data-only="range" data-ranges></div>
           <div class="wave-selection" data-only="range" data-drag="whole"></div>
           <div class="wave-handle" data-only="range" data-drag="start" role="slider" tabindex="0" aria-label="Inicio del tramo"></div>
           <div class="wave-handle" data-only="range" data-drag="end" role="slider" tabindex="0" aria-label="Fin del tramo"></div>
@@ -221,7 +223,9 @@
           <label>Fin <input name="end" type="text" inputmode="decimal" autocomplete="off"></label>
           <p class="trim-length" data-length></p>
           <button type="button" data-preview>Escuchar tramo solo yo</button>
+          <button type="button" data-add>Agregar otro tramo</button>
         </div>
+        <ol class="ranges" data-only="range" data-range-list></ol>
         <div class="parts-bar" data-only="parts">
           <span id="sizes-label">Partes de</span>
           <div class="sizes" data-sizes role="group" aria-labelledby="sizes-label"></div>
@@ -241,6 +245,15 @@
       </form>
     </dialog>
 
+    <template id="range-row">
+      <li class="range">
+        <strong data-number></strong>
+        <input type="text" maxlength="60" autocomplete="off">
+        <span class="part-range" data-range></span>
+        <button type="button" data-listen></button>
+        <button type="button" data-remove>Quitar</button>
+      </li>
+    </template>
     <template id="part-row">
       <li class="part">
         <label class="inline"><input type="checkbox"><strong data-number></strong></label>

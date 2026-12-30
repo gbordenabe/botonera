@@ -5,66 +5,21 @@ import path from 'node:path';
 import { encodeWav } from '../../src/renderer/wav.js';
 import { COLORS, SHADES } from '../../src/shared/limits.js';
 import { shadeOf } from '../../src/shared/split.js';
+import { assertCameFrom, assertNear, openEditor, toNumber } from './editor.js';
 import { addFiles, fixture, launch, newProfile, sampleAt, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
 
-async function openEditor(t, seconds) {
-  const profile = newProfile(t);
-  const file = path.join(tempDir(t), 'partido.wav');
-  writeLongWav(file, seconds);
-  const session = await launch(t, profile);
-  await session.page.setInputFiles('#file-input', [file]);
-  await session.page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
-  const field = (name) => session.page.locator(`#trim-dialog [name=${name}]`);
-  const range = async () => [await field('start').inputValue(), await field('end').inputValue()];
-  const saveAll = async (count) => {
-    await session.page.click('#trim-dialog button[value=ok]');
-    await waitForPads(session.page, count);
-    return savedState(profile).boards[0].sounds
-      .map((sound) => ({ sound, wav: fs.readFileSync(path.join(profile, 'audio', sound.file)) }));
-  };
-  const save = async () => (await saveAll(1))[0];
-  /** Arrastra sobre la onda, que muestra 30 s, de un segundo a otro. */
-  const drag = async (from, to, offset = 0) => {
-    const box = await session.page.locator('[data-wave]').boundingBox();
-    const at = (second) => box.x + (second / 30) * box.width;
-    await session.page.mouse.move(at(from) + offset, box.y + 60);
-    await session.page.mouse.down();
-    await session.page.mouse.move((at(from) + at(to)) / 2, box.y + 60);
-    await session.page.mouse.move(at(to), box.y + 60);
-    await session.page.mouse.up();
-  };
-  return { ...session, profile, field, range, save, saveAll, drag };
-}
-
-const toNumber = (text) => Number(text.replace(',', '.'));
-const assertNear = (values, expected) => {
-  const close = values.length === expected.length && values.every((value, i) => Math.abs(value - expected[i]) < 0.3);
-  assert.ok(close, `${values} en vez de ${expected}`);
-};
-
-/** Lo mismo, ya en «Varias partes». */
+/** El editor ya en «Dividir todo». */
 async function openParts(t, seconds) {
   const session = await openEditor(t, seconds);
   const { page } = session;
-  await page.getByLabel('Varias partes').check();
+  await page.getByLabel('Dividir todo').check();
   const row = (number) => page.locator('.part').nth(number - 1);
   const lengths = () => page.locator('.part input[type=text]').evaluateAll((inputs) => inputs.map((input) => input.value));
   const setLength = async (number, text) => {
     await row(number).locator('input[type=text]').fill(text);
     await row(number).locator('input[type=text]').press('Enter');
   };
-  const saveButton = page.locator('#trim-dialog button[value=ok]');
-  return { ...session, row, lengths, setLength, saveButton };
-}
-
-/** Compara el WAV guardado con la señal original desde `start`. */
-function assertCameFrom(wav, start, seconds) {
-  assert.equal(wav.readUInt32LE(24), 48000);
-  assert.equal(wav.readUInt32LE(40), seconds * 48000 * 4, 'duración guardada');
-  for (let frame = 0; frame < seconds * 48000; frame += 997) {
-    const saved = wav.readInt16LE(44 + frame * 4) / 32768;
-    assert.ok(Math.abs(saved - sampleAt(start * 48000 + frame)) < 0.001, `muestra ${frame}`);
-  }
+  return { ...session, row, lengths, setLength };
 }
 
 test('los campos numéricos eligen el tramo exacto que se guarda', async (t) => {
@@ -130,7 +85,7 @@ test('un audio de menos de un minuto se guarda entero y sin convertir, o dividid
   assert.ok(fs.readFileSync(path.join(profile, 'audio', whole.file)).equals(fs.readFileSync(file)));
 
   await open();
-  await page.getByLabel('Varias partes').check();
+  await page.getByLabel('Dividir todo').check();
   await page.fill('#trim-dialog [name=size]', '23');
   await page.getByRole('button', { name: 'Dividir', exact: true }).click();
   const lengths = await page.locator('.part input[type=text]').evaluateAll((inputs) => inputs.map((input) => input.value));
@@ -302,7 +257,7 @@ test('se guarda lo que se ve: arrastrar después de escribir no vuelve al valor 
   assertNear(saved.map(({ sound }) => sound.duration), [7, 6, 10, 7]);
 });
 
-test('en un tramo también se guarda lo que se ve, y al volver de «Varias partes» queda a la vista', async (t) => {
+test('en un tramo también se guarda lo que se ve, y al volver de «Dividir todo» queda a la vista', async (t) => {
   const { page, field, range, drag } = await openEditor(t, 120);
   await field('start').fill('12');
   await field('start').press('Enter');
@@ -317,9 +272,9 @@ test('en un tramo también se guarda lo que se ve, y al volver de «Varias parte
   assertNear((await page.locator('[data-length]').textContent()).match(/[\d,]+/).map(toNumber), [13]);
   assert.match((await range())[0], /^1:2[34],/);
 
-  await page.getByLabel('Varias partes').check();
+  await page.getByLabel('Dividir todo').check();
   await page.mouse.click(box.x + 2, box.y + 20);
-  await page.getByLabel('Un tramo').check();
+  await page.getByLabel('Elegir tramos').check();
   const start = await page.locator('[data-wave]').evaluate((node) => parseFloat(node.style.getPropertyValue('--start')));
   assert.ok(start >= 0 && start <= 100, `inicio en ${start} %`);
 });
@@ -394,14 +349,14 @@ test('en un audio muy largo la onda sigue a la parte elegida y hay un tope por v
 test('cambiar de modo no pierde lo elegido', async (t) => {
   const { page, field, range, lengths, setLength, saveButton, save } = await openParts(t, 30);
   await setLength(1, '4');
-  await page.getByLabel('Un tramo').check();
+  await page.getByLabel('Elegir tramos').check();
   assert.equal(await page.locator('.part').first().isVisible(), false);
   assert.equal(await saveButton.textContent(), 'Guardar sonido');
   await field('start').fill('12');
   await field('start').press('Enter');
-  await page.getByLabel('Varias partes').check();
+  await page.getByLabel('Dividir todo').check();
   assert.deepEqual(await lengths(), ['4,00', '10,00', '10,00', '6,00']);
-  await page.getByLabel('Un tramo').check();
+  await page.getByLabel('Elegir tramos').check();
   assert.deepEqual(await range(), ['12,00', '30,00']);
   const { sound, wav } = await save();
   assert.equal(sound.name, 'partido');

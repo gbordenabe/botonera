@@ -12,6 +12,19 @@ export function initialSelection(duration, at = null) {
   return { start: 0, end: duration < MAX_SECONDS + 1 ? Math.min(duration, MAX_SECONDS) : EDITOR_SECONDS };
 }
 
+/**
+ * Dónde aparece un tramo nuevo, sin encimarse con los que ya hay (`taken`): en el primer lugar libre
+ * después del actual o, si no queda, en el primero de todos. Si no entra en ninguno, al final.
+ */
+export function freeSelection(taken, current, duration) {
+  const length = Math.min(EDITOR_SECONDS, duration);
+  const isFree = (start) => start + length <= duration
+    && taken.every((other) => start >= other.end || start + length <= other.start);
+  const ends = taken.map(({ end }) => end).sort((a, b) => a - b);
+  const start = [...ends.filter((end) => end >= current.end), 0, ...ends].find(isFree) ?? duration - length;
+  return { start, end: start + length };
+}
+
 /** Mueve el inicio. Si el tramo se pasa del máximo, el fin lo acompaña. */
 export function moveStart({ end }, target, duration) {
   const start = clamp(target, 0, Math.min(end, duration) - MIN_SECONDS);

@@ -183,7 +183,7 @@ test('un audio de tres segundos también se edita, entero o en partes', async (t
   await bring();
   await dialogOpen(page, '#trim-dialog');
   assert.deepEqual(await range(), ['0,00', '3,00']);
-  await page.getByLabel('Varias partes').check();
+  await page.getByLabel('Dividir todo').check();
   await page.fill('#trim-dialog [name=size]', '1,5');
   await page.click('#trim-dialog [data-divide]');
   await page.click('#trim-dialog button[value=ok]');

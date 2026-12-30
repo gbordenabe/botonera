@@ -1,4 +1,4 @@
-// Modo «Varias partes»: dividir un audio en tramos seguidos y guardar los que queden tildados.
+// Modo «Dividir todo»: partir un audio en tramos seguidos y guardar los que queden tildados.
 import { MAX_KEPT_PARTS, buildParts, clampPart, isKept, partName, suggestedSizes } from '../shared/split.js';
 import { formatLength, formatSeconds, parseSeconds } from '../shared/trim.js';
 import { $, element } from './dialogs.js';

@@ -15,7 +15,7 @@ export async function chooseRanges(engine, buffer, name, at = null) {
   const { signal } = listeners;
   const wave = createWave({ dialog, engine, buffer, signal });
   const modes = {
-    range: createTrimmer({ dialog, wave, signal, at }),
+    range: createTrimmer({ dialog, wave, signal, at, name }),
     parts: createSplitter({ dialog, wave, signal }),
   };
   const { duration } = buffer;
@@ -27,6 +27,7 @@ export async function chooseRanges(engine, buffer, name, at = null) {
     dialog.dataset.mode = key;
     for (const node of dialog.querySelectorAll('[data-only]')) node.hidden = node.dataset.only !== key;
     $('[data-intro]', dialog).textContent = `${length} ${mode.hint}`;
+    nameField.disabled = false;
     wave.setMode(mode);
   }
 

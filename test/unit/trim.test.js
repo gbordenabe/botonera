@@ -4,7 +4,7 @@ import * as trim from '../../src/shared/trim.js';
 
 const {
   initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatLength, formatSeconds,
-  parseMoment, formatClock,
+  parseMoment, formatClock, freeSelection,
 } = trim;
 
 test('hasta un minuto arranca elegido entero, y si es más largo, los primeros 10 segundos', () => {
@@ -41,6 +41,19 @@ test('escribir un inicio posterior al fin, o un fin anterior al inicio, lleva el
   assert.deepEqual(placeStart({ start: 0, end: 10 }, 4, 95), { start: 4, end: 10 });
   assert.deepEqual(placeEnd({ start: 40, end: 48 }, 20, 95), { start: 12, end: 20 });
   assert.deepEqual(placeEnd({ start: 40, end: 48 }, 45, 95), { start: 40, end: 45 });
+});
+
+test('un tramo nuevo aparece en el primer lugar libre después del actual', () => {
+  const [a, b, c] = [{ start: 5, end: 8 }, { start: 8, end: 18 }, { start: 40, end: 45 }];
+  assert.deepEqual(freeSelection([a], a, 120), { start: 8, end: 18 });
+  assert.deepEqual(freeSelection([a, b], a, 120), { start: 18, end: 28 });
+  assert.deepEqual(freeSelection([a, b, c], c, 120), { start: 45, end: 55 });
+  // Después no hay lugar: el primero que haya.
+  assert.deepEqual(freeSelection([a, b, c], c, 50), { start: 18, end: 28 });
+  assert.deepEqual(freeSelection([c], c, 50), { start: 0, end: 10 });
+  // Con el audio entero elegido, o si es muy corto, se encima.
+  assert.deepEqual(freeSelection([{ start: 0, end: 30 }], { start: 0, end: 30 }, 30), { start: 20, end: 30 });
+  assert.deepEqual(freeSelection([{ start: 0, end: 3 }], { start: 0, end: 3 }, 3), { start: 0, end: 3 });
 });
 
 test('los campos aceptan coma o punto y también minutos', () => {

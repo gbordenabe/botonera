@@ -132,7 +132,9 @@ export function createWave({ dialog, engine, buffer, signal }) {
       return end <= viewEnd + TINY;
     },
 
-    markOverview: (start, end) => mark(overview, percent(start / duration), percent(end / duration)),
+    /** Ubica una marca en la vista general, que muestra el audio entero. */
+    placeOnOverview: (node, { start, end }) => mark(node, percent(start / duration), percent(end / duration)),
+    markOverview: (start, end) => wave.placeOnOverview(overview, { start, end }),
     markView: () => wave.markOverview(viewStart, viewStart + viewLength),
 
     centerOn: (seconds) => showFrom(seconds - viewLength / 2),
@@ -153,7 +155,8 @@ export function createWave({ dialog, engine, buffer, signal }) {
 
     /** Reproduce un tramo solo por el monitor, o lo corta si ya estaba sonando. */
     togglePreview(range) {
-      if (engine.playing().has(PREVIEW_ID) && preview.start === range.start) return wave.stop();
+      const same = preview?.start === range.start && preview.end === range.end;
+      if (engine.playing().has(PREVIEW_ID) && same) return wave.stop();
       preview = range;
       return engine.play(PREVIEW_ID, buffer, { onlyMonitor: true, offset: range.start, duration: range.end - range.start });
     },

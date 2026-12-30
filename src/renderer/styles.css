@@ -345,7 +345,7 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 .wave-handle[data-drag=start] { left: var(--start); translate: -100%; border-radius: 4px 0 0 4px; }
 .wave-handle[data-drag=end] { left: var(--end); border-radius: 0 4px 4px 0; }
 .wave-playhead { position: absolute; inset-block: 0; left: var(--playhead); width: 2px; background: var(--texto); pointer-events: none; }
-.trim-fields { display: grid; grid-template-columns: 110px 110px 1fr auto; align-items: end; gap: 0.75rem; }
+.trim-fields { display: grid; grid-template-columns: 110px 110px 1fr auto auto; align-items: end; gap: 0.75rem; }
 .trim-length { padding-bottom: 0.4rem; }
 .trim-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .trim-foot { display: grid; grid-template-columns: 1fr auto auto; gap: 0.6rem; }
@@ -358,7 +358,32 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 .switch label:has(:focus-visible) { outline: 3px solid var(--texto); outline-offset: 2px; }
 .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
-/* Varias partes. El alto es fijo y solo se desplaza la lista: si no, la onda se movería al arrastrar. */
+/* Varios tramos sueltos. Si no entran todos, se desplaza solo la lista. */
+#trim-dialog[open] { grid-template-rows: minmax(0, 1fr); }
+[data-mode=range] form { display: flex; flex-direction: column; min-height: 0; }
+[data-mode=range] form > :not(.ranges) { flex: none; }
+.trim-foot label:has(:disabled) { visibility: hidden; }
+.ranges { display: grid; align-content: start; gap: 2px; min-height: 2.7rem; padding: 0; overflow-y: auto; list-style: none; }
+.range {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto 10rem auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  background: var(--chasis);
+  cursor: pointer;
+}
+.range[aria-current] { box-shadow: inset 4px 0 0 var(--ambar); }
+.range [data-number] { text-align: right; font-variant-numeric: tabular-nums; }
+.range-mark { position: absolute; inset-block: 0; left: var(--start); width: calc(var(--end) - var(--start)); min-width: 4px; background: rgb(230 236 234 / 0.26); cursor: pointer; }
+.range-mark:hover { background: rgb(230 236 234 / 0.42); }
+.overview .range-mark { background: rgb(242 181 68 / 0.55); color: transparent; }
+.overview .range-mark:hover { background: rgb(242 181 68 / 0.8); }
+.wave .range-mark { overflow: hidden; padding: 0.1rem 0 0 0.45rem; font-weight: 700; }
+.wave-selection::before { content: attr(data-number); padding-left: 0.45rem; font-weight: 700; line-height: 1.6; }
+
+/* Dividir todo. El alto es fijo y solo se desplaza la lista: si no, la onda se movería al arrastrar. */
 [data-mode=parts][open] { height: min(94vh, 680px); }
 [data-mode=parts] form { display: flex; flex-direction: column; min-height: 0; }
 [data-mode=parts] .overview-window { background: none; box-shadow: inset 0 0 0 2px var(--ambar); border-radius: 4px; }
