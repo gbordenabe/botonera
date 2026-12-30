@@ -233,3 +233,67 @@ test('de un video largo se abren los 20 minutos que rodean al tramo, y se alarga
   }
   assert.deepEqual(problems, []);
 });
+
+test('liberar espacio muestra qué salió de cada original y borra solo los elegidos', async (t) => {
+  const profile = newProfile(t);
+  const dir = tempDir(t);
+  const { page, problems } = await launch(t, profile);
+  const button = page.locator('#free-space');
+  assert.equal(await button.isVisible(), false, 'sin originales no hace falta');
+  for (const [name, seconds] of [['corta', 12], ['larga', 30], ['media', 20]]) {
+    const file = path.join(dir, `${name}.wav`);
+    writeLongWav(file, seconds);
+    await page.setInputFiles('#file-input', [file]);
+    await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+    await field(page, 'end').fill('2');
+    await field(page, 'end').press('Enter');
+    await page.click('#trim-dialog button[value=ok]');
+    await waitForPads(page, soundsOf(profile).length || 1);
+    await page.waitForFunction((expected) => [...document.querySelectorAll('.pad-name')].some((node) => node.textContent === expected), name);
+  }
+  assert.equal(originals(profile).length, 3);
+
+  await button.click();
+  await page.waitForSelector('#space-dialog[open]');
+  const rows = page.locator('#space-dialog li');
+  assert.deepEqual(await rows.locator('strong').allTextContents(), ['larga', 'media', 'corta'], 'el más pesado primero');
+  assert.match(await rows.first().textContent(), /archivo.*6 MB.*Mi tablero: larga/s);
+  assert.match(await page.textContent('#space-dialog [data-total]'), /ocupan 12 MB/);
+  const confirm = page.locator('#space-dialog button.danger');
+  assert.equal(await confirm.isDisabled(), true);
+  const all = page.getByLabel('Elegir todos');
+  await all.check();
+  assert.equal(await confirm.textContent(), 'Borrar 3 originales (12 MB)');
+  await rows.nth(1).getByRole('checkbox').uncheck();
+  assert.equal(await all.isChecked(), false);
+  assert.equal(await confirm.textContent(), 'Borrar 2 originales (8 MB)');
+
+  // Se avisa lo que se pierde, y se puede volver atrás.
+  await confirm.click();
+  await page.waitForSelector('#confirm-dialog[open]');
+  assert.match(await page.textContent('#confirm-dialog p'), /siguen sonando igual.*no los vas a poder alargar/);
+  await page.click('#confirm-dialog [data-cancel]');
+  assert.equal(originals(profile).length, 3);
+  await confirm.click();
+  await page.click('#confirm-dialog button[value=ok]');
+  await page.waitForFunction(() => !document.querySelector('#space-dialog').open);
+  assert.equal(originals(profile).length, 1);
+  assert.deepEqual(soundsOf(profile).map(({ name, cut }) => [name, Boolean(cut)]), [['corta', false], ['larga', false], ['media', true]]);
+  assert.match(await page.textContent('#toasts'), /Liberé 8 MB/);
+
+  // Siguen sonando, y se pueden acortar.
+  await pad(page, 'larga').locator('.pad-key').click();
+  await page.waitForSelector('.pad.playing');
+  await recut(page, 'larga');
+  assert.deepEqual(await range(page), ['0,00', '2,00']);
+  assert.match(await page.textContent('#trim-dialog [data-intro]'), /solo se puede acortar/);
+  await page.click('#trim-dialog [data-cancel]');
+
+  await button.click();
+  await all.check();
+  await confirm.click();
+  await page.click('#confirm-dialog button[value=ok]');
+  await page.waitForFunction(() => document.querySelector('#free-space').hidden);
+  assert.deepEqual(originals(profile), []);
+  assert.deepEqual(problems, []);
+});

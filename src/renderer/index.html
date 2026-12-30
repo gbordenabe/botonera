@@ -36,6 +36,7 @@
           <button class="quiet" id="import-packs" type="button" title="Sumar los sonidos de un .zip. Los que ya tenés no se repiten.">Importar</button>
           <button class="quiet" id="export-all" type="button" title="Guardar todos tus sonidos en un .zip para pasárselos a otra persona.">Exportar todo</button>
           <input id="pack-input" type="file" multiple hidden accept=".zip">
+          <button class="quiet" id="free-space" type="button" title="Ver cuánto ocupan los audios originales guardados, y borrar los que no hagan falta." hidden>Liberar espacio</button>
           <button class="quiet" id="check-updates" type="button" title="Fijarse si hay una versión nueva de Botonera. También se fija sola al abrirse."><span class="roomy">Buscar actualizaciones</span><span class="narrow">Actualizaciones</span></button>
           <p class="hint" id="version"></p>
         </div>
@@ -152,6 +153,17 @@
       <p>Todavía no tenés otro tablero. Crealo con «Nuevo tablero», a la izquierda.</p>
       <ul class="choices" data-list></ul>
       <div class="dialog-actions"><button type="button" data-cancel>Cancelar</button></div>
+    </dialog>
+
+    <dialog id="space-dialog">
+      <h2>Liberar espacio</h2>
+      <p data-total></p>
+      <label class="inline"><input type="checkbox" data-all-originals>Elegir todos</label>
+      <ul class="originals" data-list></ul>
+      <div class="dialog-actions">
+        <button type="button" data-cancel>Cancelar</button>
+        <button class="danger" type="button"></button>
+      </div>
     </dialog>
 
     <dialog id="link-dialog">

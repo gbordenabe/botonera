@@ -331,6 +331,13 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .choices { display: grid; gap: 4px; max-height: 52vh; padding: 0; overflow-y: auto; list-style: none; }
 .choices button { width: 100%; overflow: hidden; text-align: left; text-overflow: ellipsis; }
 
+#space-dialog { width: min(600px, 92vw); }
+.originals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; max-height: 46vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }
+.originals strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.originals .original-size { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Debajo del título, a la altura de su texto. Con muchas partes, el resto se ve al dejar el mouse. */
+.originals p { margin-left: 1.45rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
 #link-dialog { width: min(520px, 92vw); }
 #link-dialog [data-video] { overflow-wrap: anywhere; }
 #link-dialog [name=moment] { width: 6rem; }
@@ -360,6 +367,8 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 .shortcut-field .hint.error { color: #ffc46b; }
 .shortcut-value { padding: 0.4rem 0.6rem; border-radius: 4px; background: var(--ranura); font-weight: 600; }
 .capturing .shortcut-value { background: var(--ambar); color: var(--ranura); }
+/* Justo para que entre sin desplazarse en la ventana más chica. */
+#sound-dialog { gap: 0.85rem; }
 .cut-field { display: flex; align-items: center; gap: 0.75rem; }
 #shortcuts-dialog { width: min(520px, 92vw); }
 .shortcut-list { display: grid; gap: 0.9rem; max-height: 52vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }

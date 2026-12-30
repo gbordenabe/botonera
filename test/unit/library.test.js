@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  archivedSounds, describeExport, describeImport, describeSounds, findSound, liveSounds, nextColor, soundsInView,
-  soundsToPreload,
+  archivedSounds, describeExport, describeImport, describeSounds, findSound, formatSize, listOriginals, liveSounds,
+  nextColor, soundsInView, soundsToPreload,
 } from '../../src/shared/library.js';
 
 const sound = (id, extra = {}) => ({ id, favorite: false, archived: false, ...extra });
@@ -88,4 +88,31 @@ test('las listas y la búsqueda recorren todos los tableros', () => {
   assert.deepEqual(ids(archivedSounds(state('board'))), ['3', '5']);
   assert.equal(findSound(state('board'), '5').id, '5');
   assert.equal(findSound(state('board'), 'x'), undefined);
+});
+
+test('cada original dice de dónde vino, cuánto ocupa y qué sonidos salieron de él, el más pesado primero', () => {
+  const from = (original) => ({ original, start: 0, end: 1 });
+  const state = {
+    originals: [
+      { id: 'a', title: 'entrevista', link: null },
+      { id: 'b', title: 'Partido', link: 'https://www.youtube.com/watch?v=abc' },
+    ],
+    boards: [
+      { name: 'Rex', sounds: [
+        { id: '1', name: 'Rex 1', cut: from('b') }, { id: '2', name: 'suelto', cut: null }, { id: '3', name: 'Rex 2', cut: from('b'), archived: true },
+      ] },
+      { name: 'Vacío', sounds: [] },
+      { name: 'Otro', sounds: [{ id: '4', name: 'gol', cut: from('b') }, { id: '5', name: 'hola', cut: from('a') }] },
+    ],
+  };
+  assert.deepEqual(listOriginals(state, { a: 5, b: 2e8 }), [
+    { id: 'b', title: 'Partido', source: 'youtube.com', bytes: 2e8, count: 3, places: 'Rex: Rex 1, Rex 2 (archivado) · Otro: gol' },
+    { id: 'a', title: 'entrevista', source: 'archivo', bytes: 5, count: 1, places: 'Otro: hola' },
+  ]);
+});
+
+test('los tamaños se leen de un vistazo', () => {
+  assert.deepEqual([0, 9e5, 1.4e6, 380e6, 999.4e6, 1.25e9, 12e9].map(formatSize), [
+    'menos de 1 MB', 'menos de 1 MB', '1 MB', '380 MB', '999 MB', '1,3 GB', '12,0 GB',
+  ]);
 });

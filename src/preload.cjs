@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld('botonera', {
   recutSound: (id, audio) => call('sound:recut', id, audio),
   keepOriginal: (file) => call('original:keep', file),
   readOriginal: (id, from) => call('original:read', id, from),
+  originalSizes: () => call('originals:sizes'),
+  deleteOriginals: (ids) => call('originals:delete', ids),
   releaseOriginal: (id) => call('original:release', id),
   exportPack: (ids) => call('pack:export', ids),
   // La ruta sale del archivo que eligió la persona: la ventana no puede pedir una cualquiera.

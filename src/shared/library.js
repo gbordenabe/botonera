@@ -69,8 +69,34 @@ export function describeImport({ added, repeated, long, failed }) {
   return parts.join(' ');
 }
 
+export function formatSize(bytes) {
+  if (bytes < 1e6) return 'menos de 1 MB';
+  return bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB`;
+}
+
+/**
+ * Los audios originales guardados, el más pesado primero: { id, title, source, bytes, count, places }.
+ * `places` dice qué sonidos salieron de él, por tablero. `sizes` es cuánto ocupa cada uno: id → bytes.
+ */
+export function listOriginals({ boards, originals }, sizes) {
+  return originals.map(({ id, title, link }) => {
+    const found = boards
+      .map(({ name, sounds }) => ({ name, sounds: sounds.filter((sound) => sound.cut?.original === id) }))
+      .filter(({ sounds }) => sounds.length);
+    return {
+      id,
+      title,
+      source: link ? new URL(link).hostname.replace(/^www\./, '') : 'archivo',
+      bytes: sizes[id] ?? 0,
+      count: found.reduce((total, { sounds }) => total + sounds.length, 0),
+      places: found.map(({ name, sounds }) => (
+        `${name}: ${sounds.map((sound) => (sound.archived ? `${sound.name} (archivado)` : sound.name)).join(', ')}`
+      )).join(' · '),
+    };
+  }).sort((a, b) => b.bytes - a.bytes);
+}
+
 export function describeExport({ saved, missing, name, bytes }) {
-  const size = bytes < 1e6 ? 'menos de 1 MB' : `${Math.round(bytes / 1e6)} MB`;
-  const done = `Guardé ${count(saved, 'sonido', 'sonidos')} en «${name}» (${size}).`;
+  const done = `Guardé ${count(saved, 'sonido', 'sonidos')} en «${name}» (${formatSize(bytes)}).`;
   return missing ? `${done} ${count(missing, 'quedó', 'quedaron')} afuera porque falta su audio.` : done;
 }

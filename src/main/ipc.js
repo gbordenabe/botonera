@@ -90,6 +90,8 @@ export function registerIpc({
 
   /** Lo entero, o el pedazo que empieza en `from` si es larguísimo. */
   handle('original:read', (id, from) => store.readOriginal(asId(id), asMoment(from)));
+  handle('originals:sizes', () => store.originalSizes());
+  mutate('originals:delete', (ids) => store.deleteOriginals(asIds(ids)));
   handle('original:release', (id) => store.releaseOriginal(asId(id)));
 
   handle('pack:export', async (ids) => {

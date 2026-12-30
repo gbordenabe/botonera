@@ -16,6 +16,7 @@ import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
 import { createQueueLine } from './queue-line.js';
+import { freeSpace } from './space.js';
 import { createUpdates } from './updates.js';
 
 const api = window.botonera;
@@ -659,6 +660,7 @@ function renderBoards() {
   $('#favorites-tab [data-count]').textContent = library.favoriteSounds(state).length || '';
   $('#archive-tab [data-count]').textContent = archived;
   $('#archive-tab').hidden = archived === 0;
+  $('#free-space').hidden = state.originals.length === 0;
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
   for (const id of ['#rename-board', '#delete-board', '#add-link', '#add-sounds']) $(id).hidden = !onBoard;
@@ -736,6 +738,7 @@ for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import
   });
 }
 $('#export-all').addEventListener('click', () => packs.exportPack(null));
+$('#free-space').addEventListener('click', () => freeSpace({ api, getState: () => state, update }).catch(fail));
 
 const modalOpen = () => Boolean($('dialog[open]'));
 $('#add-link').addEventListener('click', () => addLink());
