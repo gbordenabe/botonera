@@ -1,7 +1,7 @@
 {
   "name": "botonera",
   "productName": "Botonera",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Mezcla sonidos con tu micrófono para Discord y otros chats de voz",
   "author": "Gabriel Bordenabe",
   "private": true,

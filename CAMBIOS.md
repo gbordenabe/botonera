@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.8.0
+
+- **Acomodá los sonidos arrastrándolos**: a otro lugar del tablero, o sobre el nombre de otro tablero para pasarlos ahí. Si elegiste varios, van juntos. También están **Mover**, al seleccionar, y **Tablero**, en Editar. Conservan atajo, color, volumen y estrella.
+- **Varios sonidos de un mismo audio o video**: en el editor, **Agregar otro tramo** suma otro pedazo de donde quieras, cada uno con su nombre, y se guardan todos juntos.
+- En los videos de más de 20 minutos, **Guardar y buscar en otro minuto** te lleva a otro momento sin volver a bajar el video.
+- «Un tramo» y «Varias partes» ahora se llaman **Elegir tramos** y **Dividir todo**.
+- El `.zip` exportado lleva la fecha y la hora en el nombre: `29-12-2026-sonidos-botonera-22-23.zip`.
+- En instalaciones nuevas, Sonidos viene en 10 %, para no aturdir a nadie, y el Monitor en 100 %, así oís lo mismo que tus amigos. Si ya la tenías, no cambia nada.
+
 ## 1.7.0
 
 - **La X ya no corta tu voz**: esconde Botonera al lado del reloj, en la flechita ^, y tu voz y los atajos siguen andando. Para volver, tocá su ícono. Para cerrarla del todo: clic derecho en el ícono → **Salir**.

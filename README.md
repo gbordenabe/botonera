@@ -51,13 +51,14 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - **Buscar actualizaciones**, abajo a la izquierda, se fija si hay una versión nueva. También se fija sola al abrirse y una vez por día. No baja ni instala nada hasta que toques **Actualizar**: ahí la baja, comprueba que sea la publicada, se cierra, se instala y se vuelve a abrir. En ese momento se corta tu voz.
 - Al enchufar o desenchufar un dispositivo de audio, vuelve a comprobarlo y tu voz se corta un instante.
 - **Filtrar ruido de fondo** saca teclado, perros y ventiladores de tu voz antes de mezclarla con los sonidos. No saca otras voces. Tu voz sale 0,07 segundos más tarde, y se corta un instante la primera vez que lo prendés.
-- El volumen de **Sonidos** es el que les llega a tus amigos, y también cambia lo que oís vos. Con el **Monitor** al 100 % los oís igual que ellos. «Solo yo», debajo de cada sonido, sirve para probar sin que lo escuchen.
+- El volumen de **Sonidos** es el que les llega a tus amigos, y también cambia lo que oís vos. Viene en 10 %, bajo a propósito: subilo hasta donde les quede bien. Con el **Monitor** al 100 %, como viene, los oís igual que ellos. «Solo yo», debajo de cada sonido, sirve para probar sin que lo escuchen.
 - Agregá sonidos con el botón o arrastrándolos: mp3, wav, ogg, m4a y flac. Cada uno dura hasta 1 minuto. Si el archivo pasa los 10 segundos, se abre el editor:
-  - **Un tramo**: lo guardás entero, si no pasa el minuto, o te quedás con un pedazo.
-  - **Varias partes**: lo divide completo, en partes iguales (5 segundos, 10, 15 o los que quieras) o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan. Comparten color, de más claro a más oscuro.
+  - **Elegir tramos**: lo guardás entero, si no pasa el minuto, o te quedás con un pedazo. Con **Agregar otro tramo** sacás varios de una vez, estén donde estén (uno del minuto 5 y otro del 15), cada uno con su nombre. Un clic en la vista general, la franja de arriba, lleva el tramo a ese momento.
+  - **Dividir todo**: lo divide completo, en partes iguales (5 segundos, 10, 15 o los que quieras) o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan. Comparten color, de más claro a más oscuro.
 - **Desde un link** trae el audio de un video de YouTube, TikTok, Instagram, X y otras páginas, y lo abre en el editor. También podés pegar el link directo sobre el tablero.
   - El video tiene que ser público. Lo privado, lo que pide edad y lo que está en vivo no se puede.
-  - Si el link trae el momento (en YouTube, Compartir → Empezar en), el tramo arranca ahí. Si el video dura más de 20 minutos, elegís desde qué minuto.
+  - Si el link trae el momento (en YouTube, Compartir → Empezar en), el tramo arranca ahí. Si el video dura más de 20 minutos, elegís desde qué minuto, y entran 20 por vez.
+  - **Guardar y buscar en otro minuto**, en esos videos largos, guarda lo elegido y te deja ir a otro momento sin volver a bajar el video.
   - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Botonera se conecta a internet únicamente para esto y para fijarse si hay una versión nueva.
   - Si dice que la página frenó la descarga, no es por el video: YouTube a veces desconfía de una conexión por un tiempo. Probá más tarde o con otra.
   - Usalo con contenido tuyo o que tengas permiso de usar: los términos de YouTube no permiten descargar por fuera de sus botones.
@@ -67,15 +68,18 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - Si tocás un sonido que ya está sonando, vuelve a empezar. Los que son distintos se superponen.
 - **En cola**, arriba, hace que suenen en orden: cada sonido que toques, con clic o con su atajo, espera a que termine el anterior. El número en cada sonido es su turno. Si tocás uno que ya suena, se suma otra vez al final. «Solo yo» no espera.
 - **Detener audio actual**, o **Ctrl + Shift + F9**, frena lo que suena y vacía la cola. La tecla se cambia ahí mismo, con **Cambiar**.
+- **Para acomodar los sonidos, arrastralos**: entre otros dos, para cambiarlos de lugar, o sobre el nombre de un tablero, para pasarlos ahí. Si hay varios elegidos, van todos juntos. Conservan su atajo, su color, su volumen y su estrella.
+  - Sin arrastrar: **Mover**, al seleccionar, o **Tablero**, en Editar.
+  - En Favoritos no se cambia el orden, porque junta los de todos los tableros, pero sí se pueden pasar de uno a otro.
 - La **estrella** suma el sonido a Favoritos, que junta los de todos los tableros.
-- **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
+- **Seleccionar**, o Ctrl + clic en un sonido, permite elegir varios para moverlos, borrarlos, archivarlos, exportarlos o marcarlos como favoritos juntos. Escape sale.
 - **Archivar** esconde un sonido sin borrarlo, y su atajo deja de andar. Está en Editar y al seleccionar. Desde Archivados se puede devolver a su tablero.
 
 Todo se guarda en `%APPDATA%\Botonera`, con una copia de cada audio. Desinstalar la app no borra esa carpeta.
 
 ## 4. Pasarle los sonidos a un amigo
 
-1. **Exportar todo** guarda un `.zip` con los sonidos de todos los tableros, menos los archivados. Para mandar solo algunos, usá Seleccionar → Exportar.
+1. **Exportar todo** guarda un `.zip` con los sonidos de todos los tableros, menos los archivados. El nombre lleva la fecha y la hora, por ejemplo `29-12-2026-sonidos-botonera-22-23.zip`. Para mandar solo algunos, usá Seleccionar → Exportar.
 2. Subí ese `.zip` a Drive y pasale el link, junto con el de esta página: <https://github.com/gbordenabe/botonera>.
 3. Tu amigo descarga Botonera, la instala, sigue los pasos 1 y 2 de esta guía, y suma los sonidos con **Importar** o arrastrando el `.zip` a la ventana.
 
