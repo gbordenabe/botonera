@@ -29,6 +29,8 @@ export function createUpdates({ api, initial, redraw }) {
     }
   });
 
+  $('#release-notes').addEventListener('click', () => api.openReleaseNotes().catch(fail));
+
   function postpone() {
     later = true;
     redraw();
@@ -52,7 +54,7 @@ export function createUpdates({ api, initial, redraw }) {
         const after = automatic
           ? 'Cuando termine, Botonera se cierra, se instala y se vuelve a abrir sola.'
           : 'Cuando termine, te digo cómo instalarla.';
-        return { text: `Bajando la ${next}…${percent === null ? '' : ` ${percent} %.`} ${after}`, actions: [] };
+        return { key: 'download', text: `Bajando la ${next}…${percent === null ? '' : ` ${percent} %.`} ${after}`, actions: [] };
       }
       if (step === 'ready') {
         if (automatic) return { text: `Instalando la ${next}. Botonera se cierra y se vuelve a abrir sola.`, actions: [] };

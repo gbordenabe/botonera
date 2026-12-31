@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addFiles, fixture, launch, newProfile, savedState, waitMeter } from './helpers.js';
+import { addFiles, closeSettings, fixture, launch, newProfile, openSettings, savedState, waitMeter } from './helpers.js';
 import { AT_LOGIN } from '../../src/main/tray.js';
 
 const visible = (app) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((window) => window.isVisible()));
@@ -91,34 +91,34 @@ test('en Arranque se elige si se inicia con el sistema y si va minimizada', asyn
   const profile = newProfile(t);
   const { app, page, problems } = await launch(t, profile);
   await pretendStartup(app);
-  const system = page.locator('#startup-dialog [name=system]');
-  const hidden = page.locator('#startup-dialog [name=hidden]');
-  await page.click('#startup');
-  assert.match(await page.textContent('#startup-dialog'), process.platform === 'darwin' ? /Iniciar Botonera con la Mac/ : /Iniciar Botonera con Windows/);
+  const system = page.locator('#startup-panel [name=system]');
+  const hidden = page.locator('#startup-panel [name=hidden]');
+  await openSettings(page, 'Arranque');
+  assert.match(await page.textContent('#startup-panel'), process.platform === 'darwin' ? /Iniciar Botonera con la Mac/ : /Iniciar Botonera con Windows/);
   assert.deepEqual([await system.isChecked(), await hidden.isChecked(), await hidden.isDisabled()], [false, true, true]);
   await system.check();
-  await page.waitForFunction(() => !document.querySelector('#startup-dialog [name=hidden]').disabled);
+  await page.waitForFunction(() => !document.querySelector('#startup-panel [name=hidden]').disabled);
   assert.equal(await app.evaluate(() => globalThis.startup.withSystem), true);
   await hidden.uncheck();
   assert.equal(await hidden.isChecked(), false);
   for (let i = 0; i < 40 && savedState(profile).settings.startHidden; i += 1) await page.waitForTimeout(25);
   assert.equal(savedState(profile).settings.startHidden, false);
-  await page.click('#startup-dialog [data-cancel]');
+  await closeSettings(page);
   assert.deepEqual(problems, []);
 });
 
 test('si el sistema no acepta el cambio lo dice, y la casilla vuelve a como estaba', async (t) => {
   const { app, page } = await launch(t, newProfile(t));
   await pretendStartup(app, { works: false });
-  await page.click('#startup');
-  await page.click('#startup-dialog [name=system]');
-  await page.locator('#startup-dialog').getByText('El sistema no lo aceptó').waitFor();
-  assert.equal(await page.locator('#startup-dialog [name=system]').isChecked(), false);
+  await openSettings(page, 'Arranque');
+  await page.click('#startup-panel [name=system]');
+  await page.locator('#startup-panel').getByText('El sistema no lo aceptó').waitFor();
+  assert.equal(await page.locator('#startup-panel [name=system]').isChecked(), false);
 });
 
 test('sin instalar no se puede iniciar con el sistema, y lo explica', { skip: process.env.BOTONERA_EXE && 'Es la instalada' }, async (t) => {
   const { page } = await launch(t, newProfile(t));
-  await page.click('#startup');
-  assert.match(await page.textContent('#startup-dialog'), /Solo anda con Botonera instalada/);
-  assert.equal(await page.locator('#startup-dialog [name=system]').isDisabled(), true);
+  await openSettings(page, 'Arranque');
+  assert.match(await page.textContent('#startup-panel'), /Solo anda con Botonera instalada/);
+  assert.equal(await page.locator('#startup-panel [name=system]').isDisabled(), true);
 });

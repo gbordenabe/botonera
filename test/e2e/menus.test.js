@@ -1,7 +1,10 @@
 // Lo que se ve de entrada, y cómo se llega a lo demás: Detener, los menús, Ajustes y los botones de cada sonido.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addFiles, fixture, launch, newProfile, pad } from './helpers.js';
+import {
+  addFiles, closeSettings, fixture, launch, newProfile, openSettings, pad,
+} from './helpers.js';
+import { simulate } from './simulation.js';
 
 const stop = (page) => page.locator('#stop-all');
 const isLit = (page) => stop(page).isEnabled();
@@ -47,4 +50,65 @@ test('si otro programa tiene la tecla de detener, se avisa debajo del botón', a
   assert.match(await page.textContent('#stop-shortcut'), /otro programa/);
   await page.click('#stop-shortcut');
   await page.locator('dialog[open]').getByText('Lo tiene ocupado otro programa').waitFor();
+});
+
+/** Qué hay en cada sección de Ajustes. */
+const SECTIONS = {
+  Audio: ['#mic-select', '#noise', '#monitor-select', '#cable-select', '#air-meter', '#rescan'],
+  Atajos: ['.shortcut-field'],
+  Arranque: ['[name=system]', '[name=hidden]'],
+  'Importar y exportar': ['#import-packs', '#export-all'],
+  Espacio: ['#space-total'],
+  Versión: ['#version', '#check-updates', '#release-notes'],
+};
+
+test('lo que se usa de vez en cuando está en Ajustes, cada cosa en su sección', async (t) => {
+  const { page, problems } = await launch(t, newProfile(t));
+  const visible = (selector) => page.locator(selector).first().isVisible();
+  for (const selector of Object.values(SECTIONS).flat()) assert.equal(await visible(selector), false, `${selector} no va en la pantalla`);
+  for (const [name, controls] of Object.entries(SECTIONS)) {
+    const section = await openSettings(page, name);
+    assert.equal(await section.locator('h2').textContent(), name);
+    for (const selector of controls) assert.equal(await visible(selector), true, `${selector} va en ${name}`);
+    const others = Object.entries(SECTIONS).filter(([other]) => other !== name).flatMap(([, list]) => list);
+    for (const selector of others) assert.equal(await visible(selector), false, `${selector} no va en ${name}`);
+  }
+  // Se vuelve a abrir donde se dejó.
+  await closeSettings(page);
+  await page.click('#settings');
+  assert.equal(await visible('#version'), true);
+  assert.deepEqual(problems, []);
+});
+
+test('irse de Atajos mientras se elige una tecla deja los atajos andando', async (t) => {
+  const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F3' }));
+  const isOn = () => app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+Shift+F3'));
+  const section = await openSettings(page, 'Atajos');
+  await section.getByRole('button', { name: /^Cambiar/ }).first().click();
+  await page.waitForSelector('.capturing');
+  assert.equal(await isOn(), false);
+  await openSettings(page, 'Versión');
+  for (let i = 0; i < 40 && !(await isOn()); i += 1) await page.waitForTimeout(25);
+  assert.equal(await isOn(), true);
+  assert.equal(await page.locator('.capturing').count(), 0);
+});
+
+test('si se desconecta el micrófono, el aviso lleva a elegir otro', async (t) => {
+  const { page } = await launch(t, newProfile(t, { mic: { id: 'otro', label: 'Micrófono de antes (USB)' } }), { init: simulate });
+  const notice = page.locator('.notice').filter({ hasText: 'Se desconectó tu micrófono' });
+  await notice.getByRole('button', { name: 'Elegir otro' }).click();
+  assert.equal(await page.locator('#mic-select').isVisible(), true);
+  assert.match(await page.locator('#mic-select option:checked').textContent(), /Micrófono de antes.*desconectado/);
+});
+
+test('la consola tiene los tres volúmenes, cada uno con su medidor, y silenciar', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  const names = await page.locator('.console .channel h2').allTextContents();
+  assert.deepEqual(names, ['Micrófono', 'Sonidos', 'Monitor']);
+  for (const name of names) {
+    const channel = page.locator('.channel').filter({ has: page.getByRole('heading', { name, exact: true }) });
+    assert.deepEqual([await channel.getByRole('slider').count(), await channel.locator('.meter').count()], [1, 1], name);
+  }
+  await page.click('#mic-mute');
+  assert.equal(await page.textContent('#mic-mute'), 'Activar mi voz');
 });

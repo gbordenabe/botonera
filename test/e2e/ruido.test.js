@@ -1,9 +1,11 @@
 // El filtro de ruido actúa solo sobre el micrófono, antes de mezclarlo con los sonidos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addFiles, fixture, pad } from './helpers.js';
+import { addFiles, fixture, inSettings, pad } from './helpers.js';
 import { lit, notices } from './simulation.js';
 import { listen, onAir, speak } from './voice.js';
+
+const filterNoise = (page, on) => inSettings(page, 'Audio', () => page.setChecked('#noise', on));
 
 /** Espera a que el medidor del micrófono marque fuerte (más de -30 dB). */
 const waitSound = (page) => page.waitForFunction(
@@ -53,7 +55,7 @@ test('saca el teclado, deja la voz y no toca los sonidos de la botonera', async 
   }
   const before = await measure();
   await speak(page, 'teclado');
-  await page.check('#noise');
+  await filterNoise(page, true);
   await waitSilence(page);
   const after = await measure();
   t.diagnostic(JSON.stringify({ before, after }));
@@ -69,10 +71,12 @@ test('prender y apagar varias veces queda como dice la casilla y no reabre el mi
   if (!hasDigital) return;
   await speak(page, 'teclado');
   const opened = await page.evaluate(() => window.simulation.micOpened);
-  for (let i = 0; i < 5; i += 1) await page.click('#noise');
+  await inSettings(page, 'Audio', async () => {
+    for (let i = 0; i < 5; i += 1) await page.click('#noise');
+  });
   assert.equal(await page.isChecked('#noise'), true);
   await waitSilence(page);
-  await page.click('#noise');
+  await filterNoise(page, false);
   await waitSound(page);
   assert.equal(await page.evaluate(() => window.simulation.micOpened), opened);
   assert.equal(await lit(page), 1);
@@ -100,7 +104,7 @@ test('nada reabre la salida una vez comprobado el cable', async (t) => {
   if (!hasDigital) return;
   const loads = () => page.evaluate(() => window.simulation.firstLoads.map(({ sink }) => sink.type ?? 'una salida real'));
   await speak(page, 'teclado');
-  await page.check('#noise');
+  await filterNoise(page, true);
   await waitSilence(page);
   assert.deepEqual(await loads(), ['none']);
   await page.evaluate(() => window.simulation.contexts[0].close());
@@ -120,12 +124,12 @@ test('si la computadora no llega, avisa cada vez que se prende el filtro', async
     await page.waitForFunction(() => /no llega/.test(document.querySelector('#notices').textContent));
   };
   await speak(page, 'teclado');
-  await page.check('#noise');
+  await filterNoise(page, true);
   await waitSilence(page);
   await overload(1);
-  await page.uncheck('#noise');
+  await filterNoise(page, false);
   assert.doesNotMatch(await notices(page), /no llega/);
-  await page.check('#noise');
+  await filterNoise(page, true);
   await waitSilence(page);
   await overload(2);
 });
@@ -138,16 +142,16 @@ test('si el filtro no carga, la voz sale igual, avisa y se puede reintentar', as
     window.realFetch = window.fetch;
     window.fetch = () => Promise.reject(new Error('simulado'));
   });
-  await page.check('#noise');
+  await filterNoise(page, true);
   await page.waitForFunction(() => /filtro de ruido/.test(document.querySelector('#notices').textContent));
   await waitSound(page);
   assert.equal(await lit(page), 1);
   await page.evaluate(() => {
     window.fetch = window.realFetch;
   });
-  await page.uncheck('#noise');
+  await filterNoise(page, false);
   assert.doesNotMatch(await notices(page), /filtro de ruido/);
-  await page.check('#noise');
+  await filterNoise(page, true);
   await waitSilence(page);
   assert.doesNotMatch(await notices(page), /filtro de ruido/);
 });

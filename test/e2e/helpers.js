@@ -119,6 +119,25 @@ export async function launch(t, profile, {
   return { app, page, problems, close };
 }
 
+/** Abre Ajustes en esa sección, que devuelve. Si ya está abierto, pasa a esa. */
+export async function openSettings(page, section) {
+  if (!(await page.locator('#settings-dialog[open]').count())) await page.click('#settings');
+  await page.locator('#settings-dialog nav').getByRole('button', { name: section, exact: true }).click();
+  return page.locator('#settings-dialog section:visible');
+}
+
+export const closeSettings = (page) => page.click('#settings-dialog [data-cancel]');
+
+/** Hace `action` con esa sección de Ajustes abierta, y lo cierra. */
+export async function inSettings(page, section, action) {
+  const result = await action(await openSettings(page, section));
+  await closeSettings(page);
+  return result;
+}
+
+/** Elige un dispositivo en Ajustes. */
+export const chooseDevice = (page, selector, option) => inSettings(page, 'Audio', () => page.selectOption(selector, option));
+
 /**
  * Para las pruebas que miden cuánto dura algo. Si la salida por defecto de esta computadora es el
  * cable, la app enmudece el monitor, y sin una salida real el reloj del audio es impreciso.
@@ -126,7 +145,7 @@ export async function launch(t, profile, {
 export async function useRealMonitor(page) {
   await page.waitForFunction(() => document.querySelector('#monitor-select').options.length > 0);
   if (!/por defecto del sistema quedó en el cable/.test(await page.textContent('#notices'))) return;
-  await page.selectOption('#monitor-select', { index: 1 });
+  await chooseDevice(page, '#monitor-select', { index: 1 });
   await page.waitForFunction(() => !/monitor/.test(document.querySelector('#notices').textContent));
 }
 

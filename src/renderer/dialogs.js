@@ -128,8 +128,9 @@ export function mountShortcutField(root, { current, save, isBusy, name }) {
   }
 
   function cancel() {
-    capture(false);
+    const resumed = capture(false);
     render();
+    return resumed;
   }
 
   /** Si ya hay una combinación, no se pierde: `released` también termina con esto. */
@@ -177,5 +178,5 @@ export function mountShortcutField(root, { current, save, isBusy, name }) {
   });
   clear.addEventListener('click', () => store(null, ''));
   render();
-  return { close: () => capture(false) };
+  return { close: cancel };
 }

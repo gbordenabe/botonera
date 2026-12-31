@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, newProfile, ROOT } from './helpers.js';
+import { inSettings, launch, newProfile, openSettings, ROOT } from './helpers.js';
 
 const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
@@ -42,17 +42,19 @@ async function openApp(t, { found = true, automatic = true, error = null } = {})
   };
 }
 
+const check = (page) => inSettings(page, 'Versión', () => page.click('#check-updates'));
+
 test('muestra qué versión es, y al buscar dice si ya es la última', async (t) => {
   const { page, toastSays, notice } = await openApp(t, { found: false });
   assert.equal(await page.textContent('#version'), `Versión ${version}`);
-  await page.click('#check-updates');
+  await check(page);
   await toastSays('Tenés la última versión');
   assert.equal(await notice('versión nueva').count(), 0);
 });
 
 test('avisa que hay una versión nueva y la baja solo si se lo piden', async (t) => {
   const { page, asked, notice, problems } = await openApp(t);
-  await page.click('#check-updates');
+  await check(page);
   const found = notice('Hay una versión nueva: 9.9.9.');
   await found.waitFor();
   assert.deepEqual(await asked(), ['update:check']);
@@ -66,10 +68,10 @@ test('avisa que hay una versión nueva y la baja solo si se lo piden', async (t)
 
 test('«Más tarde» saca el aviso, y buscar a mano lo trae de vuelta', async (t) => {
   const { page, notice } = await openApp(t);
-  await page.click('#check-updates');
+  await check(page);
   await notice('versión nueva').getByText('Más tarde').click();
   await notice('versión nueva').waitFor({ state: 'detached' });
-  await page.click('#check-updates');
+  await check(page);
   await notice('versión nueva').waitFor();
 });
 
@@ -85,7 +87,8 @@ test('en Mac explica cómo terminar antes de cerrarse', async (t) => {
 
 test('si no se pudo consultar, dice por qué', async (t) => {
   const { page, toastSays } = await openApp(t, { error: 'No pude fijarme si hay una versión nueva.' });
-  await page.click('#check-updates');
+  await check(page);
   await toastSays('No pude fijarme');
+  await openSettings(page, 'Versión');
   assert.equal(await page.isDisabled('#check-updates'), false);
 });

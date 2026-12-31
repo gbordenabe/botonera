@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFiles, fixture, launch, newBoard, newProfile, pad, savedState, waitForPads, waitQuiet } from './helpers.js';
+import {
+  addFiles, closeSettings, fixture, launch, newBoard, newProfile, openSettings, pad, savedState, waitForPads, waitQuiet,
+} from './helpers.js';
 
 const waitTitle = (page, title) => page.waitForFunction(
   (expected) => document.querySelector('#board-name').textContent === expected, title,
@@ -109,7 +111,7 @@ test('el atajo se pone desde el pad y no se repite entre tableros', async (t) =>
   await page.waitForFunction(() => /ya lo usa «bocina»/.test(document.querySelector('#shortcut-dialog .hint').textContent));
 });
 
-test('la ventana Atajos junta todos, y desde ahí se cambia también el de detener', async (t) => {
+test('Atajos junta todos, y desde ahí se cambia también el de detener', async (t) => {
   const profile = newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' });
   const { app, page, problems } = await launch(t, profile);
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
@@ -117,8 +119,8 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
   await page.click('#shortcut-dialog [data-cancel]');
 
-  await button(page, 'Atajos').click();
-  const dialog = page.locator('#shortcuts-dialog');
+  await openSettings(page, 'Atajos');
+  const dialog = page.locator('#shortcuts-panel');
   assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'Empezar o terminar de grabar', 'risas']);
   const row = (name) => dialog.locator('li').filter({ hasText: name });
   const capturing = () => dialog.locator('li:has(.capturing) strong').allTextContents();
@@ -131,7 +133,7 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   await row('Detener').getByRole('button', { name: /^Cambiar/ }).click();
   await page.waitForFunction(() => document.querySelector('li:has(.capturing)').textContent.includes('Detener'));
   await page.keyboard.press('Control+Alt+Shift+F8');
-  await page.waitForFunction(() => /F8/.test(document.querySelector('#shortcuts-dialog .shortcut-value').textContent));
+  await page.waitForFunction(() => /F8/.test(document.querySelector('#shortcuts-panel .shortcut-value').textContent));
   assert.deepEqual([await registered(app, 'Ctrl+Alt+Shift+F5'), await registered(app, 'Ctrl+Alt+Shift+F8')], [false, true]);
   assert.equal(savedState(profile).settings.stopShortcut, 'Ctrl+Alt+Shift+F8');
 
@@ -141,23 +143,23 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   await row('risas').getByRole('button', { name: /^Quitar/ }).click();
   await row('risas').getByText('Sin atajo').waitFor();
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F7'), false);
-  await dialog.getByRole('button', { name: 'Listo' }).click();
+  await closeSettings(page);
 
   assert.match(await page.textContent('#stop-all'), /F8/);
-  await page.click('#shortcuts');
+  await openSettings(page, 'Atajos');
   assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'Empezar o terminar de grabar']);
   assert.deepEqual(problems, []);
 });
 
-test('cerrar la ventana Atajos justo al cambiar de fila no deja los atajos en pausa', async (t) => {
+test('cerrar Ajustes justo al cambiar de fila no deja los atajos en pausa', async (t) => {
   const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
   await addFiles(page, [fixture('risas.mp3')]);
   await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
   await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
   await page.click('#shortcut-dialog [data-cancel]');
-  await button(page, 'Atajos').click();
-  await page.click('#shortcuts-dialog li:nth-child(1) button');
-  await page.waitForSelector('#shortcuts-dialog .capturing');
+  await openSettings(page, 'Atajos');
+  await page.click('#shortcuts-panel li:nth-child(1) button');
+  await page.waitForSelector('#shortcuts-panel .capturing');
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), false, 'mientras se elige, en pausa');
   // Con la computadora ocupada, el proceso principal puede tardar en contestar.
   await app.evaluate(({ ipcMain }) => {
@@ -170,8 +172,8 @@ test('cerrar la ventana Atajos justo al cambiar de fila no deja los atajos en pa
     });
   });
   await page.evaluate(() => {
-    document.querySelector('#shortcuts-dialog li:nth-child(2) button').click();
-    document.querySelector('#shortcuts-dialog [data-cancel]').click();
+    document.querySelector('#shortcuts-panel li:nth-child(2) button').click();
+    document.querySelector('#settings-dialog [data-cancel]').click();
   });
   await page.waitForTimeout(600);
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), true);
@@ -183,28 +185,28 @@ test('cancelar con la combinación todavía apretada no cambia el atajo', async 
   // Sin Control: en Mac, Control + clic es clic derecho.
   const keys = ['Alt', 'Shift', 'F8'];
   const cancels = [() => page.getByRole('button', { name: /^Cancelar/ }).click(), () => page.keyboard.press('Escape')];
-  await page.click('#shortcuts');
+  await openSettings(page, 'Atajos');
   for (const cancel of cancels) {
-    await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
-    await page.waitForSelector('#shortcuts-dialog .capturing');
+    await page.click('#shortcuts-panel .shortcut-field button:nth-of-type(1)');
+    await page.waitForSelector('#shortcuts-panel .capturing');
     for (const key of keys) await page.keyboard.down(key);
     await cancel();
     for (const key of keys) await page.keyboard.up(key);
     await page.waitForTimeout(200);
-    assert.match(await page.textContent('#shortcuts-dialog .shortcut-value'), /F5/);
+    assert.match(await page.textContent('#shortcuts-panel .shortcut-value'), /F5/);
     assert.equal(savedState(profile).settings.stopShortcut, 'Ctrl+Alt+Shift+F5');
     assert.equal(await registered(app, 'Ctrl+Alt+Shift+F5'), true);
   }
 });
 
-test('un atajo ocupado por otro programa se ve en la ventana Atajos', async (t) => {
+test('un atajo ocupado por otro programa se ve en Atajos', async (t) => {
   const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
   await app.evaluate(({ globalShortcut }) => {
     globalShortcut.register = () => false;
   });
   await newBoard(page, 'Otro');
   await page.click('#stop-shortcut');
-  await page.locator('#shortcuts-dialog').getByText('Lo tiene ocupado otro programa').waitFor();
+  await page.locator('#shortcuts-panel').getByText('Lo tiene ocupado otro programa').waitFor();
 });
 
 test('elegir varios: el clic marca en vez de sonar, y se borran juntos con una sola confirmación', async (t) => {
@@ -285,10 +287,13 @@ test('en la ventana mínima entra todo, y lo que se puede hacer con lo elegido q
     (nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.className || node.id),
   );
   assert.deepEqual(await cut('#board-name, #board-head, .pad-actions'), []);
-  await page.evaluate(() => {
-    document.querySelector('#import-packs').textContent = 'Importando 1280 de 3000';
-  });
-  assert.deepEqual(await cut('.boards'), []);
+  assert.deepEqual(await cut('.boards, .console, .channel, .channel-head'), []);
+  for (const section of ['Audio', 'Atajos', 'Arranque', 'Importar y exportar', 'Espacio', 'Versión']) {
+    await openSettings(page, section);
+    assert.deepEqual(await cut('#settings-dialog, #settings-dialog nav, .panels, .panels button'), [], section);
+  }
+  await closeSettings(page);
+  await addFiles(page, [fixture('aplausos.flac'), fixture('grillo.ogg'), fixture('risas.mp3'), fixture('gol.m4a')]);
   await button(page, 'Seleccionar').click();
   await button(page, 'Elegir todos').click();
   assert.deepEqual(await cut('#selection-bar, #selection-bar button'), []);

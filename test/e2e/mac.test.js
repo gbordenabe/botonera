@@ -2,7 +2,7 @@
 // el menú y los permisos, solo en un Mac de verdad.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addFiles, fixture, launch, newProfile, pad, savedState } from './helpers.js';
+import { addFiles, fixture, launch, newProfile, openSettings, pad, savedState } from './helpers.js';
 
 const onlyMac = { skip: process.platform !== 'darwin' && 'Solo en Mac' };
 const pretendMac = () => Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' });
@@ -39,9 +39,9 @@ test('un atajo con Cmd se guarda al soltar Cmd, y mientras se elige no actúa el
     });
   });
   const seen = () => app.evaluate(() => globalThis.seen);
-  await page.click('#shortcuts');
-  await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
-  await page.waitForSelector('#shortcuts-dialog .capturing');
+  await openSettings(page, 'Atajos');
+  await page.click('#shortcuts-panel .shortcut-field button:nth-of-type(1)');
+  await page.waitForSelector('#shortcuts-panel .capturing');
   assert.deepEqual((await seen()).menu, [true], 'si no, Cmd + Q cerraría la app');
   // Como en un Mac: con Cmd apretado no llega el aviso de que se soltó la otra tecla.
   const send = (type, init) => page.evaluate(([name, value]) => {
@@ -61,11 +61,11 @@ test('un atajo con Cmd se registra en el sistema', onlyMac, async (t) => {
   const { app, page } = await launch(t, profile);
   assert.match(await page.textContent('#stop-all'), /Cmd \+ Shift \+ 0/);
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Cmd+Shift+0')), true, 'el de fábrica tiene que andar');
-  await page.click('#shortcuts');
-  await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
-  await page.waitForSelector('#shortcuts-dialog .capturing');
+  await openSettings(page, 'Atajos');
+  await page.click('#shortcuts-panel .shortcut-field button:nth-of-type(1)');
+  await page.waitForSelector('#shortcuts-panel .capturing');
   await page.keyboard.press('Meta+Shift+Digit8');
-  await page.waitForFunction(() => document.querySelector('#shortcuts-dialog .shortcut-value').textContent === 'Cmd + Shift + 8');
+  await page.waitForFunction(() => document.querySelector('#shortcuts-panel .shortcut-value').textContent === 'Cmd + Shift + 8');
   assert.equal(savedState(profile).settings.stopShortcut, 'Cmd+Shift+8');
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Cmd+Shift+8')), true);
 });

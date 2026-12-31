@@ -17,6 +17,7 @@ import { promisify } from 'node:util';
 import { _electron as electron } from 'playwright-core';
 import { AT_LOGIN } from '../src/main/tray.js';
 import { defaultSettings } from '../src/main/validate.js';
+import { closeSettings, openSettings } from '../test/e2e/helpers.js';
 
 const NAME = 'Botonera Prueba';
 const RUN_KEY = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`;
@@ -151,10 +152,10 @@ async function test() {
   console.log('✔ al abrirse avisa sola que hay una versión nueva');
 
   assert.equal(autostartCommand(), null);
-  await page.click('#startup');
-  await page.click('#startup-dialog [name=system]');
+  await openSettings(page, 'Arranque');
+  await page.click('#startup-panel [name=system]');
   await until('No quedó anotada para iniciarse con Windows', 10, autostartCommand);
-  await page.click('#startup-dialog [data-cancel]');
+  await closeSettings(page);
 
   const closed = new Promise((resolve) => { app.process().once('exit', resolve); });
   await page.locator('.notice').getByText('Actualizar', { exact: true }).click();

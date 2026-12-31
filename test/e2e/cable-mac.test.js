@@ -2,7 +2,7 @@
 // No tiene que haber una llamada en curso.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addFiles, fixture, launch, newProfile, pad } from './helpers.js';
+import { addFiles, chooseDevice, fixture, launch, newProfile, pad } from './helpers.js';
 import { similarity, toneLevel } from './signal.js';
 
 const only = { skip: process.platform !== 'darwin' && 'Solo en Mac' };
@@ -20,7 +20,7 @@ async function onAir(t, settings) {
     t.skip('No está instalado BlackHole 2ch');
     return null;
   }
-  await page.selectOption('#cable-select', { label: CABLE });
+  await chooseDevice(page, '#cable-select', { label: CABLE });
   await page.waitForSelector('#sign.lit', { timeout: 10000 });
   return page;
 }

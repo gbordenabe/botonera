@@ -1,17 +1,17 @@
-// La ventana «Liberar espacio»: los audios originales guardados, y cuáles borrar.
+// La sección «Espacio» de Ajustes: los audios originales guardados, y cuáles borrar.
 import { describeLoss, formatSize, listOriginals } from '../shared/library.js';
-import { $, confirmAction, element, openDialog, toast } from './dialogs.js';
+import { $, confirmAction, element, toast } from './dialogs.js';
 
 export const NO_SOUNDS = 'Todavía sin sonidos';
 
 const total = (list) => list.reduce((sum, { bytes }) => sum + bytes, 0);
 
 /** `update` recibe el estado nuevo para dibujarlo. */
-export async function freeSpace({ api, getState, update }) {
-  const dialog = $('#space-dialog');
-  const all = $('[data-all-originals]', dialog);
-  const button = $('button.danger', dialog);
-  const originals = listOriginals(getState(), await api.originalSizes());
+export function createSpace({ api, getState, update }) {
+  const root = $('#space-panel');
+  const all = $('[data-all-originals]', root);
+  const button = $('button.danger', root);
+  let originals = [];
   const boxes = new Map();
   const chosen = () => originals.filter(({ id }) => boxes.get(id).checked);
 
@@ -24,23 +24,32 @@ export async function freeSpace({ api, getState, update }) {
     all.indeterminate = list.length > 0 && !all.checked;
   }
 
-  $('[data-list]', dialog).replaceChildren(...originals.map(({ id, title, source, bytes, places }) => {
-    const box = element('input', { type: 'checkbox', onchange: draw });
-    boxes.set(id, box);
-    return element('li', {}, element(
-      'label', { className: 'inline' },
-      box,
-      element('strong', { text: title }),
-      element('span', { className: 'hint', text: source }),
-      element('span', { className: 'original-size', text: formatSize(bytes) }),
-    ), element('p', { className: 'hint', text: places || NO_SOUNDS, title: places }));
-  }));
-  $('[data-total]', dialog).textContent = `Los audios originales ocupan ${formatSize(total(originals))}. Sirven para alargar un sonido y para no volver a bajar el mismo link.`;
-  all.onchange = () => {
+  async function enter() {
+    originals = listOriginals(getState(), await api.originalSizes());
+    boxes.clear();
+    $('[data-list]', root).replaceChildren(...originals.map(({ id, title, source, bytes, places }) => {
+      const box = element('input', { type: 'checkbox', onchange: draw });
+      boxes.set(id, box);
+      return element('li', {}, element(
+        'label', { className: 'inline' },
+        box,
+        element('strong', { text: title }),
+        element('span', { className: 'hint', text: source }),
+        element('span', { className: 'original-size', text: formatSize(bytes) }),
+      ), element('p', { className: 'hint', text: places || NO_SOUNDS, title: places }));
+    }));
+    $('[data-some]', root).hidden = originals.length === 0;
+    $('#space-total').textContent = originals.length
+      ? `Los audios originales ocupan ${formatSize(total(originals))}. Sirven para alargar un sonido y para no volver a bajar el mismo link.`
+      : 'No hay nada para borrar. Acá aparecen los audios originales de lo que recortes, bajes o grabes.';
+    draw();
+  }
+
+  all.addEventListener('change', () => {
     for (const box of boxes.values()) box.checked = all.checked;
     draw();
-  };
-  button.onclick = async () => {
+  });
+  button.addEventListener('click', async () => {
     const list = chosen();
     const confirmed = await confirmAction({
       title: list.length === 1 ? `¿Borrar el original de «${list[0].title}»?` : `¿Borrar ${list.length} originales?`,
@@ -50,12 +59,12 @@ export async function freeSpace({ api, getState, update }) {
     if (!confirmed) return;
     try {
       update(await api.deleteOriginals(list.map(({ id }) => id)));
-      dialog.close('');
       toast(`Liberé ${formatSize(total(list))}.`);
+      await enter();
     } catch (error) {
       toast(error.message, 'error');
     }
-  };
-  draw();
-  await openDialog(dialog);
+  });
+
+  return { enter };
 }

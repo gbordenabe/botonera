@@ -7,7 +7,7 @@ import path from 'node:path';
 import { finished } from 'node:stream/promises';
 import yazl from 'yazl';
 import {
-  FIXTURES, addFiles, fixture, launch, newBoard, newProfile, pad, savedState, tempDir, waitForPads, writeLongWav,
+  FIXTURES, addFiles, fixture, inSettings, launch, newBoard, newProfile, pad, savedState, tempDir, waitForPads, writeLongWav,
 } from './helpers.js';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
@@ -68,7 +68,7 @@ test('exportar todo e importarlo en otra computadora deja los mismos audios, y r
     await window.botonera.deleteSounds([repeated]);
   }, [bocina.id, risas.id, grillo.id, savedState(origin).boards[0].sounds[3].id]);
   await saveTo(first.app, file);
-  await button(first.page, 'Exportar todo').click();
+  await inSettings(first.page, 'Importar y exportar', () => first.page.click('#export-all'));
   await lastToast(first.page, 'Guardé 4 sonidos en «Audios.zip»');
   assert.deepEqual(first.problems, []);
   const sent = contents(origin).map(([name, sounds]) => [name, sounds.filter(([sound]) => sound !== 'risas')]);
@@ -94,7 +94,7 @@ test('exportar lo elegido lleva solo eso, y cancelar no hace nada ni pierde lo e
   const dir = tempDir(t);
   const { app, page } = await launch(t, newProfile(t));
   await saveTo(app, path.join(dir, 'nada.zip'));
-  await button(page, 'Exportar todo').click();
+  await inSettings(page, 'Importar y exportar', () => page.click('#export-all'));
   await lastToast(page, 'Todavía no hay sonidos para exportar');
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3'), fixture('grillo.ogg')]);
   for (const name of ['bocina', 'grillo']) await pad(page, name).locator('.pad-key').click({ modifiers: ['ControlOrMeta'] });
@@ -162,7 +162,7 @@ test('mientras importa se puede seguir usando la app: no se mueve la lista ni se
   }
   const file = await zip(path.join(dir, 'muchos.zip'), entries);
   await page.setInputFiles('#pack-input', [file]);
-  await page.waitForFunction(() => /^Importando 2 de 18$/.test(document.querySelector('#import-packs').textContent));
+  await page.waitForFunction(() => document.querySelector('#notices').textContent.includes('Importando 2 de 18…'));
   assert.equal(await page.isDisabled('#delete-board'), true);
   assert.equal(await page.isDisabled('#rename-board'), true);
 
@@ -189,6 +189,7 @@ test('mientras importa se puede seguir usando la app: no se mueve la lista ni se
   await page.waitForFunction(() => document.querySelector('.pad.playing .pad-name')?.textContent === 'bocina', null, { timeout: 1500 });
   await lastToast(page, 'Agregué 18 sonidos.');
   await waitForPads(page, 22);
+  assert.equal(await page.locator('.notice', { hasText: 'Importando' }).count(), 0);
   assert.equal(await page.isDisabled('#delete-board'), false);
 });
 
@@ -215,7 +216,7 @@ test('un .zip cualquiera: agrega lo que sirve y cuenta repetidos, largos y daña
   assert.deepEqual(savedState(profile).boards.map((board) => board.sounds.map((sound) => sound.name)),
     [['bocina'], ['Qué golazo, Ñoño', 'justo', 'variable']]);
   assert.equal(await page.locator('dialog[open]').count(), 0, 'no abre el editor');
-  assert.equal(await button(page, 'Importar').isEnabled(), true);
+  assert.equal(await page.isDisabled('#import-packs'), false);
 
   const broken = path.join(dir, 'roto.zip');
   fs.writeFileSync(broken, 'x');

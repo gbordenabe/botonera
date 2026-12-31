@@ -15,9 +15,27 @@ async function released() {
   }
 }
 
-/** Importa y exporta los .zip para compartir sonidos. `update` recibe el estado nuevo para dibujarlo. */
-export function createPacks({ api, decode, update }) {
+/**
+ * Importa y exporta los .zip para compartir sonidos. `update` recibe el estado nuevo para dibujarlo, y
+ * `redraw` vuelve a dibujar los avisos, que toman los de acá con `notices()`.
+ */
+export function createPacks({ api, decode, update, redraw }) {
   let lastRedraw = 0;
+  // Lo que se está haciendo, o ''.
+  let importing = '';
+  let exporting = '';
+
+  function setImporting(text) {
+    importing = text;
+    $('#import-packs').disabled = text !== '';
+    redraw();
+  }
+
+  function setExporting(text) {
+    exporting = text;
+    $('#export-all').disabled = text !== '';
+    redraw();
+  }
 
   /** Devuelve qué pasó con el sonido. Solo lanza si no se pudo guardar. */
   async function importSound(index, fileName, boardId) {
@@ -40,37 +58,35 @@ export function createPacks({ api, decode, update }) {
   return {
     /** Lo que no dice de qué tablero es va a `boardId`. */
     async importPacks(files, boardId) {
-      const button = $('#import-packs');
       const counts = { added: 0, repeated: 0, long: 0, failed: 0 };
-      button.disabled = true;
-      button.textContent = 'Importando…';
+      setImporting('Importando…');
       for (const file of files) {
         try {
           const sounds = await api.openPack(file);
           for (const [index, { fileName, long }] of sounds.entries()) {
-            button.textContent = `Importando ${index + 1} de ${sounds.length}`;
+            setImporting(`Importando ${index + 1} de ${sounds.length}…`);
             counts[long ? 'long' : await importSound(index, fileName, boardId)] += 1;
           }
         } catch (error) {
           toast(`«${file.name}»: ${error.message}`, 'error');
         }
       }
-      await released();
-      update(await api.closePack());
-      button.disabled = false;
-      button.textContent = 'Importar';
+      try {
+        await released();
+        update(await api.closePack());
+      } finally {
+        setImporting('');
+      }
       if (Object.values(counts).some(Boolean)) toast(describeImport(counts), counts.long || counts.failed ? 'error' : 'info');
     },
 
     /** Los elegidos, o todo si `ids` es null. Devuelve si se guardó el archivo. */
     async exportPack(ids) {
-      const button = $('#export-all');
-      if (button.disabled) {
+      if (exporting) {
         toast('Esperá a que termine la exportación anterior.');
         return false;
       }
-      button.disabled = true;
-      button.textContent = 'Exportando…';
+      setExporting('Exportando…');
       try {
         const result = await api.exportPack(ids);
         if (result) toast(describeExport(result), result.missing ? 'error' : 'info');
@@ -79,9 +95,13 @@ export function createPacks({ api, decode, update }) {
         toast(error.message, 'error');
         return false;
       } finally {
-        button.disabled = false;
-        button.textContent = 'Exportar todo';
+        setExporting('');
       }
     },
+
+    /** Los avisos de lo que se está haciendo, para mostrar arriba. */
+    notices: () => [['import', importing], ['export', exporting]]
+      .filter(([, text]) => text)
+      .map(([key, text]) => ({ key, text, actions: [] })),
   };
 }

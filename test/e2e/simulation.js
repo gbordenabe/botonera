@@ -1,8 +1,8 @@
 // Dispositivos de mentira para probar la app sin tocar el cable ni el micrófono reales.
-import { launch, newProfile } from './helpers.js';
+import { chooseDevice, launch, newProfile } from './helpers.js';
 
 /** Corre en la página antes que la app: permite enchufar y desenchufar dispositivos de mentira. */
-function simulate() {
+export function simulate() {
   const devices = navigator.mediaDevices;
   const enumerate = devices.enumerateDevices.bind(devices);
   const getUserMedia = devices.getUserMedia.bind(devices);
@@ -168,7 +168,7 @@ export const notices = async (page) => (await page.locator('.notice p').allTextC
 export async function launchSimulated(t, settings) {
   const profile = newProfile(t, settings);
   const session = await launch(t, profile, { init: simulate });
-  await session.page.selectOption('#cable-select', '');
+  await chooseDevice(session.page, '#cable-select', '');
   await waitStatus(session.page, 'falta el cable');
   return { ...session, profile };
 }

@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { assertCameFrom, openEditor } from './editor.js';
 import {
-  addFiles, fixture, hertzAt, launch, newProfile, pad, savedState, tempDir, waitForPads, writeLongVideo, writeLongWav,
+  addFiles, closeSettings, fixture, hertzAt, inSettings, launch, newProfile, openSettings, pad, savedState, tempDir, waitForPads,
+  writeLongVideo, writeLongWav,
 } from './helpers.js';
 
 const originals = (profile) => fs.readdirSync(path.join(profile, 'originales'));
@@ -239,8 +240,8 @@ test('liberar espacio muestra qué salió de cada original y borra solo los eleg
   const profile = newProfile(t);
   const dir = tempDir(t);
   const { page, problems } = await launch(t, profile);
-  const button = page.locator('#free-space');
-  assert.equal(await button.isVisible(), false, 'sin originales no hace falta');
+  const empty = await inSettings(page, 'Espacio', (section) => section.textContent());
+  assert.match(empty, /No hay nada para borrar/);
   for (const [name, seconds] of [['corta', 12], ['larga', 30], ['media', 20]]) {
     const file = path.join(dir, `${name}.wav`);
     writeLongWav(file, seconds);
@@ -254,13 +255,13 @@ test('liberar espacio muestra qué salió de cada original y borra solo los eleg
   }
   assert.equal(originals(profile).length, 3);
 
-  await button.click();
-  await page.waitForSelector('#space-dialog[open]');
-  const rows = page.locator('#space-dialog li');
+  await openSettings(page, 'Espacio');
+  const rows = page.locator('#space-panel li');
+  await rows.first().waitFor();
   assert.deepEqual(await rows.locator('strong').allTextContents(), ['larga', 'media', 'corta'], 'el más pesado primero');
   assert.match(await rows.first().textContent(), /archivo.*6 MB.*Mi tablero: larga/s);
-  assert.match(await page.textContent('#space-dialog [data-total]'), /ocupan 12 MB/);
-  const confirm = page.locator('#space-dialog button.danger');
+  assert.match(await page.textContent('#space-total'), /ocupan 12 MB/);
+  const confirm = page.locator('#space-panel button.danger');
   assert.equal(await confirm.isDisabled(), true);
   const all = page.getByLabel('Elegir todos');
   await all.check();
@@ -277,12 +278,14 @@ test('liberar espacio muestra qué salió de cada original y borra solo los eleg
   assert.equal(originals(profile).length, 3);
   await confirm.click();
   await page.click('#confirm-dialog button[value=ok]');
-  await page.waitForFunction(() => !document.querySelector('#space-dialog').open);
+  await page.waitForFunction(() => document.querySelectorAll('#space-panel li').length === 1);
+  assert.match(await page.textContent('#space-total'), /ocupan 4 MB/);
   assert.equal(originals(profile).length, 1);
   assert.deepEqual(soundsOf(profile).map(({ name, cut }) => [name, Boolean(cut)]), [['corta', false], ['larga', false], ['media', true]]);
   assert.match(await page.textContent('#toasts'), /Liberé 8 MB/);
 
   // Siguen sonando, y se pueden acortar.
+  await closeSettings(page);
   await pad(page, 'larga').locator('.pad-key').click();
   await page.waitForSelector('.pad.playing');
   await recut(page, 'larga');
@@ -290,11 +293,11 @@ test('liberar espacio muestra qué salió de cada original y borra solo los eleg
   assert.match(await page.textContent('#trim-dialog [data-intro]'), /solo se puede acortar/);
   await page.click('#trim-dialog [data-cancel]');
 
-  await button.click();
+  await openSettings(page, 'Espacio');
   await all.check();
   await confirm.click();
   await page.click('#confirm-dialog button[value=ok]');
-  await page.waitForFunction(() => document.querySelector('#free-space').hidden);
+  await page.waitForFunction(() => /No hay nada para borrar/.test(document.querySelector('#space-total').textContent));
   assert.deepEqual(originals(profile), []);
   assert.deepEqual(problems, []);
 });

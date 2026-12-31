@@ -30,16 +30,9 @@
         <ul id="board-list"></ul>
         <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
         <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
-        <div class="share">
-          <button class="quiet" id="shortcuts" type="button" title="Ver y cambiar todas las teclas en un solo lugar.">Atajos</button>
-          <button class="quiet" id="import-packs" type="button" title="Sumar los sonidos de un .zip. Los que ya tenés no se repiten.">Importar</button>
-          <button class="quiet" id="export-all" type="button" title="Guardar todos tus sonidos en un .zip para pasárselos a otra persona.">Exportar todo</button>
-          <input id="pack-input" type="file" multiple hidden accept=".zip">
+        <div class="boards-foot">
           <button class="quiet" id="recordings" type="button" title="Sacar más sonidos de lo que grabaste, o borrarlo." hidden>Grabaciones</button>
-          <button class="quiet" id="free-space" type="button" title="Ver cuánto ocupan los audios originales guardados, y borrar los que no hagan falta." hidden>Liberar espacio</button>
-          <button class="quiet" id="startup" type="button" title="Elegir si Botonera se inicia al prender la computadora, y si lo hace minimizada.">Arranque</button>
-          <button class="quiet" id="check-updates" type="button" title="Fijarse si hay una versión nueva de Botonera. También se fija sola al abrirse."><span class="roomy">Buscar actualizaciones</span><span class="narrow">Actualizaciones</span></button>
-          <p class="hint" id="version"></p>
+          <button class="quiet" id="settings" type="button">Ajustes</button>
         </div>
       </nav>
 
@@ -101,36 +94,22 @@
 
     <footer class="console" aria-label="Consola">
       <section class="channel">
-        <h2>Micrófono</h2>
-        <select id="mic-select" aria-label="Micrófono"></select>
-        <div class="meter" id="mic-meter" aria-hidden="true"></div>
-        <label class="fader">Volumen <input id="mic-volume" type="range" min="0" max="2" step="0.01"><output></output></label>
-        <div class="channel-actions">
+        <div class="channel-head">
+          <h2>Micrófono</h2>
           <button id="mic-mute" type="button" aria-pressed="false">Silenciar mi voz</button>
-          <label class="check"><input id="noise" type="checkbox"> Filtrar ruido de fondo</label>
         </div>
+        <div class="meter" id="mic-meter" aria-hidden="true"></div>
+        <label class="fader"><input id="mic-volume" type="range" min="0" max="2" step="0.01" aria-label="Volumen del micrófono"><output></output></label>
       </section>
-      <section class="channel">
-        <h2>Sonidos</h2>
-        <p class="hint">Lo que escuchan tus amigos</p>
+      <section class="channel" title="Con el Monitor al 100 %, los oís igual que tus amigos.">
+        <div class="channel-head"><h2>Sonidos</h2><p class="hint">Lo que oyen tus amigos</p></div>
         <div class="meter" id="sounds-meter" aria-hidden="true"></div>
-        <label class="fader">Volumen <input id="sounds-volume" type="range" min="0" max="1" step="0.01"><output></output></label>
-        <p class="hint">Monitor al 100 %: los oís igual</p>
+        <label class="fader"><input id="sounds-volume" type="range" min="0" max="1" step="0.01" aria-label="Volumen de los sonidos"><output></output></label>
       </section>
-      <section class="channel">
-        <h2>Monitor</h2>
-        <select id="monitor-select" aria-label="Salida del monitor"></select>
+      <section class="channel" title="Solo los sonidos, nunca tu voz.">
+        <div class="channel-head"><h2>Monitor</h2><p class="hint">Lo que oís vos</p></div>
         <div class="meter" id="monitor-meter" aria-hidden="true"></div>
-        <label class="fader">Volumen <input id="monitor-volume" type="range" min="0" max="1" step="0.01"><output></output></label>
-        <p class="hint">Solo los sonidos, nunca tu voz</p>
-      </section>
-      <section class="channel">
-        <h2>Salida al cable</h2>
-        <select id="cable-select" aria-label="Cable virtual"></select>
-        <div class="meter" id="air-meter" aria-hidden="true"></div>
-        <div class="channel-actions">
-          <button id="rescan" type="button">Volver a buscar</button>
-        </div>
+        <label class="fader"><input id="monitor-volume" type="range" min="0" max="1" step="0.01" aria-label="Volumen del monitor"><output></output></label>
       </section>
     </footer>
 
@@ -165,27 +144,86 @@
       <div class="dialog-actions"><button type="button" data-cancel>Cancelar</button></div>
     </dialog>
 
-    <dialog id="space-dialog">
-      <h2>Liberar espacio</h2>
-      <p data-total></p>
-      <label class="inline"><input type="checkbox" data-all-originals>Elegir todos</label>
-      <ul class="originals" data-list></ul>
-      <div class="dialog-actions">
-        <button type="button" data-cancel>Cancelar</button>
-        <button class="danger" type="button"></button>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <nav aria-label="Secciones">
+        <h2 id="settings-title">Ajustes</h2>
+        <button type="button" data-section="audio">Audio</button>
+        <button type="button" data-section="shortcuts">Atajos</button>
+        <button type="button" data-section="startup">Arranque</button>
+        <button type="button" data-section="packs">Importar y exportar</button>
+        <button type="button" data-section="space">Espacio</button>
+        <button type="button" data-section="version">Versión</button>
+      </nav>
+      <div class="panels">
+        <section data-panel="audio" hidden>
+          <h2>Audio</h2>
+          <div class="field">
+            <label>Micrófono <select id="mic-select"></select></label>
+            <label class="inline"><input id="noise" type="checkbox">Filtrar ruido de fondo</label>
+            <p class="hint">Saca el teclado, los ventiladores y los perros de tu voz. A los sonidos no los toca.</p>
+          </div>
+          <div class="field">
+            <label>Monitor, por donde oís los sonidos <select id="monitor-select"></select></label>
+          </div>
+          <div class="field">
+            <label>Salida al cable, lo que oyen tus amigos <select id="cable-select"></select></label>
+            <div class="meter" id="air-meter" aria-hidden="true"></div>
+          </div>
+          <div class="with-hint">
+            <button id="rescan" type="button">Volver a buscar</button>
+            <p class="hint">Si acabás de enchufar algo y no aparece.</p>
+          </div>
+        </section>
+        <section data-panel="shortcuts" id="shortcuts-panel" hidden>
+          <h2>Atajos</h2>
+          <p class="hint">Andan aunque estés en otro programa. Para ponerle uno a un sonido, tocá «Editar» en él.</p>
+          <ul class="shortcut-list" data-list></ul>
+        </section>
+        <section data-panel="startup" id="startup-panel" hidden>
+          <h2>Arranque</h2>
+          <label class="inline"><input name="system" type="checkbox"><span data-system></span></label>
+          <div class="nested">
+            <label class="inline"><input name="hidden" type="checkbox">Arrancar minimizada</label>
+            <p class="hint" data-hidden></p>
+          </div>
+          <p class="problem" data-problem role="alert"></p>
+        </section>
+        <section data-panel="packs" hidden>
+          <h2>Importar y exportar</h2>
+          <div class="with-hint">
+            <button id="import-packs" type="button">Importar</button>
+            <p class="hint">Suma los sonidos de un .zip que te pasaron. Los que ya tenés no se repiten.</p>
+          </div>
+          <div class="with-hint">
+            <button id="export-all" type="button">Exportar todo</button>
+            <p class="hint">Guarda todos tus sonidos en un .zip, para pasárselos a alguien o tener una copia. Para mandar solo algunos, tocá «Seleccionar» en el tablero.</p>
+          </div>
+        </section>
+        <section data-panel="space" id="space-panel" hidden>
+          <h2>Espacio</h2>
+          <p id="space-total"></p>
+          <div class="space-list" data-some>
+            <label class="inline"><input type="checkbox" data-all-originals>Elegir todos</label>
+            <ul class="originals" data-list></ul>
+            <button class="danger" type="button"></button>
+          </div>
+        </section>
+        <section data-panel="version" hidden>
+          <h2>Versión</h2>
+          <p id="version"></p>
+          <div class="with-hint">
+            <button id="check-updates" type="button">Buscar actualizaciones</button>
+            <p class="hint">También se fija sola al abrirse. No instala nada sin preguntarte.</p>
+          </div>
+          <div class="with-hint">
+            <button id="release-notes" type="button">Ver los cambios</button>
+            <p class="hint">Qué trajo cada versión. Se abre en el navegador.</p>
+          </div>
+        </section>
       </div>
-    </dialog>
-
-    <dialog id="startup-dialog">
-      <h2>Arranque</h2>
-      <label class="inline"><input name="system" type="checkbox"><span data-system></span></label>
-      <div class="nested">
-        <label class="inline"><input name="hidden" type="checkbox">Arrancar minimizada</label>
-        <p class="hint" data-hidden></p>
-      </div>
-      <p class="problem" data-problem role="alert"></p>
       <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
+    <input id="pack-input" type="file" multiple hidden accept=".zip">
 
     <dialog id="recordings-dialog">
       <h2>Grabaciones</h2>
@@ -215,13 +253,6 @@
     <dialog id="shortcut-dialog">
       <h2></h2>
       <div data-shortcut></div>
-      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
-    </dialog>
-
-    <dialog id="shortcuts-dialog">
-      <h2>Atajos</h2>
-      <p class="hint">Andan aunque estés en otro programa. Para ponerle uno a un sonido, tocá «Atajo» debajo de él.</p>
-      <ul class="shortcut-list" data-list></ul>
       <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 

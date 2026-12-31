@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFiles, hertzAt, launch, newProfile, pad, savedState, tempDir, waitForPads } from './helpers.js';
+import {
+  addFiles, closeSettings, hertzAt, launch, newProfile, openSettings, pad, savedState, tempDir, waitForPads,
+} from './helpers.js';
 import { toneLevel } from './signal.js';
 import { encodeWav } from '../../src/renderer/wav.js';
 
@@ -225,14 +227,14 @@ test('graba con la ventana escondida, y los sonidos siguen andando', async (t) =
 test('la tecla de grabar se elige en Atajos; empieza, termina y trae la ventana', async (t) => {
   const { app, page, profile, problems } = await open(t);
   await addFiles(page, [writeTone(t, 300, 1)]);
-  await page.click('#shortcuts');
-  const row = page.locator('#shortcuts-dialog li').filter({ hasText: 'Empezar o terminar de grabar' });
+  await openSettings(page, 'Atajos');
+  const row = page.locator('#shortcuts-panel li').filter({ hasText: 'Empezar o terminar de grabar' });
   assert.match(await row.textContent(), /Sin atajo/);
   await row.locator('.shortcut-field button').first().click();
-  await page.waitForSelector('#shortcuts-dialog .capturing');
+  await page.waitForSelector('#shortcuts-panel .capturing');
   await page.keyboard.press('Control+Alt+Shift+F11');
-  await page.waitForFunction(() => /F11/.test(document.querySelector('#shortcuts-dialog').textContent));
-  await page.click('#shortcuts-dialog [data-cancel]');
+  await page.waitForFunction(() => /F11/.test(document.querySelector('#shortcuts-panel').textContent));
+  await closeSettings(page);
   assert.equal(savedState(profile).settings.recordShortcut, 'Ctrl+Alt+Shift+F11');
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+Shift+F11')), true);
   const { id } = soundsOf(profile)[0];

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cableInfo } from '../../src/shared/cable.js';
-import { addFiles, fixture, launch, meter, newProfile, pad, savedState, waitMeter } from './helpers.js';
+import { addFiles, chooseDevice, fixture, launch, meter, newProfile, pad, savedState, waitMeter } from './helpers.js';
 import { change, launchSimulated, lit, notices, start, waitStatus } from './simulation.js';
 
 const CABLE = 'CABLE Input (VB-Audio Virtual Cable)';
@@ -59,7 +59,7 @@ test('el cable se usa al aparecer, se suelta al desconectarse y se retoma al vol
 
   await page.click('#mic-mute');
   assert.match(await page.textContent('#status'), /Tu voz está silenciada/);
-  await page.selectOption('#cable-select', 'none');
+  await chooseDevice(page, '#cable-select', 'none');
   await waitStatus(page, 'apagada');
   await waitCableReleased(page);
   assert.equal((await sinks(page))[0].sink, 'none');
@@ -81,7 +81,7 @@ test('Encendido y Apagado muestran cómo está, se tocan, y al encender vuelve e
   await change(page, { cable: true });
   await waitStatus(page, 'salen por CABLE Input');
   assert.deepEqual(await current(), ['Encendido']);
-  await page.selectOption('#cable-select', { label: CABLE });
+  await chooseDevice(page, '#cable-select', { label: CABLE });
   const chosen = await page.inputValue('#cable-select');
   assert.notEqual(chosen, '');
   await page.waitForSelector('#sign.lit');
@@ -100,7 +100,7 @@ test('Encendido y Apagado muestran cómo está, se tocan, y al encender vuelve e
   assert.equal(await page.inputValue('#cable-select'), chosen);
 
   // Apagar desde el selector es lo mismo.
-  await page.selectOption('#cable-select', 'none');
+  await chooseDevice(page, '#cable-select', 'none');
   await waitStatus(page, 'apagada');
   assert.equal(savedState(profile).settings.lastCable.label, CABLE);
   await power('Encendido').click();

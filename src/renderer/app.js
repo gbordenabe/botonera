@@ -18,8 +18,9 @@ import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
 import { createQueueLine } from './queue-line.js';
 import { createRecordings } from './recordings.js';
-import { freeSpace } from './space.js';
-import { openStartup } from './startup.js';
+import { createSettings } from './settings.js';
+import { createSpace } from './space.js';
+import { createStartup } from './startup.js';
 import { createUpdates } from './updates.js';
 
 const api = window.botonera;
@@ -115,8 +116,14 @@ function statusText() {
   return `Tu voz y los sonidos salen por ${output}.`;
 }
 
+const openAudio = () => settingsWindow.open('audio');
+
+/**
+ * Los avisos de arriba: { text, actions, key }. `key` es para los que van cambiando de texto, y `actions`
+ * son sus botones: [[texto, qué hacer]].
+ */
 function currentNotices() {
-  const list = [];
+  const list = packs.notices();
   if (recoveryNotice) {
     const text = recoveryNotice === 'backup'
       ? 'El archivo de datos estaba dañado y recuperé la última copia. Puede faltar tu último cambio.'
@@ -138,46 +145,49 @@ function currentNotices() {
     });
   } else if (!status.airReady && !status.cableOff && !status.micDenied) {
     // Sin permiso de micrófono tampoco se puede comprobar el cable: alcanza con el aviso del permiso.
+    const actions = [['Volver a buscar', rescan]];
     let text;
     if (!status.cable) {
-      text = `Se desconectó ${shortLabel(settings.cable.label)}. Lo vuelvo a usar cuando aparezca, o elegí otro cable.`;
+      text = `Se desconectó ${shortLabel(settings.cable.label)}. Lo vuelvo a usar cuando aparezca.`;
+      actions.unshift(['Elegir otro', openAudio]);
     } else if (!status.cable.otherEnd) {
       text = `No encuentro la otra punta del cable, ${cableInfo.output}. Habilitala en los dispositivos de grabación del sistema: Discord también la necesita.`;
     } else {
       text = `El audio no llega por ${shortLabel(status.cable.label)}, así que no mando nada. Puede que otro programa lo tenga tomado, o que esté silenciado en el sistema. Reintento cada unos segundos.`;
     }
-    list.push({ text, actions: [['Volver a buscar', rescan]] });
+    list.push({ text, actions });
   }
   if (status.defaultOutputIsCable) {
     const consequence = settings.monitor ? '' : ' Dejé el monitor mudo para que tus amigos no escuchen los sonidos dos veces.';
     list.push({
       text: `La salida por defecto del sistema quedó en el cable: tus amigos van a escuchar todo lo que suene en la computadora. Cambiala a tus auriculares en la configuración de sonido.${consequence}`,
-      actions: [],
+      actions: settings.monitor ? [] : [['Elegir monitor', openAudio]],
     });
   }
   if (!status.micReady) {
     let text = 'No encontré ningún micrófono. Enchufá uno y lo uso apenas aparezca.';
+    const actions = status.mics.length && !status.micDenied ? [['Elegir otro', openAudio]] : [];
     if (status.micDenied) {
       text = onMac
         ? 'macOS no me deja usar el micrófono, y sin eso no puedo mandar nada. Habilitá Botonera en Configuración del Sistema → Privacidad y seguridad → Micrófono, y volvé a abrirla.'
         : 'El sistema no me deja usar el micrófono. Habilitalo en la configuración de privacidad.';
     } else if (status.mic) text = `No pude abrir ${shortLabel(status.mic.label)}. Puede que lo esté usando otro programa.`;
     else if (settings.mic) text = `Se desconectó tu micrófono, ${shortLabel(settings.mic.label)}. Lo vuelvo a usar cuando aparezca.`;
-    list.push({ text, actions: [] });
+    list.push({ text, actions });
   }
   if (settings.noiseSuppression && engine.filterProblem) {
     list.push({
       text: engine.filterProblem === 'failed'
         ? 'No pude usar el filtro de ruido, así que tu voz sale sin filtrar. Apagalo y volvé a prenderlo para reintentar.'
         : 'La computadora no llega a usar el filtro de ruido y tu voz puede salir entrecortada. Si pasa, apagalo.',
-      actions: [],
+      actions: [['Abrir Audio', openAudio]],
     });
   }
   if (!status.monitorReady && !(status.defaultOutputIsCable && !settings.monitor)) {
     const text = settings.monitor && !status.monitor
       ? `Se desconectó ${shortLabel(settings.monitor.label)}. No vas a escuchar los sonidos hasta que vuelva o elijas otra salida.`
       : 'No pude abrir la salida del monitor. No vas a escuchar los sonidos.';
-    list.push({ text, actions: [] });
+    list.push({ text, actions: [['Elegir otra', openAudio]] });
   }
   return list;
 }
@@ -190,16 +200,28 @@ function renderStatus() {
   const text = statusText();
   if ($('#status').textContent !== text) $('#status').textContent = text;
 
+  drawNotices();
+}
+
+let shownNotices = new Map();
+
+/** El que ya se ve queda como está: si se rehiciera al apretar uno de sus botones, el clic se perdería. */
+function drawNotices() {
   const list = currentNotices();
-  const shown = JSON.stringify(list.map((item) => item.text));
+  const next = new Map(list.map((item) => [item.key ?? item.text, item]));
   const root = $('#notices');
-  if (root.dataset.shown === shown) return;
-  root.dataset.shown = shown;
-  root.replaceChildren(...list.map(({ text: message, actions }) => element(
-    'div', { className: 'notice' },
-    element('p', { text: message }),
-    ...actions.map(([label, onclick]) => element('button', { type: 'button', text: label, onclick })),
-  )));
+  for (const [key, node] of shownNotices) if (!next.has(key)) node.remove();
+  shownNotices = new Map([...next].map(([key, { text: message, actions }], index) => {
+    const node = shownNotices.get(key) ?? element(
+      'div', { className: 'notice' },
+      element('p'),
+      ...actions.map(([label, onclick]) => element('button', { type: 'button', text: label, onclick })),
+    );
+    const paragraph = $('p', node);
+    if (paragraph.textContent !== message) paragraph.textContent = message;
+    if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null);
+    return [key, node];
+  }));
 }
 
 // ---------- Sonidos ----------
@@ -493,7 +515,7 @@ function cutRecording(id) {
 
 const recordings = createRecordings({ api, getState: () => state, update, cut: cutRecording });
 
-const packs = createPacks({ api, decode: (bytes) => engine.decode(bytes), update });
+const packs = createPacks({ api, decode: (bytes) => engine.decode(bytes), update, redraw: drawNotices });
 
 /** Los .zip se importan y los audios sueltos se agregan, vengan del botón o arrastrados. */
 function receiveFiles(files) {
@@ -589,20 +611,32 @@ async function editShortcut(id) {
   await field.close();
 }
 
-/** Todos los atajos juntos: los de COMMANDS y los de los sonidos que tienen uno. */
-async function openShortcuts() {
-  const dialog = $('#shortcuts-dialog');
-  const withShortcut = library.liveSounds(state).filter((sound) => sound.shortcut).map((sound) => sound.id);
-  const mounted = [];
-  $('[data-list]', dialog).replaceChildren(...[...Object.keys(COMMANDS), ...withShortcut].map((target) => {
-    const field = shortcutField(target);
-    const root = element('div');
-    mounted.push(mountShortcutField(root, field));
-    return element('li', {}, element('strong', { text: field.name }), root);
-  }));
-  await openDialog(dialog);
-  await Promise.all(mounted.map((field) => field.close()));
+/** La sección «Atajos» de Ajustes: los de COMMANDS y los de los sonidos que tienen uno. */
+function createShortcuts() {
+  let mounted = [];
+  return {
+    enter() {
+      const withShortcut = library.liveSounds(state).filter((sound) => sound.shortcut).map((sound) => sound.id);
+      mounted = [];
+      $('#shortcuts-panel [data-list]').replaceChildren(...[...Object.keys(COMMANDS), ...withShortcut].map((target) => {
+        const field = shortcutField(target);
+        const root = element('div');
+        mounted.push(mountShortcutField(root, field));
+        return element('li', {}, element('strong', { text: field.name }), root);
+      }));
+    },
+    leave: () => mounted.forEach((field) => field.close()),
+  };
 }
+
+const settingsWindow = createSettings({
+  sections: {
+    shortcuts: createShortcuts(),
+    startup: createStartup({ api }),
+    space: createSpace({ api, getState: () => state, update }),
+  },
+  fail,
+});
 
 const pads = createPads({
   getState: () => state,
@@ -710,7 +744,6 @@ function renderBoards() {
   $('#favorites-tab [data-count]').textContent = library.favoriteSounds(state).length || '';
   $('#archive-tab [data-count]').textContent = archived;
   $('#archive-tab').hidden = archived === 0;
-  $('#free-space').hidden = state.originals.length === 0;
   $('#recordings').hidden = !state.originals.some(({ recorded }) => recorded);
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
@@ -751,7 +784,8 @@ $('#queue').addEventListener('click', () => {
   changeSettings({ queueSounds: !state.settings.queueSounds });
   drawQueue();
 });
-for (const id of ['#stop-shortcut', '#shortcuts']) $(id).addEventListener('click', openShortcuts);
+$('#stop-shortcut').addEventListener('click', () => settingsWindow.open('shortcuts'));
+$('#settings').addEventListener('click', () => settingsWindow.open());
 const commands = { stop: stopAll, record: recordings.toggle };
 api.onShortcut((target) => (commands[target] ? commands[target]() : trigger(target)));
 
@@ -783,14 +817,13 @@ $('#delete-board').addEventListener('click', async () => {
 for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import-packs'), $('#pack-input')]]) {
   button.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
+    // Cómo va se ve en la pantalla.
+    settingsWindow.close();
     receiveFiles([...input.files]);
     input.value = '';
   });
 }
 $('#export-all').addEventListener('click', () => packs.exportPack(null));
-$('#free-space').addEventListener('click', () => freeSpace({ api, getState: () => state, update }).catch(fail));
-
-$('#startup').addEventListener('click', () => openStartup({ api }).catch(fail));
 
 const modalOpen = () => Boolean($('dialog[open]'));
 $('#add-link').addEventListener('click', () => addLink());
