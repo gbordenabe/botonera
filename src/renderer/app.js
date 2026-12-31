@@ -384,11 +384,12 @@ function whenFree(boardId, add) {
   // En fila: si hay varios archivos largos, el editor se abre de a uno.
   importing = importing.then(async () => {
     const button = $('#add-sounds');
+    const label = [...button.childNodes];
     button.disabled = true;
     button.textContent = 'Cargando…';
     await add();
     button.disabled = false;
-    button.textContent = 'Agregar sonidos';
+    button.replaceChildren(...label);
   });
 }
 

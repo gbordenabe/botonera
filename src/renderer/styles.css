@@ -268,6 +268,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .record-time { min-width: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .record-line .meter { flex: none; width: 9rem; }
 .record-line p { flex: 1; min-width: 0; }
+.record-line [data-discard] { margin-left: auto; }
 
 /* Línea de la cola */
 .queue-line { min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
