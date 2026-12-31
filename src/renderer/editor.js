@@ -7,12 +7,14 @@ import { createWave } from './wave.js';
 /**
  * Abre el editor de un audio largo y devuelve { ranges, again }. `ranges` son los tramos a guardar, cada
  * uno { name, start, end }, y queda vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se
- * sabe. Con `hasMore`, el audio es una parte de algo más largo, y `again` dice si después se quiere otra.
+ * sabe, y `offered`, el tramo justo, { start, end }. Con `hasMore`, el audio es una parte de algo más largo, y `again` dice si después se quiere otra.
  *
  * `current` es para volver a recortar un sonido: el tramo que tiene, { start, end }. Se cambia ese y nada
  * más, y `hint` dice qué se puede hacer.
  */
-export async function chooseRanges(engine, buffer, name, { at = null, hasMore = false, current = null, hint = '' } = {}) {
+export async function chooseRanges(engine, buffer, name, {
+  at = null, offered = null, hasMore = false, current = null, hint = '',
+} = {}) {
   const dialog = $('#trim-dialog');
   const nameField = $('[name=name]', dialog);
   const saveButton = $('button[value=ok]', dialog);
@@ -25,7 +27,7 @@ export async function chooseRanges(engine, buffer, name, { at = null, hasMore = 
     for (const button of [saveButton, againButton]) button.disabled = !enabled;
   }
   const modes = {
-    range: createTrimmer({ dialog, wave, signal, at, current, name, setSave }),
+    range: createTrimmer({ dialog, wave, signal, at, offered, current, name, setSave }),
     parts: createSplitter({ dialog, wave, signal, setSave }),
   };
   const { duration } = buffer;

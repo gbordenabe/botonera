@@ -1,6 +1,13 @@
 // Cuentas del editor de recorte. Todo en segundos.
 import { EDITOR_SECONDS, MAX_SECONDS, MIN_SECONDS } from './limits.js';
 
+// Lo que no llega a esto (-66 dB) no se oye.
+const SILENCE = 0.0005;
+// Por debajo de esta parte de lo más fuerte, una grabación está en silencio.
+const QUIET = 0.02;
+// Lo que se deja antes y después de lo que suena, para no comerse el ataque.
+const MARGIN = 0.05;
+
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 /**
@@ -10,6 +17,27 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 export function initialSelection(duration, at = null) {
   if (at > 0 && at <= duration - MIN_SECONDS) return { start: at, end: Math.min(at + EDITOR_SECONDS, duration) };
   return { start: 0, end: duration < MAX_SECONDS + 1 ? Math.min(duration, MAX_SECONDS) : EDITOR_SECONDS };
+}
+
+/**
+ * Qué tramo ofrecer de una grabación: de donde empieza a sonar a donde termina, sin el silencio de las
+ * puntas. Si no entra en un sonido, el principio. null si no suena nada.
+ */
+export function heardSelection(channels, sampleRate) {
+  let peak = 0;
+  for (const samples of channels) {
+    for (let i = 0; i < samples.length; i += 1) peak = Math.max(peak, Math.abs(samples[i]));
+  }
+  if (peak < SILENCE) return null;
+  const isHeard = (i) => channels.some((samples) => Math.abs(samples[i]) > peak * QUIET);
+  const { length } = channels[0];
+  let first = 0;
+  while (!isHeard(first)) first += 1;
+  let last = length - 1;
+  while (!isHeard(last)) last -= 1;
+  const start = Math.max(first / sampleRate - MARGIN, 0);
+  const end = Math.min((last + 1) / sampleRate + MARGIN, length / sampleRate);
+  return { start, end: end - start > MAX_SECONDS ? start + EDITOR_SECONDS : end };
 }
 
 /**

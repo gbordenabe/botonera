@@ -4,6 +4,7 @@ import { toLink } from '../shared/link.js';
 import { createQueue } from '../shared/queue.js';
 import { partsAfter } from '../shared/series.js';
 import { shadeOf } from '../shared/split.js';
+import { heardSelection } from '../shared/trim.js';
 import { AudioEngine } from './audio-engine.js';
 import { CABLE_OFF, DeviceManager, isCableOff } from './devices.js';
 import {
@@ -16,6 +17,7 @@ import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
 import { createQueueLine } from './queue-line.js';
+import { createRecordings } from './recordings.js';
 import { freeSpace } from './space.js';
 import { createUpdates } from './updates.js';
 
@@ -334,11 +336,13 @@ async function keepOriginal(file, label) {
 
 /**
  * Suma un audio al tablero, entero o en los tramos que se elijan. `at` es desde dónde ofrecer el
- * tramo, y `options`, lo que haga falta para leerlo (ver prepareSounds). Con `hasMore`, es una parte de
- * algo más largo: devuelve si se quiere sacar otra. `source` es de dónde salió, si ya está guardado
- * entero: { original, offset }, con el segundo en que empieza `file`.
+ * tramo, u `offered`, cuál ofrecer. `options` es lo que haga falta para leerlo (ver prepareSounds). Con
+ * `hasMore`, es una parte de algo más largo: devuelve si se quiere sacar otra. `source` es de dónde
+ * salió, si ya está guardado entero: { original, offset }, con el segundo en que empieza `file`.
  */
-async function addAudio(boardId, { file, label = file.name, at = null, hasMore = false, source = null, options = {} }) {
+async function addAudio(boardId, {
+  file, label = file.name, at = null, offered = null, hasMore = false, source = null, options = {},
+}) {
   // Las partes de un mismo audio comparten color, de más claro a más oscuro.
   const color = library.nextColor(state.boards.find((board) => board.id === boardId)?.sounds ?? []);
   let total = 1;
@@ -347,10 +351,10 @@ async function addAudio(boardId, { file, label = file.name, at = null, hasMore =
   let original = source?.original;
   try {
     const sounds = prepareSounds(file, {
-      ...options,
       decode: (bytes) => engine.decode(bytes),
+      ...options,
       async chooseRanges(buffer, name) {
-        const chosen = await chooseRanges(engine, buffer, name, { at, hasMore });
+        const chosen = await chooseRanges(engine, buffer, name, { at, offered, hasMore });
         total = chosen.ranges.length;
         again = chosen.again;
         return chosen.ranges;
@@ -443,6 +447,36 @@ async function addLink(link = '') {
     }
   });
 }
+
+/** Abre en el editor una grabación guardada, para sacarle sonidos. Si no se oye nada, avisa y la borra. */
+function cutRecording(id) {
+  const boardId = state.activeBoardId;
+  const { title } = state.originals.find((original) => original.id === id);
+  whenFree(boardId, async () => {
+    try {
+      const { bytes, ext, convert } = await api.readOriginal(id, 0);
+      const buffer = await engine.decode(bytes.slice().buffer);
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) => buffer.getChannelData(channel));
+      const offered = heardSelection(channels, buffer.sampleRate);
+      if (!offered) {
+        await run(() => api.deleteOriginals([id]));
+        toast('No se grabó nada: mientras grababas no sonó nada en la computadora.', 'error');
+        return;
+      }
+      await addAudio(boardId, {
+        file: new File([bytes], `${title}.${ext}`),
+        label: title,
+        offered,
+        source: { original: id, offset: 0 },
+        options: { alwaysChoose: true, convert, decode: async () => buffer },
+      });
+    } catch (error) {
+      toast(`«${title}»: no pude abrir la grabación. ${error.message}`, 'error');
+    }
+  });
+}
+
+const recordings = createRecordings({ api, getState: () => state, update, cut: cutRecording });
 
 const packs = createPacks({ api, decode: (bytes) => engine.decode(bytes), update });
 
@@ -661,9 +695,10 @@ function renderBoards() {
   $('#archive-tab [data-count]').textContent = archived;
   $('#archive-tab').hidden = archived === 0;
   $('#free-space').hidden = state.originals.length === 0;
+  $('#recordings').hidden = !state.originals.some(({ recorded }) => recorded);
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
-  for (const id of ['#rename-board', '#delete-board', '#add-link', '#add-sounds']) $(id).hidden = !onBoard;
+  for (const id of ['#rename-board', '#delete-board', '#record', '#add-link', '#add-sounds']) $(id).hidden = !onBoard;
   renderBoardActions();
 }
 
@@ -774,6 +809,7 @@ engine.addEventListener('filter', renderStatus);
 
 function animate() {
   mixer.drawMeters();
+  recordings.draw();
   drawQueue();
   requestAnimationFrame(animate);
 }

@@ -39,6 +39,8 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+// Elegir por dónde suena, y grabar lo que suena (ver serveComputerAudio).
+const ALLOWED = ['speaker-selection', 'display-capture'];
 const DAY = 24 * 60 * 60 * 1000;
 // Para las pruebas: que un aviso de versión nueva no les cambie la pantalla.
 const NO_UPDATE_CHECK = '--sin-buscar-actualizaciones';
@@ -69,15 +71,27 @@ async function serve(request) {
   }
 }
 
+const isOurs = (url) => URL.canParse(url ?? '') && url.startsWith(`${ORIGIN}/`);
+
+/**
+ * Lo que suena en la computadora, para grabarlo. El navegador obliga a pedir también una imagen: se le da
+ * la de su propia ventana, nunca la pantalla.
+ */
+function serveComputerAudio() {
+  session.defaultSession.setDisplayMediaRequestHandler(({ frame, securityOrigin, audioRequested }, callback) => {
+    const allowed = frame && frame === window?.webContents.mainFrame && isOurs(`${securityOrigin.replace(/\/$/, '')}/`);
+    callback(allowed && audioRequested ? { video: frame, audio: 'loopback' } : null);
+  });
+}
+
 function restrictPermissions() {
-  const isOurs = (url) => URL.canParse(url ?? '') && url.startsWith(`${ORIGIN}/`);
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
     const onlyAudio = permission === 'media' && details.mediaTypes?.every((type) => type === 'audio');
-    callback(isOurs(details.requestingUrl) && (onlyAudio || permission === 'speaker-selection'));
+    callback(isOurs(details.requestingUrl) && (onlyAudio || ALLOWED.includes(permission)));
   });
   session.defaultSession.setPermissionCheckHandler((_contents, permission, origin, details) => {
     const onlyAudio = permission === 'media' && details.mediaType !== 'video';
-    return isOurs(`${origin.replace(/\/$/, '')}/`) && (onlyAudio || permission === 'speaker-selection');
+    return isOurs(`${origin.replace(/\/$/, '')}/`) && (onlyAudio || ALLOWED.includes(permission));
   });
 }
 
@@ -191,6 +205,7 @@ async function start() {
   await app.whenReady();
   protocol.handle('app', serve);
   restrictPermissions();
+  serveComputerAudio();
   Menu.setApplicationMenu(onMac ? Menu.buildFromTemplate(MAC_MENU) : null);
   if (onMac) await systemPreferences.askForMediaAccess('microphone');
 

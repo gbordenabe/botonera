@@ -56,7 +56,8 @@ function smooth(param, value, context) {
   param.setTargetAtTime(value, context.currentTime, 0.01);
 }
 
-function createMeter(context, node) {
+/** Devuelve la función que lee el pico de lo que pasa por `node`. */
+export function createMeter(context, node) {
   const analyser = new AnalyserNode(context, { fftSize: 2048 });
   const samples = new Float32Array(analyser.fftSize);
   node.connect(analyser);

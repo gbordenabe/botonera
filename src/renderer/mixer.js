@@ -4,6 +4,9 @@ import { $ } from './dialogs.js';
 const METERS = { mic: '#mic-meter', sounds: '#sounds-meter', monitor: '#monitor-meter', air: '#air-meter' };
 const FLOOR_DB = -60;
 
+/** Cuánto llena un medidor ese pico, de 0 a 1. */
+export const toLevel = (peak) => Math.min(Math.max(1 - (20 * Math.log10(peak || 1e-9)) / FLOOR_DB, 0), 1).toFixed(3);
+
 const withoutUsbId = (label) => label.replace(/ \([0-9a-f]{4}:[0-9a-f]{4}\)$/i, '');
 export const shortLabel = (label) => withoutUsbId(label).replace(/ \(.*\)$/, '');
 
@@ -86,10 +89,7 @@ export function createMixer({ engine, getSettings, change, rescan }) {
 
   function drawMeters() {
     const levels = engine.levels();
-    for (const [key, selector] of Object.entries(METERS)) {
-      const db = 20 * Math.log10(levels[key] || 1e-9);
-      $(selector).style.setProperty('--level', Math.min(Math.max(1 - db / FLOOR_DB, 0), 1).toFixed(3));
-    }
+    for (const [key, selector] of Object.entries(METERS)) $(selector).style.setProperty('--level', toLevel(levels[key]));
   }
 
   return {

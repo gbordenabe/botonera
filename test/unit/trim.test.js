@@ -4,7 +4,7 @@ import * as trim from '../../src/shared/trim.js';
 
 const {
   initialSelection, moveStart, moveEnd, moveWhole, placeStart, placeEnd, parseSeconds, formatLength, formatSeconds,
-  parseMoment, formatClock, freeSelection,
+  parseMoment, formatClock, freeSelection, heardSelection,
 } = trim;
 
 test('hasta un minuto arranca elegido entero, y si es más largo, los primeros 10 segundos', () => {
@@ -98,4 +98,22 @@ test('formatClock muestra horas solo si hacen falta', () => {
   assert.equal(formatClock(754.6), '12:34');
   assert.equal(formatClock(5), '0:05');
   for (const text of ['0:05', '12:34', '1:02:30']) assert.equal(formatClock(parseMoment(text)), text);
+});
+
+test('de una grabación se ofrece lo que suena, sin el silencio de las puntas', () => {
+  const rate = 1000;
+  /** Un canal de `seconds` segundos que suena entre `from` y `to`, con un ruido de fondo mínimo. */
+  const channel = (seconds, from, to, level = 0.5) => Float32Array.from({ length: seconds * rate }, (_, i) => (
+    (i >= from * rate && i < to * rate ? level : 0.0004) * (i % 2 ? 1 : -1)
+  ));
+  const near = (actual, expected) => {
+    for (const key of ['start', 'end']) assert.ok(Math.abs(actual[key] - expected[key]) < 0.002, `${key}: ${actual[key]}`);
+  };
+  near(heardSelection([channel(20, 3, 15)], rate), { start: 2.95, end: 15.05 });
+  near(heardSelection([channel(20, 5, 6), channel(20, 3, 4)], rate), { start: 2.95, end: 6.05 });
+  near(heardSelection([channel(20, 0, 20)], rate), { start: 0, end: 20 });
+  near(heardSelection([channel(20, 3, 4, 0.02)], rate), { start: 2.95, end: 4.05 });
+  near(heardSelection([channel(120, 4, 110)], rate), { start: 3.95, end: 13.95 });
+  assert.equal(heardSelection([new Float32Array(2000)], rate), null);
+  assert.equal(heardSelection([new Float32Array(2000).fill(0.0001)], rate), null, 'al comprimirlo, el silencio deja de ser justo cero');
 });

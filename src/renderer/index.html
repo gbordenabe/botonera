@@ -36,6 +36,7 @@
           <button class="quiet" id="import-packs" type="button" title="Sumar los sonidos de un .zip. Los que ya tenés no se repiten.">Importar</button>
           <button class="quiet" id="export-all" type="button" title="Guardar todos tus sonidos en un .zip para pasárselos a otra persona.">Exportar todo</button>
           <input id="pack-input" type="file" multiple hidden accept=".zip">
+          <button class="quiet" id="recordings" type="button" title="Sacar más sonidos de lo que grabaste, o borrarlo." hidden>Grabaciones</button>
           <button class="quiet" id="free-space" type="button" title="Ver cuánto ocupan los audios originales guardados, y borrar los que no hagan falta." hidden>Liberar espacio</button>
           <button class="quiet" id="check-updates" type="button" title="Fijarse si hay una versión nueva de Botonera. También se fija sola al abrirse."><span class="roomy">Buscar actualizaciones</span><span class="narrow">Actualizaciones</span></button>
           <p class="hint" id="version"></p>
@@ -48,6 +49,7 @@
           <button class="quiet" id="rename-board" type="button">Renombrar</button>
           <button class="quiet" id="delete-board" type="button">Borrar<span class="roomy"> tablero</span></button>
           <button class="push" id="select" type="button">Seleccionar</button>
+          <button id="record" type="button" title="Grabar lo que suena en la computadora, para hacer un sonido con eso. Sirve cuando un video no se puede bajar.">Grabar</button>
           <button id="add-link" type="button" title="Traer el audio de un video de YouTube, TikTok, Instagram, X y otras páginas. También podés pegar el link acá."><span class="roomy">Desde un link</span><span class="narrow">Link</span></button>
           <button class="primary" id="add-sounds" type="button">Agregar sonidos</button>
           <input id="file-input" type="file" multiple hidden accept=".mp3,.wav,.ogg,.m4a,.flac">
@@ -82,7 +84,15 @@
       </main>
     </div>
 
-    <!-- Abajo de los sonidos: si estuviera arriba, al aparecer los correría de lugar. -->
+    <!-- Estas dos van abajo de los sonidos: si estuvieran arriba, al aparecer los correrían de lugar. -->
+    <section class="record-line" id="record-line" aria-label="Grabación" hidden>
+      <h2>Grabando</h2>
+      <span class="record-time" data-time></span>
+      <div class="meter" aria-hidden="true"></div>
+      <p class="hint">Reproducí lo que quieras usar. No entran tu voz ni los sonidos de Botonera.</p>
+      <button class="quiet" type="button" data-discard>Descartar</button>
+      <button class="primary" type="button" data-stop>Detener y recortar</button>
+    </section>
     <section class="queue-line" id="queue-line" aria-label="Lo que espera en la cola" hidden>
       <h2>En cola</h2>
       <ol></ol>
@@ -164,6 +174,12 @@
         <button type="button" data-cancel>Cancelar</button>
         <button class="danger" type="button"></button>
       </div>
+    </dialog>
+
+    <dialog id="recordings-dialog">
+      <h2>Grabaciones</h2>
+      <ul class="recordings" data-list></ul>
+      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 
     <dialog id="link-dialog">

@@ -261,6 +261,14 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 /* Ya es casi blanco: no hay lugar para aclararlo tanto, y sobra para oscurecerlo. */
 [data-color=hueso] { --tone: #e4e9e5; --lighter: 0.065; --darker: 0.25; }
 
+/* Línea de lo que se está grabando */
+.record-line { min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
+.record-line h2 { display: flex; align-items: center; gap: 0.5rem; }
+.record-line h2::before { content: ''; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--aire); }
+.record-time { min-width: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.record-line .meter { flex: none; width: 9rem; }
+.record-line p { flex: 1; min-width: 0; }
+
 /* Línea de la cola */
 .queue-line { min-width: 0; display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 1.25rem; background: var(--panel); box-shadow: 0 -1px 0 var(--chasis); }
 .queue-line ol { --gap: 0.5rem; flex: 1; min-width: 0; display: flex; gap: var(--gap); padding: 4px 6px; overflow: auto hidden; list-style: none; scrollbar-width: thin; }
@@ -337,6 +345,13 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .originals .original-size { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Debajo del título, a la altura de su texto. Con muchas partes, el resto se ve al dejar el mouse. */
 .originals p { margin-left: 1.45rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+
+#recordings-dialog { width: min(600px, 92vw); }
+.recordings { display: grid; gap: 1rem; max-height: 52vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }
+.recordings li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.2rem 0.6rem; }
+.recordings strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recording-size { grid-column: 2 / -1; justify-self: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.recordings p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
 #link-dialog { width: min(520px, 92vw); }
 #link-dialog [data-video] { overflow-wrap: anywhere; }
