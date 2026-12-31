@@ -145,7 +145,6 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .menu .hint { font-weight: 500; }
 .board-head .push { margin-left: auto; }
 .board-head button + button:not(.quiet, .push) { margin-left: 0.25rem; }
-.narrow { display: none; }
 #selection-bar { position: sticky; z-index: 1; top: -1rem; margin: -0.5rem -4px 0.5rem; padding: 0.5rem 4px; background: var(--panel); }
 #selection-count { min-width: 5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .star[aria-pressed=true] { color: var(--ambar); }
@@ -574,7 +573,6 @@ progress:indeterminate::-webkit-progress-value { background: none; }
   #selection-bar button { padding-inline: 0.45rem; }
   /* Para que entre el nombre del tablero. */
   .roomy { display: none; }
-  .narrow { display: inline; }
 }
 @media (max-height: 700px) {
   :root { --key-height: 86px; }

@@ -211,15 +211,18 @@ let shownNotices = new Map();
 /** El que ya se ve queda como está: si se rehiciera al apretar uno de sus botones, el clic se perdería. */
 function drawNotices() {
   const list = currentNotices();
-  const next = new Map(list.map((item) => [item.key ?? item.text, item]));
+  const next = new Map(list.map((item) => [item.key ?? JSON.stringify([item.text, item.actions.map(([label]) => label)]), item]));
   const root = $('#notices');
   for (const [key, node] of shownNotices) if (!next.has(key)) node.remove();
-  shownNotices = new Map([...next].map(([key, { text: message, actions }], index) => {
+  shownNotices = new Map([...next].map(([key, item], index) => {
+    const { text: message, actions } = item;
     const node = shownNotices.get(key) ?? element(
       'div', { className: 'notice' },
       element('p'),
       ...actions.map(([label, onclick]) => element('button', { type: 'button', text: label, onclick })),
     );
+    // Uno que cambia a cada rato no se lee en voz alta cada vez.
+    if (key === item.key) node.setAttribute('aria-live', 'off');
     const paragraph = $('p', node);
     if (paragraph.textContent !== message) paragraph.textContent = message;
     if (root.children[index] !== node) root.insertBefore(node, root.children[index] ?? null);

@@ -7,7 +7,7 @@ import path from 'node:path';
 import {
   addFiles, closeSettings, fixture, inSettings, launch, newProfile, openSettings, pad, savedState,
 } from './helpers.js';
-import { simulate } from './simulation.js';
+import { change, simulate } from './simulation.js';
 
 const stop = (page) => page.locator('#stop-all');
 const isLit = (page) => stop(page).isEnabled();
@@ -100,6 +100,10 @@ test('irse de Atajos mientras se elige una tecla deja los atajos andando', async
 test('si se desconecta el micrófono, el aviso lleva a elegir otro', async (t) => {
   const { page } = await launch(t, newProfile(t, { mic: { id: 'otro', label: 'Micrófono de antes (USB)' } }), { init: simulate });
   const notice = page.locator('.notice').filter({ hasText: 'Se desconectó tu micrófono' });
+  // Sin ningún otro no hay qué elegir. Al enchufar uno, sí.
+  await change(page, { micOut: true });
+  await notice.getByRole('button').waitFor({ state: 'detached' });
+  await change(page, { micOut: false });
   await notice.getByRole('button', { name: 'Elegir otro' }).click();
   assert.equal(await page.locator('#mic-select').isVisible(), true);
   assert.match(await page.locator('#mic-select option:checked').textContent(), /Micrófono de antes.*desconectado/);

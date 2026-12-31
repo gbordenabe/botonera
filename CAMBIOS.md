@@ -1,5 +1,29 @@
 # Cambios
 
+## 1.11.0
+
+Los menús, ordenados: a la vista queda lo de todos los días, y lo demás en **Ajustes**. No se perdió ninguna función.
+
+- **Detener audio actual** está apagado cuando no suena nada, y se enciende apenas suena algo.
+- **Cómo se usa**, abajo a la izquierda: tres sonidos de práctica para probar el clic, el clic derecho y la cola sin que los escuche nadie, y lo demás en pocas líneas.
+- **Agregar sonidos** es un solo botón, con todas las formas adentro: archivos, un link, grabar, o una grabación guardada.
+- **Los botones de cada sonido aparecen al pasar el mouse.** La estrella queda a la vista en los favoritos.
+- **Tres tamaños de botones**, en Ajustes → Aspecto: más chicos, entran más sonidos a la vez.
+- La consola de abajo ocupa la mitad: quedan los tres volúmenes y silenciar tu voz.
+- Si se desconecta un micrófono, el aviso te lleva directo a elegir otro. Y al importar, arriba se ve por cuál va.
+
+Dónde quedó cada cosa:
+
+| Antes | Ahora |
+|---|---|
+| Atajos, Arranque, Importar, Exportar todo | Ajustes |
+| Liberar espacio | Ajustes → Espacio |
+| Buscar actualizaciones | Ajustes → Versión |
+| Elegir micrófono, monitor y cable, y filtrar el ruido | Ajustes → Audio |
+| Grabar, Desde un link, Grabaciones | Agregar sonidos |
+| Renombrar y borrar tablero | **⋯**, al lado del nombre del tablero |
+| Atajo de un sonido | Editar |
+
 ## 1.10.0
 
 - **Grabar**: para lo que no se puede traer con un link. Tocá **Grabar**, reproducí la parte que quieras y tocá **Detener y recortar**: se abre el editor y la guardás como sonido. Graba todo lo que suena en la computadora, menos tu voz y los sonidos de Botonera.
