@@ -27,9 +27,10 @@ test('ajustes: acepta campos conocidos dentro de rango y rechaza el resto', () =
   assert.deepEqual(asSettingsPatch({ micVolume: 1.5, micMuted: true }), { micVolume: 1.5, micMuted: true });
   assert.deepEqual(asSettingsPatch({ mic: { id: 'abc', label: 'Mic' } }), { mic: { id: 'abc', label: 'Mic' } });
   assert.deepEqual(asSettingsPatch({ cable: null }), { cable: null });
+  for (const padSize of ['small', 'normal', 'large']) assert.deepEqual(asSettingsPatch({ padSize }), { padSize });
   const off = { cable: { id: 'none', label: '' }, lastCable: { id: 'abc', label: 'CABLE Input' } };
   assert.deepEqual(asSettingsPatch(off), off);
-  for (const bad of [{ micVolume: 9 }, { micVolume: NaN }, { micVolume: '1' }, { micMuted: 1 }, { otro: 1 },
+  for (const bad of [{ micVolume: 9 }, { micVolume: NaN }, { micVolume: '1' }, { micMuted: 1 }, { otro: 1 }, { padSize: 'enorme' },
     { mic: { id: 5, label: 'x' } }, { stopShortcut: 'F9' }, null, [], 'x']) {
     assert.throws(() => asSettingsPatch(bad), undefined, JSON.stringify(bad));
   }

@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addFiles, closeSettings, fixture, launch, newProfile, openSettings, pad, savedState,
+  addFiles, closeSettings, fixture, inSettings, launch, newProfile, openSettings, pad, savedState,
 } from './helpers.js';
 import { simulate } from './simulation.js';
 
@@ -58,6 +58,7 @@ test('si otro programa tiene la tecla de detener, se avisa debajo del botón', a
 /** Qué hay en cada sección de Ajustes. */
 const SECTIONS = {
   Audio: ['#mic-select', '#noise', '#monitor-select', '#cable-select', '#air-meter', '#rescan'],
+  Aspecto: ['[name=pad-size]'],
   Atajos: ['.shortcut-field'],
   Arranque: ['[name=system]', '[name=hidden]'],
   'Importar y exportar': ['#import-packs', '#export-all'],
@@ -183,4 +184,85 @@ test('con muchos tableros se desplaza la lista, y Ajustes sigue a la vista', asy
   assert.equal(await inView('.boards [aria-current]'), true, 'el tablero abierto se tiene que ver');
   await page.locator('#new-board').scrollIntoViewIfNeeded();
   assert.equal(await inView('#new-board'), true);
+});
+
+/** Los botones que se ven de un sonido. */
+const shownActions = (page, name) => pad(page, name).locator('.pad-actions button').evaluateAll(
+  (nodes) => nodes.filter((node) => getComputedStyle(node).opacity !== '0').map((node) => node.textContent),
+);
+const away = (page) => page.mouse.move(5, 5);
+
+test('los botones de un sonido aparecen al pasarle el mouse, sin mover nada, y también con el teclado', async (t) => {
+  const { page, problems } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  await away(page);
+  assert.deepEqual(await shownActions(page, 'bocina'), []);
+  const boxes = () => page.locator('.pad, .pad-key').evaluateAll((nodes) => nodes.map((node) => JSON.stringify(node.getBoundingClientRect())));
+  const before = await boxes();
+  await pad(page, 'bocina').hover();
+  assert.deepEqual(await shownActions(page, 'bocina'), ['☆', 'Solo yo', 'Editar']);
+  assert.deepEqual(await shownActions(page, 'risas'), [], 'solo en el que tiene el mouse');
+  assert.deepEqual(await boxes(), before);
+
+  // La estrella queda a la vista en los favoritos.
+  await pad(page, 'bocina').locator('.star').click();
+  await pad(page, 'bocina').locator('.star[aria-pressed=true]').waitFor();
+  await away(page);
+  assert.deepEqual(await shownActions(page, 'bocina'), ['★']);
+  // Tocarlo no los deja abiertos.
+  await pad(page, 'risas').locator('.pad-key').click();
+  await away(page);
+  assert.deepEqual(await shownActions(page, 'risas'), []);
+
+  await page.keyboard.press('Tab');
+  assert.deepEqual(await shownActions(page, 'risas'), ['☆', 'Solo yo', 'Editar']);
+  for (const text of ['Solo yo', 'Editar']) {
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), text);
+  }
+  // El atajo se pone en Editar.
+  await page.keyboard.press('Enter');
+  await page.locator('#sound-dialog').getByRole('button', { name: 'Poner atajo: risas' }).click();
+  await page.waitForSelector('#sound-dialog .capturing');
+  await page.keyboard.press('Control+Alt+Shift+F10');
+  await page.locator('#sound-dialog .shortcut-value', { hasText: 'F10' }).waitFor();
+  await page.click('#sound-dialog [data-cancel]');
+  assert.match(await pad(page, 'risas').locator('.pad-shortcut').textContent(), /F10/);
+  assert.deepEqual(problems, []);
+});
+
+test('en Archivados los botones se ven siempre', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  await addFiles(page, [fixture('bocina.wav')]);
+  await pad(page, 'bocina').getByText('Editar').click();
+  await page.click('#sound-dialog [data-archive]');
+  await page.click('#archive-tab');
+  await pad(page, 'bocina').waitFor();
+  await away(page);
+  assert.deepEqual(await shownActions(page, 'bocina'), ['Solo yo', 'Desarchivar', 'Borrar']);
+});
+
+test('los sonidos se pueden ver en tres tamaños, y queda guardado', async (t) => {
+  const profile = newProfile(t);
+  const first = await launch(t, profile);
+  const { page } = first;
+  await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
+  const size = async (view = page) => {
+    const { width, height } = await pad(view, 'bocina').locator('.pad-key').boundingBox();
+    return { width: Math.round(width), height: Math.round(height) };
+  };
+  const normal = await size();
+  const choose = (name) => inSettings(page, 'Aspecto', (section) => section.getByLabel(name).check());
+  assert.equal(await inSettings(page, 'Aspecto', (section) => section.getByLabel('Normales').isChecked()), true);
+  await choose('Chicos');
+  const small = await size();
+  await choose('Grandes');
+  const large = await size();
+  assert.deepEqual([small.height / normal.height, large.height / normal.height], [0.75, 1.25]);
+  assert.ok(small.width < normal.width && normal.width < large.width, JSON.stringify({ small, normal, large }));
+  for (let i = 0; i < 40 && savedState(profile).settings.padSize !== 'large'; i += 1) await page.waitForTimeout(25);
+  await first.close();
+  const second = await launch(t, profile);
+  assert.deepEqual(await size(second.page), large);
+  assert.deepEqual([...first.problems, ...second.problems], []);
 });

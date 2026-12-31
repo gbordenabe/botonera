@@ -31,9 +31,9 @@ async function collection(t) {
 }
 
 async function setShortcut(page, name, combo) {
-  await pad(page, name).getByText('Atajo').click();
-  await page.click('#shortcut-dialog .shortcut-field button:nth-of-type(1)');
-  await page.waitForSelector('#shortcut-dialog .capturing');
+  await pad(page, name).getByText('Editar').click();
+  await page.click('#sound-dialog .shortcut-field button:nth-of-type(1)');
+  await page.waitForSelector('#sound-dialog .capturing');
   await page.keyboard.press(combo);
 }
 
@@ -71,7 +71,7 @@ test('archivar saca el sonido de la vista y de los atajos sin borrarlo, y se pue
   const { app, page, profile } = await collection(t);
   const combo = 'Ctrl+Alt+Shift+F7';
   await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
-  await page.click('#shortcut-dialog [data-cancel]');
+  await page.click('#sound-dialog [data-cancel]');
   await star(page, 'risas').click();
   assert.equal(await registered(app, combo), true);
   assert.equal(await page.locator('#archive-tab').isVisible(), false);
@@ -95,12 +95,12 @@ test('archivar saca el sonido de la vista y de los atajos sin borrarlo, y se pue
   assert.equal(await page.locator('#archive-tab').isVisible(), false);
 });
 
-test('el atajo se pone desde el pad y no se repite entre tableros', async (t) => {
+test('el atajo se pone en Editar y no se repite entre tableros', async (t) => {
   const { app, page } = await collection(t);
   await setShortcut(page, 'bocina', 'Control+Alt+Shift+F8');
-  assert.match(await page.textContent('#shortcut-dialog h2'), /bocina/);
-  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F8'));
-  await page.click('#shortcut-dialog [data-cancel]');
+  assert.equal(await page.inputValue('#sound-dialog [name=name]'), 'bocina');
+  await page.waitForFunction(() => document.querySelector('#sound-dialog .shortcut-value').textContent.includes('F8'));
+  await page.click('#sound-dialog [data-cancel]');
   assert.equal(
     await pad(page, 'bocina').locator('.pad-shortcut').textContent(),
     process.platform === 'darwin' ? 'Control + Option + Shift + F8' : 'Ctrl + Alt + Shift + F8',
@@ -109,7 +109,7 @@ test('el atajo se pone desde el pad y no se repite entre tableros', async (t) =>
   await waitForPads(page, 1);
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F8'), true);
   await setShortcut(page, 'grillo', 'Control+Alt+Shift+F8');
-  await page.waitForFunction(() => /ya lo usa «bocina»/.test(document.querySelector('#shortcut-dialog .hint').textContent));
+  await page.waitForFunction(() => /ya lo usa «bocina»/.test(document.querySelector('#sound-dialog .shortcut-field .hint').textContent));
 });
 
 test('Atajos junta todos, y desde ahí se cambia también el de detener', async (t) => {
@@ -117,8 +117,8 @@ test('Atajos junta todos, y desde ahí se cambia también el de detener', async 
   const { app, page, problems } = await launch(t, profile);
   await addFiles(page, [fixture('bocina.wav'), fixture('risas.mp3')]);
   await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
-  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
-  await page.click('#shortcut-dialog [data-cancel]');
+  await page.waitForFunction(() => document.querySelector('#sound-dialog .shortcut-value').textContent.includes('F7'));
+  await page.click('#sound-dialog [data-cancel]');
 
   await openSettings(page, 'Atajos');
   const dialog = page.locator('#shortcuts-panel');
@@ -156,8 +156,8 @@ test('cerrar Ajustes justo al cambiar de fila no deja los atajos en pausa', asyn
   const { app, page } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }));
   await addFiles(page, [fixture('risas.mp3')]);
   await setShortcut(page, 'risas', 'Control+Alt+Shift+F7');
-  await page.waitForFunction(() => document.querySelector('#shortcut-dialog .shortcut-value').textContent.includes('F7'));
-  await page.click('#shortcut-dialog [data-cancel]');
+  await page.waitForFunction(() => document.querySelector('#sound-dialog .shortcut-value').textContent.includes('F7'));
+  await page.click('#sound-dialog [data-cancel]');
   await openSettings(page, 'Atajos');
   await page.click('#shortcuts-panel li:nth-child(1) button');
   await page.waitForSelector('#shortcuts-panel .capturing');
@@ -289,7 +289,7 @@ test('en la ventana mínima entra todo, y lo que se puede hacer con lo elegido q
   );
   assert.deepEqual(await cut('#board-name, #board-head, .pad-actions'), []);
   assert.deepEqual(await cut('.boards, .console, .channel, .channel-head'), []);
-  for (const section of ['Audio', 'Atajos', 'Arranque', 'Importar y exportar', 'Espacio', 'Versión']) {
+  for (const section of ['Audio', 'Aspecto', 'Atajos', 'Arranque', 'Importar y exportar', 'Espacio', 'Versión']) {
     await openSettings(page, section);
     assert.deepEqual(await cut('#settings-dialog, #settings-dialog nav, .panels, .panels button'), [], section);
   }

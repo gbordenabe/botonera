@@ -25,6 +25,8 @@ export const MAX_PRELOAD_SECONDS = 10 * 60;
 
 export const MAX_NAME_LENGTH = 60;
 export const EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
+/** Tamaños para los botones de los sonidos: chicos, normales y grandes. */
+export const PAD_SIZES = ['small', 'normal', 'large'];
 export const COLORS = ['amarillo', 'naranja', 'rosa', 'violeta', 'azul', 'celeste', 'verde', 'hueso'];
 
 // Tono dentro de un color: 0 es el color tal cual. Más oscuro que esto, el nombre no se leería bien.

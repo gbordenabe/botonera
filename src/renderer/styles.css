@@ -13,6 +13,7 @@
   --aire: #e5383b;
   --verde: #7bc47f;
   --ambar: #f2b544;
+  --key-height: 104px;
   color-scheme: dark;
   font: 500 16px/1.4 Barlow, sans-serif;
   color: var(--texto);
@@ -150,8 +151,14 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
 .empty > div { display: grid; gap: 0.4rem; }
 .empty strong { font-size: 1.375rem; }
 
-.pads { --gap: 0.9rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: var(--gap); }
-.pad { --series: 0rem; --turn: 0rem; position: relative; display: grid; grid-template-rows: auto auto; border-radius: 7px; background: var(--ranura); padding: 5px; }
+.pads { --gap: 0.9rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(212px * var(--size)), 1fr)); gap: 0.1rem var(--gap); margin-inline: -5px; }
+/* Los tamaños que se eligen en Aspecto. La letra cambia menos, para que la chica se lea. */
+[data-size=small] { --size: 0.75; --letter: 1.0625rem; --gap: 0.7rem; }
+[data-size=normal] { --size: 1; --letter: 1.25rem; }
+[data-size=large] { --size: 1.25; --letter: 1.5rem; }
+.pad { --series: 0rem; --turn: 0rem; position: relative; display: grid; grid-template-rows: auto auto; border-radius: 7px; padding: 5px 5px 3px; }
+/* La caja aparece con sus botones: en reposo se ven solo los sonidos. */
+.pad:is(:hover, .archived, .selected, :has(:focus-visible)) { background: var(--ranura); }
 .pad-key {
   grid-area: 1 / 1;
   position: relative;
@@ -160,7 +167,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.35rem;
-  height: 104px;
+  height: calc(var(--key-height) * var(--size));
   padding: 0.6rem 0.75rem 0.75rem;
   overflow: hidden;
   text-align: left;
@@ -170,7 +177,7 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.24), inset 0 2px 0 rgb(255 255 255 / 0.28);
 }
 .pad-name {
-  font-size: 1.25rem;
+  font-size: var(--letter);
   font-weight: 700;
   line-height: 1.12;
   overflow-wrap: anywhere;
@@ -226,11 +233,19 @@ input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--text
   transform-origin: left;
 }
 .pad.private .pad-key { box-shadow: inset 0 0 0 3px var(--ranura), inset 0 0 0 5px rgb(255 255 255 / 0.7); }
-.pad-actions { display: flex; justify-content: space-between; padding-top: 3px; }
-.pad-actions button { padding: 0.25rem 0.5rem; background: none; color: var(--apagado); font-size: 0.9375rem; font-weight: 500; }
+/* Tienen su lugar aunque no se vean: al aparecer no mueven ni tapan el sonido. */
+.pad-actions { display: flex; justify-content: flex-end; padding-top: 3px; }
+.pad-actions button { padding: 0.15rem 0.5rem; background: none; color: var(--apagado); font-size: 0.9375rem; font-weight: 500; opacity: 0; }
 .pad-actions button:hover { color: var(--texto); }
+.pad:is(:hover, .archived, :has(:focus-visible)) .pad-actions button, .pad-actions .star[aria-pressed=true] { opacity: 1; }
+.pad-actions .star { margin-right: auto; }
+.archived .pad-actions { justify-content: space-between; }
 .pad-actions .star { font-size: 1.125rem; line-height: 1.2; }
 .pad-actions .star[aria-pressed=true] { color: var(--ambar); }
+
+/* Con letra más chica también hay menos alto: si abajo va algo, el nombre ocupa una línea. */
+[data-size=small] .pad-key { padding: 0.4rem 0.6rem 0.6rem; }
+[data-size=small] .pad-key:has(.pad-shortcut, .pad-problem) .pad-name { -webkit-line-clamp: 1; }
 
 /* Al arrastrar, una línea en el espacio entre dos sonidos muestra dónde va a caer. */
 .dragging { opacity: 0.4; }
@@ -366,6 +381,15 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .panels { padding: 1.25rem 1.5rem; overflow-y: auto; }
 .panels section { display: grid; gap: 1.1rem; }
 .with-hint { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); align-items: center; gap: 0.9rem; }
+.pad-sizes { display: flex; align-items: end; gap: 0.6rem; padding: 0; border: 0; }
+.pad-sizes legend { margin-bottom: 0.6rem; }
+.pad-sizes label { position: relative; display: grid; justify-items: center; gap: 0.35rem; padding: 0.6rem; border-radius: 7px; cursor: pointer; }
+.pad-sizes label:hover { background: var(--chasis); }
+.pad-sizes label:has(:checked) { background: var(--chasis); box-shadow: inset 0 0 0 2px var(--texto); }
+.pad-sizes label:has(:focus-visible) { outline: 3px solid var(--texto); outline-offset: 2px; }
+.pad-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+/* Con la proporción de los de verdad. */
+.sample { width: calc(122px * var(--size)); height: calc(60px * var(--size)); padding: 0.3rem 0.5rem; border-radius: 4px; background: #c2a748; color: #151b1e; font-size: calc(var(--letter) * 0.85); font-weight: 700; line-height: 1.12; box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.24), inset 0 2px 0 rgb(255 255 255 / 0.28); }
 .space-list { display: grid; gap: 0.9rem; }
 .space-list .danger { justify-self: start; }
 
@@ -537,7 +561,7 @@ progress:indeterminate::-webkit-progress-value { background: none; }
   .narrow { display: inline; }
 }
 @media (max-height: 700px) {
-  .pad-key { height: 86px; }
+  :root { --key-height: 86px; }
   .board-tabs { gap: 0.25rem; padding-block: 0.6rem; }
   .boards-foot { padding-block: 0.35rem; }
   .boards button { padding-block: 0.25rem; }
@@ -547,6 +571,10 @@ progress:indeterminate::-webkit-progress-value { background: none; }
   dialog[open], dialog form { gap: 0.7rem; }
   /* Justo para que entre sin desplazarse en la ventana más chica. */
   #sound-dialog[open] { gap: 0.6rem; }
+}
+/* Sin mouse no hay con qué hacerlos aparecer. */
+@media (hover: none) {
+  .pad-actions button { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) {
   button:active { transform: none; }

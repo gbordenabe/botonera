@@ -66,6 +66,7 @@ async function changeSettings(changes) {
   state = { ...state, settings: { ...state.settings, ...patch } };
   engine.setVolumes(toVolumes(state.settings));
   if ('cable' in patch) engine.closeAir();
+  if ('padSize' in patch) pads.render();
   mixer.render();
   renderStatus();
   const touchesDevices = ['mic', 'cable', 'monitor', 'noiseSuppression'].some((key) => key in patch);
@@ -603,14 +604,6 @@ function shortcutField(target) {
   };
 }
 
-async function editShortcut(id) {
-  const dialog = $('#shortcut-dialog');
-  $('h2', dialog).textContent = `Atajo de «${findSound(id).name}»`;
-  const field = mountShortcutField($('[data-shortcut]', dialog), shortcutField(id));
-  await openDialog(dialog);
-  await field.close();
-}
-
 /** La sección «Atajos» de Ajustes: los de COMMANDS y los de los sonidos que tienen uno. */
 function createShortcuts() {
   let mounted = [];
@@ -629,8 +622,20 @@ function createShortcuts() {
   };
 }
 
+/** La sección «Aspecto» de Ajustes. */
+function createLook() {
+  const options = [...document.querySelectorAll('[name=pad-size]')];
+  for (const option of options) option.addEventListener('change', () => changeSettings({ padSize: option.value }));
+  return {
+    enter() {
+      for (const option of options) option.checked = option.value === state.settings.padSize;
+    },
+  };
+}
+
 const settingsWindow = createSettings({
   sections: {
+    look: createLook(),
     shortcuts: createShortcuts(),
     startup: createStartup({ api }),
     space: createSpace({ api, getState: () => state, update }),
@@ -647,10 +652,6 @@ const pads = createPads({
   playSeries,
   stopOrQueue,
   edit: editSound,
-  async editShortcut(id) {
-    await editShortcut(id);
-    $(`[data-key="shortcut-${id}"]`)?.focus();
-  },
   actions: {
     favorite: (ids, favorite) => run(() => api.updateSounds(ids, { favorite })),
     reorder: (ids, before) => run(() => api.moveSounds(ids, state.activeBoardId, before)),

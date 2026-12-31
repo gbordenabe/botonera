@@ -2,7 +2,7 @@
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
   COLORS, COMMANDS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES,
-  SHADES, VOLUME_MAX,
+  PAD_SIZES, SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { toLink } from '../shared/link.js';
@@ -88,6 +88,11 @@ function asShade(value) {
   return value;
 }
 
+function asPadSize(value) {
+  check(PAD_SIZES.includes(value), 'Tamaño desconocido');
+  return value;
+}
+
 function asDevice(value) {
   if (value === null) return null;
   const { id, label } = asRecord(value);
@@ -122,6 +127,7 @@ const SETTINGS = {
   micMuted: asBoolean,
   noiseSuppression: asBoolean,
   queueSounds: asBoolean,
+  padSize: asPadSize,
   hideExplained: asBoolean,
   startHidden: asBoolean,
 };
@@ -146,6 +152,7 @@ export const defaultSettings = (mac = onMac) => ({
   micMuted: false,
   noiseSuppression: false,
   queueSounds: false,
+  padSize: 'normal',
   // Si ya se avisó que la X no cierra la app.
   hideExplained: false,
   // Cuando la inicia el sistema: que quede al lado del reloj, sin mostrar la ventana.

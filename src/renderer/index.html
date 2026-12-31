@@ -156,6 +156,7 @@
       <nav aria-label="Secciones">
         <h2 id="settings-title">Ajustes</h2>
         <button type="button" data-section="audio">Audio</button>
+        <button type="button" data-section="look">Aspecto</button>
         <button type="button" data-section="shortcuts">Atajos</button>
         <button type="button" data-section="startup">Arranque</button>
         <button type="button" data-section="packs">Importar y exportar</button>
@@ -181,6 +182,16 @@
             <button id="rescan" type="button">Volver a buscar</button>
             <p class="hint">Si acabás de enchufar algo y no aparece.</p>
           </div>
+        </section>
+        <section data-panel="look" id="look-panel" hidden>
+          <h2>Aspecto</h2>
+          <fieldset class="pad-sizes">
+            <legend>Tamaño de los botones</legend>
+            <label data-size="small"><input type="radio" name="pad-size" value="small"><span class="sample">Chicos</span><span class="hint" aria-hidden="true">75 %</span></label>
+            <label data-size="normal"><input type="radio" name="pad-size" value="normal"><span class="sample">Normales</span><span class="hint" aria-hidden="true">100 %</span></label>
+            <label data-size="large"><input type="radio" name="pad-size" value="large"><span class="sample">Grandes</span><span class="hint" aria-hidden="true">125 %</span></label>
+          </fieldset>
+          <p class="hint">Más chicos, entran más sonidos a la vez en la pantalla.</p>
         </section>
         <section data-panel="shortcuts" id="shortcuts-panel" hidden>
           <h2>Atajos</h2>
@@ -256,12 +267,6 @@
           <button class="primary" value="ok">Traer audio</button>
         </div>
       </form>
-    </dialog>
-
-    <dialog id="shortcut-dialog">
-      <h2></h2>
-      <div data-shortcut></div>
-      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 
     <dialog id="sound-dialog">

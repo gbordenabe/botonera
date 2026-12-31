@@ -10,7 +10,7 @@ const wantsToSelect = (event) => (onMac ? event.metaKey : event.ctrlKey);
  * Los sonidos de la pestaña abierta y el modo para elegir varios.
  * `actions` recibe siempre una lista de ids; las que cambian algo devuelven si se hizo.
  */
-export function createPads({ getState, playing, waiting, isBroken, play, playSeries, stopOrQueue, edit, editShortcut, actions }) {
+export function createPads({ getState, playing, waiting, isBroken, play, playSeries, stopOrQueue, edit, actions }) {
   const selected = new Set();
   let selecting = false;
   let working = false;
@@ -42,7 +42,6 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
     return [
       star,
       listen,
-      action(sound, 'shortcut', { text: 'Atajo', label: 'Atajo', onclick: () => editShortcut(sound.id) }),
       action(sound, 'edit', { text: 'Editar', label: 'Editar', onclick: () => edit(sound.id) }),
     ];
   }
@@ -63,7 +62,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
       key.append(element('span', {
         className: busy ? 'pad-shortcut busy' : 'pad-shortcut',
         text: busy ? `${label} (ocupado)` : label,
-        title: busy ? 'Otro programa está usando este atajo. Cambialo en Atajo.' : '',
+        title: busy ? 'Otro programa está usando este atajo. Cambialo en Editar.' : '',
       }));
     }
     key.append(element('span', { className: 'pad-turn', title: 'Turno en la cola', hidden: true }));
@@ -85,6 +84,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
     pad.dataset.color = sound.color;
     pad.style.setProperty('--shade', sound.shade);
     pad.dataset.id = sound.id;
+    pad.classList.toggle('archived', sound.archived);
     return pad;
   }
 
@@ -94,6 +94,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
     const tab = `${state.view} ${state.activeBoardId}`;
     if (tab !== shownTab) stopSelecting();
     shownTab = tab;
+    $('#pads').dataset.size = state.settings.padSize;
     const starts = new Map(state.boards.flatMap((board) => [...startsOfSeries(board.sounds)]));
     $('#pads').replaceChildren(...sounds.map((sound) => renderPad(sound, starts)));
     $('#empty').hidden = sounds.length > 0;
