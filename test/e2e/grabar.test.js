@@ -24,6 +24,11 @@ function pretendComputer() {
       level.gain.value = volume;
     },
     hush: () => { level.gain.value = 0; },
+    /** Deja pasar esos segundos de audio. Sin una salida real no son los de la pared: en un Mac virtual, el triple. */
+    pass: async (length) => {
+      const end = context.currentTime + length;
+      while (context.currentTime < end) await new Promise((resolve) => { setTimeout(resolve, 10); });
+    },
     /** Como si se desenchufara la salida. */
     cut: () => {
       for (const track of window.computer.stream.getTracks()) {
@@ -56,14 +61,13 @@ async function startRecording(page) {
   await page.waitForSelector('#record-line:not([hidden])');
 }
 
-/** Graba `before` ms de silencio y `sounding` ms de un tono, y detiene. */
-async function record(page, { before = 0, sounding = 1500, hertz = 400 } = {}) {
+/** Graba `sounding` segundos de un tono, y detiene. */
+async function record(page, sounding) {
   await startRecording(page);
-  await page.waitForTimeout(before);
-  await computer(page, 'play', hertz);
-  await page.waitForTimeout(sounding);
+  await computer(page, 'play', 400);
+  await computer(page, 'pass', sounding);
   await computer(page, 'hush');
-  await page.waitForTimeout(300);
+  await computer(page, 'pass', 0.3);
   await page.click('#record-line [data-stop]');
   await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
 }
@@ -77,13 +81,13 @@ test('se graba lo que suena, se recorta y queda un botón, con la grabación ent
   assert.match(await page.textContent('#record-line [data-time]'), /^0:0\d$/);
   const level = () => page.locator('#record-line .meter').evaluate((node) => Number(node.style.getPropertyValue('--level')));
   assert.equal(await level(), 0);
-  await page.waitForTimeout(1000);
+  await computer(page, 'pass', 1);
   await computer(page, 'play', 400);
-  await page.waitForTimeout(700);
+  await computer(page, 'pass', 0.7);
   assert.ok(await level() > 0.5, 'el medidor muestra que está entrando algo');
-  await page.waitForTimeout(800);
+  await computer(page, 'pass', 0.8);
   await computer(page, 'hush');
-  await page.waitForTimeout(700);
+  await computer(page, 'pass', 0.7);
   await page.click('#record-line [data-stop]');
   await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
   assert.equal(await page.locator('#record-line').isVisible(), false);
@@ -91,9 +95,9 @@ test('se graba lo que suena, se recorta y queda un botón, con la grabación ent
   const [asked] = await page.evaluate(() => window.computer.asked);
   assert.equal(asked.audio.restrictOwnAudio, true);
 
-  // Se ofrece lo que suena, no el silencio de las puntas. Sin una salida real, el reloj es impreciso.
+  // Se ofrece lo que suena, no el silencio de las puntas, y no falta nada.
   const [start, end] = [await seconds(page, 'start'), await seconds(page, 'end')];
-  assert.ok(start > 0.3 && end - start > 0.7 && end - start < 2.2, `de ${start} a ${end}`);
+  assert.ok(Math.abs(start - 1) < 0.4 && Math.abs(end - start - 1.5) < 0.4, `de ${start} a ${end}`);
   assert.match(await field(page, 'name').inputValue(), /^Grabación \d\d-\d\d-\d{4} \d\d:\d\d$/);
   await field(page, 'name').fill('gol');
   await page.click('#trim-dialog button[value=ok]');
@@ -113,7 +117,7 @@ test('se graba lo que suena, se recorta y queda un botón, con la grabación ent
 
 test('si se cancela el editor la grabación queda, y después se le sacan sonidos o se borra', async (t) => {
   const { page, profile, problems } = await open(t);
-  await record(page, { sounding: 2500 });
+  await record(page, 2.5);
   await page.click('#trim-dialog [data-cancel]');
   await page.click('#recordings');
   const item = page.locator('#recordings-dialog li');
@@ -138,7 +142,7 @@ test('si se cancela el editor la grabación queda, y después se le sacan sonido
   const before = soundsOf(profile)[0].id;
   await page.click('#trim-dialog button[value=ok]');
   for (let i = 0; i < 200 && soundsOf(profile)[0].id === before; i += 1) await page.waitForTimeout(25);
-  assert.ok(Math.abs(soundsOf(profile)[0].duration - 1.8) < 0.02);
+  assert.ok(Math.abs(soundsOf(profile)[0].duration - 1.8) < 0.02, `dura ${soundsOf(profile)[0].duration}`);
 
   await page.click('#recordings');
   assert.match(await item.textContent(), /Mi tablero: corto/);
@@ -155,14 +159,14 @@ test('si se cancela el editor la grabación queda, y después se le sacan sonido
 test('si no sonó nada avisa y no guarda nada, y descartar tampoco deja nada', async (t) => {
   const { page, profile, problems } = await open(t);
   await startRecording(page);
-  await page.waitForTimeout(600);
+  await computer(page, 'pass', 0.6);
   await page.click('#record-line [data-stop]');
   await page.getByText('No se grabó nada').waitFor();
   assert.equal(await page.locator('#trim-dialog[open]').count(), 0);
 
   await startRecording(page);
   await computer(page, 'play', 400);
-  await page.waitForTimeout(500);
+  await computer(page, 'pass', 0.5);
   await page.click('#record-line [data-discard]');
   await page.waitForSelector('#record-line', { state: 'hidden' });
   await page.waitForTimeout(400);
@@ -176,7 +180,7 @@ test('si la grabación se corta sola, queda lo que se llegó a grabar', async (t
   const { page, profile } = await open(t);
   await startRecording(page);
   await computer(page, 'play', 400);
-  await page.waitForTimeout(1200);
+  await computer(page, 'pass', 1.2);
   await computer(page, 'cut');
   await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
   assert.match(await page.textContent('#toasts'), /La grabación se cortó/);
@@ -210,7 +214,7 @@ test('graba con la ventana escondida, y los sonidos siguen andando', async (t) =
   await startRecording(page);
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   await computer(page, 'play', 400);
-  await page.waitForTimeout(1500);
+  await computer(page, 'pass', 1.5);
   await page.evaluate(() => document.querySelector('.pad-key').click());
   await page.waitForFunction(() => document.querySelector('.pad.playing'));
   await page.evaluate(() => document.querySelector('#record-line [data-stop]').click());
@@ -242,7 +246,7 @@ test('la tecla de grabar se elige en Atajos; empieza, termina y trae la ventana'
   await page.waitForSelector('#record-line:not([hidden])', { state: 'attached' });
   assert.equal(await isVisible(), false, 'empezar no molesta');
   await computer(page, 'play', 400);
-  await page.waitForTimeout(1200);
+  await computer(page, 'pass', 1.2);
   await press();
   await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
   assert.equal(await isVisible(), true, 'terminar la trae');
