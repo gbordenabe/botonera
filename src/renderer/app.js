@@ -234,9 +234,12 @@ function preload() {
 }
 
 let cuts = 0;
+// Cuántos están por sonar: también se pueden detener.
+let loading = 0;
 
 function stopAll() {
   cuts += 1;
+  loading = 0;
   queue.clear();
   engine.stopAll();
   drawQueue();
@@ -253,6 +256,8 @@ async function playSound(id, onlyMonitor = false) {
   const sound = findSound(id);
   if (!sound) return;
   const cutsBefore = cuts;
+  loading += 1;
+  drawStop();
   try {
     const buffer = await loadBuffer(id);
     // Mientras cargaba se pudo detener todo o borrar el sonido.
@@ -261,7 +266,14 @@ async function playSound(id, onlyMonitor = false) {
     preload();
   } catch {
     toast(`No encuentro el audio de «${sound.name}». Borralo y volvé a agregarlo.`, 'error');
+  } finally {
+    if (cuts === cutsBefore) loading -= 1;
   }
+}
+
+/** Se enciende solo si hay algo que detener: así se ve de lejos que algo está sonando. */
+function drawStop() {
+  $('#stop-all').disabled = engine.playing().size === 0 && queue.waiting().length === 0 && loading === 0;
 }
 
 const queue = createQueue({
@@ -317,6 +329,7 @@ function drawQueue() {
   const label = length ? `En cola (${length})` : 'En cola';
   if (button.textContent !== label) button.textContent = label;
   button.setAttribute('aria-pressed', state.settings.queueSounds);
+  drawStop();
   queueLine.draw();
   pads.drawVoices();
 }
@@ -714,10 +727,8 @@ function renderBoardActions() {
 function renderStopShortcut() {
   const { stopShortcut } = state.settings;
   const busy = state.busyShortcuts.includes(stopShortcut);
-  const label = stopShortcut ? shortcutLabel(stopShortcut) : 'Sin atajo';
-  $('#stop-shortcut').classList.toggle('busy', busy);
-  $('#stop-shortcut [data-keys]').textContent = busy ? `${label} (ocupado)` : label;
-  $('#stop-shortcut').title = busy ? 'Otro programa está usando este atajo. Cambialo.' : 'Cambiar los atajos';
+  $('#stop-all [data-keys]').textContent = stopShortcut && !busy ? shortcutLabel(stopShortcut) : '';
+  $('#stop-shortcut').hidden = !busy;
 }
 
 function render() {

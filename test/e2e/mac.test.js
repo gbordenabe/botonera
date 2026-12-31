@@ -9,7 +9,7 @@ const pretendMac = () => Object.defineProperty(Navigator.prototype, 'platform', 
 
 test('los atajos se piden y se muestran con los nombres del teclado de Mac', async (t) => {
   const { page, problems } = await launch(t, newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F5' }), { init: pretendMac });
-  assert.match(await page.textContent('#stop-shortcut'), /Control \+ Option \+ Shift \+ F5/);
+  assert.match(await page.textContent('#stop-all'), /Control \+ Option \+ Shift \+ F5/);
   await addFiles(page, [fixture('bocina.wav')]);
   await pad(page, 'bocina').getByText('Atajo').click();
   await page.click('#shortcut-dialog .shortcut-field button:nth-of-type(1)');
@@ -39,7 +39,7 @@ test('un atajo con Cmd se guarda al soltar Cmd, y mientras se elige no actúa el
     });
   });
   const seen = () => app.evaluate(() => globalThis.seen);
-  await page.click('#stop-shortcut');
+  await page.click('#shortcuts');
   await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
   await page.waitForSelector('#shortcuts-dialog .capturing');
   assert.deepEqual((await seen()).menu, [true], 'si no, Cmd + Q cerraría la app');
@@ -59,9 +59,9 @@ test('un atajo con Cmd se guarda al soltar Cmd, y mientras se elige no actúa el
 test('un atajo con Cmd se registra en el sistema', onlyMac, async (t) => {
   const profile = newProfile(t);
   const { app, page } = await launch(t, profile);
-  assert.match(await page.textContent('#stop-shortcut'), /Cmd \+ Shift \+ 0 /);
+  assert.match(await page.textContent('#stop-all'), /Cmd \+ Shift \+ 0/);
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Cmd+Shift+0')), true, 'el de fábrica tiene que andar');
-  await page.click('#stop-shortcut');
+  await page.click('#shortcuts');
   await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
   await page.waitForSelector('#shortcuts-dialog .capturing');
   await page.keyboard.press('Meta+Shift+Digit8');

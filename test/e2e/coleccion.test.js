@@ -143,9 +143,8 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   assert.equal(await registered(app, 'Ctrl+Alt+Shift+F7'), false);
   await dialog.getByRole('button', { name: 'Listo' }).click();
 
-  // También se llega desde la tecla que está debajo de Detener.
-  assert.match(await page.textContent('#stop-shortcut'), /F8/);
-  await page.click('#stop-shortcut');
+  assert.match(await page.textContent('#stop-all'), /F8/);
+  await page.click('#shortcuts');
   assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'Empezar o terminar de grabar']);
   assert.deepEqual(problems, []);
 });
@@ -184,7 +183,7 @@ test('cancelar con la combinación todavía apretada no cambia el atajo', async 
   // Sin Control: en Mac, Control + clic es clic derecho.
   const keys = ['Alt', 'Shift', 'F8'];
   const cancels = [() => page.getByRole('button', { name: /^Cancelar/ }).click(), () => page.keyboard.press('Escape')];
-  await page.click('#stop-shortcut');
+  await page.click('#shortcuts');
   for (const cancel of cancels) {
     await page.click('#shortcuts-dialog .shortcut-field button:nth-of-type(1)');
     await page.waitForSelector('#shortcuts-dialog .capturing');

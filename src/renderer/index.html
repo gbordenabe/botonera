@@ -14,12 +14,11 @@
       </div>
       <p class="status" id="status" role="status">Buscando dispositivos de audio…</p>
       <div class="top-action">
-        <button id="queue" type="button" aria-pressed="false" aria-describedby="queue-hint" title="Prendido, cada sonido que toques espera a que termine el anterior."></button>
-        <p class="hint" id="queue-hint">Suenan de a uno, en orden</p>
+        <button id="queue" type="button" aria-pressed="false" title="Prendido, cada sonido que toques espera a que termine el anterior: suenan de a uno, en orden."></button>
       </div>
       <div class="top-action">
-        <button class="stop" id="stop-all" type="button">Detener audio actual</button>
-        <button class="quiet" id="stop-shortcut" type="button"><span data-keys></span> <span class="link">Cambiar</span></button>
+        <button class="stop" id="stop-all" type="button" disabled>Detener audio actual <span class="keys" data-keys></span></button>
+        <button class="quiet" id="stop-shortcut" type="button" hidden>La tecla la usa otro programa. <span class="link">Cambiar</span></button>
       </div>
     </header>
 
