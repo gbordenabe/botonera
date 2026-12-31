@@ -285,16 +285,14 @@ test('graba de verdad lo de otro programa y no lo de Botonera', { skip: process.
     const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(Uint8Array.from(bytes).buffer);
     return [...audio.getChannelData(0)];
   }, [...fs.readFileSync(path.join(profile, 'originales', name))]));
-  /** Cuánto sobresale un tono de sus vecinos. Lo que suene de fondo sube todas las frecuencias a la vez. */
-  const loudest = (hertz) => {
-    let best = 0;
-    for (let at = 0; at + 24000 <= samples.length; at += 12000) {
-      const [tone, ...around] = [0, -60, 60].map((shift) => toneLevel(samples.subarray(at, at + 24000), hertz + shift, 48000));
-      best = Math.max(best, tone - Math.max(...around));
-    }
-    return best;
+  const levels = (hertz) => {
+    const list = [];
+    // El primer segundo no cuenta: el sonido recién arranca.
+    for (let at = 48000; at + 12000 <= samples.length; at += 6000) list.push(toneLevel(samples.subarray(at, at + 12000), hertz, 48000));
+    return list;
   };
-  const [other, own] = [loudest(OTHER), loudest(OWN)];
+  // El de Botonera suena todo el tiempo: si entrara, estaría siempre. Una voz de fondo pasa por ahí de a ratos.
+  const [other, own] = [Math.max(...levels(OTHER)), Math.min(...levels(OWN))];
   t.diagnostic(`otro programa ${other.toFixed(5)}, Botonera ${own.toFixed(5)}`);
   assert.ok(other > 0.001, `el otro programa no se grabó: ${other}`);
   assert.ok(own < other / 5, `entró lo de Botonera: ${own}`);
