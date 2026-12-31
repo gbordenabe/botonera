@@ -7,7 +7,7 @@ import test, { describe } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { launch, newProfile, savedState, waitForPads } from '../e2e/helpers.js';
+import { launch, newProfile, pickAdd, savedState, waitForPads } from '../e2e/helpers.js';
 
 const PATIENCE = 90_000;
 
@@ -60,7 +60,7 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
       let saved = 0;
       for (const { name, link, start, long, problem } of links) {
         await t.test(name, async (t2) => {
-          await page.click('#add-link');
+          await pickAdd(page, '#add-link');
           await page.fill('#link-dialog [name=link]', link);
           const began = performance.now();
           await page.keyboard.press('Enter');
@@ -97,7 +97,7 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
     const [{ link }] = GROUPS['otras páginas'];
     const times = [];
     for (const count of [1, 2]) {
-      await page.click('#add-link');
+      await pickAdd(page, '#add-link');
       await page.fill('#link-dialog [name=link]', link);
       const began = performance.now();
       await page.keyboard.press('Enter');
@@ -125,7 +125,7 @@ describe('traer sonidos desde links de verdad', { concurrency: true }, () => {
     const [{ link }] = GROUPS.YouTube.filter(({ long }) => long);
     const opened = () => page.waitForFunction(() => document.querySelector('#trim-dialog').open
       || document.querySelector('#link-dialog [data-error]').textContent, null, { timeout: PATIENCE });
-    await page.click('#add-link');
+    await pickAdd(page, '#add-link');
     await page.fill('#link-dialog [name=link]', link);
     await page.keyboard.press('Enter');
     await opened();

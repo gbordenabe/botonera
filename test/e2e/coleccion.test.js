@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addFiles, closeSettings, fixture, launch, newBoard, newProfile, openSettings, pad, savedState, waitForPads, waitQuiet,
+  addFiles, closeSettings, fixture, launch, newBoard, newProfile, openSettings, pad, pickBoard, savedState,
+  waitForPads, waitQuiet,
 } from './helpers.js';
 
 const waitTitle = (page, title) => page.waitForFunction(
@@ -262,7 +263,7 @@ test('Ctrl + clic empieza a elegir, Escape sale, y lo elegido va junto a Favorit
   await button(page, 'Mi tablero').click();
   await waitTitle(page, 'Mi tablero');
   assert.match(await page.innerText('#empty'), /archivado/);
-  await page.click('#delete-board');
+  await pickBoard(page, '#delete-board');
   assert.match(await page.textContent('#confirm-dialog'), /sus 3 sonidos, todos archivados/);
   await page.click('#confirm-dialog [data-cancel]');
 

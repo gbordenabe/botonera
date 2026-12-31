@@ -13,6 +13,7 @@ import {
 import { chooseRanges } from './editor.js';
 import { prepareSounds, splitName } from './importer.js';
 import { createLinks } from './links.js';
+import { setUpMenu } from './menu.js';
 import { createMixer, shortLabel, showPercent, toVolumes } from './mixer.js';
 import { createPacks, isPack } from './packs.js';
 import { createPads } from './pads.js';
@@ -420,12 +421,11 @@ function whenFree(boardId, add) {
   // En fila: si hay varios archivos largos, el editor se abre de a uno.
   importing = importing.then(async () => {
     const button = $('#add-sounds');
-    const label = [...button.childNodes];
-    button.disabled = true;
+    const label = button.textContent;
+    // Se puede seguir usando: lo que se agregue espera su turno, y grabar no espera a nadie.
     button.textContent = 'Cargando…';
     await add();
-    button.disabled = false;
-    button.replaceChildren(...label);
+    button.textContent = label;
   });
 }
 
@@ -729,6 +729,8 @@ function setCurrent(button, isCurrent) {
   else button.removeAttribute('aria-current');
 }
 
+let shownTab = null;
+
 function renderBoards() {
   const onBoard = state.view === 'board';
   $('#board-list').replaceChildren(...state.boards.map((board) => {
@@ -747,9 +749,15 @@ function renderBoards() {
   $('#recordings').hidden = !state.originals.some(({ recorded }) => recorded);
 
   $('#board-name').textContent = onBoard ? activeBoard().name : TAB_NAMES[state.view];
-  for (const id of ['#rename-board', '#delete-board', '#record', '#add-link', '#add-sounds']) $(id).hidden = !onBoard;
+  for (const id of ['#board-more', '#add-sounds']) $(id).hidden = !onBoard;
   renderBoardActions();
+  const tab = onBoard ? state.activeBoardId : state.view;
+  if (tab !== shownTab) showCurrentTab();
+  shownTab = tab;
 }
+
+/** Con muchos tableros, el abierto puede quedar fuera de la vista. */
+const showCurrentTab = () => $('.boards [aria-current]').scrollIntoView({ block: 'nearest' });
 
 /** Lo que se está importando busca los tableros por su nombre: mientras tanto no se tocan. */
 function renderBoardActions() {
@@ -814,7 +822,8 @@ $('#delete-board').addEventListener('click', async () => {
   run(() => api.deleteBoard(board.id));
 });
 
-for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import-packs'), $('#pack-input')]]) {
+for (const menu of document.querySelectorAll('.menu')) setUpMenu(menu);
+for (const [button, input] of [[$('#add-files'), $('#file-input')], [$('#import-packs'), $('#pack-input')]]) {
   button.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     // Cómo va se ve en la pantalla.
@@ -870,4 +879,6 @@ mixer.render();
 renderStatus();
 animate();
 await devices.refresh();
+// Los avisos que aparecieron recién le sacaron lugar a la lista.
+showCurrentTab();
 document.documentElement.dataset.ready = 'true';

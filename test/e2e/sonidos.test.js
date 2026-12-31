@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, savedState, tempDir, useRealMonitor, waitForPads, waitMeter,
-  waitQuiet, writeLongWav,
+  FIXTURES, addFiles, fixture, launch, meter, newProfile, pad, pickBoard, savedState, tempDir, useRealMonitor, waitForPads,
+  waitMeter, waitQuiet, writeLongWav,
 } from './helpers.js';
 
 test('importa los cinco formatos y todo sigue igual después de borrar los originales y reabrir', async (t) => {
@@ -321,7 +321,7 @@ test('renombrar y borrar tableros y sonidos pide confirmación y limpia los audi
   await waitForPads(page, 1);
   assert.equal(audios(), 1);
 
-  await page.click('#rename-board');
+  await pickBoard(page, '#rename-board');
   await page.fill('#name-dialog input', 'Memes');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Memes');
@@ -331,7 +331,7 @@ test('renombrar y borrar tableros y sonidos pide confirmación y limpia los audi
   await waitForPads(page, 0);
   await page.click('#board-list li:first-child button');
   await waitForPads(page, 1);
-  await page.click('#delete-board');
+  await pickBoard(page, '#delete-board');
   await page.click('#confirm-dialog button[value=ok]');
   await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Otro');
   assert.equal(audios(), 0);

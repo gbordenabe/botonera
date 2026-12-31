@@ -135,6 +135,16 @@ export async function inSettings(page, section, action) {
   return result;
 }
 
+/** Elige algo de un menú: el de «Agregar sonidos», o el del tablero. */
+export async function pickAdd(page, item) {
+  await page.click('#add-sounds');
+  await page.click(item);
+}
+export async function pickBoard(page, item) {
+  await page.click('#board-more');
+  await page.click(item);
+}
+
 /** Elige un dispositivo en Ajustes. */
 export const chooseDevice = (page, selector, option) => inSettings(page, 'Audio', () => page.selectOption(selector, option));
 

@@ -1,8 +1,11 @@
 // Lo que se ve de entrada, y cómo se llega a lo demás: Detener, los menús, Ajustes y los botones de cada sonido.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
-  addFiles, closeSettings, fixture, launch, newProfile, openSettings, pad,
+  addFiles, closeSettings, fixture, launch, newProfile, openSettings, pad, savedState,
 } from './helpers.js';
 import { simulate } from './simulation.js';
 
@@ -111,4 +114,73 @@ test('la consola tiene los tres volúmenes, cada uno con su medidor, y silenciar
   }
   await page.click('#mic-mute');
   assert.equal(await page.textContent('#mic-mute'), 'Activar mi voz');
+});
+
+const focused = (page) => page.evaluate(() => document.activeElement.id);
+
+test('todas las formas de agregar sonidos están en un solo botón, y se usa con el teclado', async (t) => {
+  const { page, problems } = await launch(t, newProfile(t));
+  const menu = page.locator('#add-menu');
+  assert.equal(await menu.isVisible(), false);
+  await page.click('#add-sounds');
+  // Sin grabaciones guardadas, no se ofrece sacar nada de una.
+  assert.deepEqual(await menu.locator('button:visible strong').allTextContents(), ['Archivos de la computadora', 'Desde un link', 'Grabar lo que suena']);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({ state: 'hidden' });
+  assert.equal(await focused(page), 'add-sounds');
+
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement.id === 'add-files');
+  for (const [key, id] of [['ArrowDown', 'add-link'], ['ArrowDown', 'record'], ['ArrowDown', 'add-files'], ['ArrowUp', 'record'], ['Home', 'add-files'], ['End', 'record']]) {
+    await page.keyboard.press(key);
+    assert.equal(await focused(page), id, key);
+  }
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#link-dialog[open]');
+  assert.equal(await menu.isVisible(), false);
+  await page.click('#link-dialog [data-cancel]');
+
+  // Con un clic afuera también se cierra.
+  await page.click('#add-sounds');
+  await menu.waitFor();
+  await page.click('#status');
+  await menu.waitFor({ state: 'hidden' });
+  assert.deepEqual(problems, []);
+});
+
+test('renombrar y borrar el tablero están en un menú al lado de su nombre', async (t) => {
+  const { page } = await launch(t, newProfile(t));
+  assert.equal(await page.locator('#rename-board').isVisible(), false);
+  await page.click('#board-more');
+  assert.equal(await page.isDisabled('#delete-board'), true, 'es el único que hay');
+  await page.click('#rename-board');
+  await page.fill('#name-dialog input', 'Goles');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Goles');
+  // En Favoritos no hay tablero para cambiar, ni dónde agregar.
+  await page.click('#favorites-tab');
+  await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Favoritos');
+  assert.deepEqual([await page.locator('#board-more').isVisible(), await page.locator('#add-sounds').isVisible()], [false, false]);
+});
+
+test('con muchos tableros se desplaza la lista, y Ajustes sigue a la vista', async (t) => {
+  const profile = newProfile(t);
+  const state = savedState(profile);
+  state.boards = Array.from({ length: 30 }, (_, i) => ({ id: randomUUID(), name: `Tablero ${i + 1}`, sounds: [] }));
+  state.activeBoardId = state.boards[29].id;
+  fs.writeFileSync(path.join(profile, 'botonera.json'), JSON.stringify(state));
+  const { app, page } = await launch(t, profile);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(820, 600));
+  await page.waitForFunction(() => window.innerWidth < 900);
+  await page.reload();
+  await page.waitForSelector('html[data-ready]');
+  const inView = (selector) => page.locator(selector).evaluate((node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+    return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  });
+  for (const selector of ['#settings']) assert.equal(await inView(selector), true, selector);
+  assert.equal(await inView('.boards [aria-current]'), true, 'el tablero abierto se tiene que ver');
+  await page.locator('#new-board').scrollIntoViewIfNeeded();
+  assert.equal(await inView('#new-board'), true);
 });

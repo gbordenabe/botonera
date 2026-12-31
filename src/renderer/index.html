@@ -26,12 +26,13 @@
 
     <div class="work">
       <nav class="boards" aria-label="Tableros">
-        <button class="tab" id="favorites-tab" type="button"><span>★ Favoritos</span><span data-count></span></button>
-        <ul id="board-list"></ul>
-        <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
-        <button class="quiet" id="new-board" type="button">Nuevo tablero</button>
+        <div class="board-tabs">
+          <button class="tab" id="favorites-tab" type="button"><span>★ Favoritos</span><span data-count></span></button>
+          <ul id="board-list"></ul>
+          <button class="tab" id="archive-tab" type="button" hidden><span>Archivados</span><span data-count></span></button>
+          <button class="quiet" id="new-board" type="button"><span aria-hidden="true">+ </span>Nuevo tablero</button>
+        </div>
         <div class="boards-foot">
-          <button class="quiet" id="recordings" type="button" title="Sacar más sonidos de lo que grabaste, o borrarlo." hidden>Grabaciones</button>
           <button class="quiet" id="settings" type="button">Ajustes</button>
         </div>
       </nav>
@@ -39,13 +40,20 @@
       <main class="board" id="board">
         <div class="board-head" id="board-head">
           <h1 id="board-name"></h1>
-          <button class="quiet" id="rename-board" type="button">Renombrar</button>
-          <button class="quiet" id="delete-board" type="button">Borrar<span class="roomy"> tablero</span></button>
-          <button class="push" id="select" type="button">Seleccionar</button>
-          <button id="record" type="button" title="Grabar lo que suena en la computadora, para hacer un sonido con eso. Sirve cuando un video no se puede bajar.">Grabar</button>
-          <button id="add-link" type="button" title="Traer el audio de un video de YouTube, TikTok, Instagram, X y otras páginas. También podés pegar el link acá."><span class="roomy">Desde un link</span><span class="narrow">Link</span></button>
-          <button class="primary" id="add-sounds" type="button">Agregar<span class="roomy"> sonidos</span></button>
+          <button class="quiet more" id="board-more" type="button" popovertarget="board-menu" aria-haspopup="menu" aria-label="Opciones del tablero" title="Renombrar o borrar el tablero">⋯</button>
+          <button class="quiet push" id="select" type="button" title="Elegir varios sonidos para moverlos, archivarlos, exportarlos o borrarlos juntos.">Seleccionar</button>
+          <button class="primary" id="add-sounds" type="button" popovertarget="add-menu" aria-haspopup="menu">Agregar sonidos</button>
           <input id="file-input" type="file" multiple hidden accept=".mp3,.wav,.ogg,.m4a,.flac">
+        </div>
+        <div class="menu" id="board-menu" popover role="menu" aria-label="Opciones del tablero">
+          <button id="rename-board" type="button" role="menuitem">Renombrar</button>
+          <button id="delete-board" type="button" role="menuitem">Borrar tablero</button>
+        </div>
+        <div class="menu" id="add-menu" popover role="menu" aria-label="Agregar sonidos">
+          <button id="add-files" type="button" role="menuitem"><strong>Archivos de la computadora</strong><span class="hint">mp3, wav, ogg, m4a o flac. También podés arrastrarlos al tablero.</span></button>
+          <button id="add-link" type="button" role="menuitem"><strong>Desde un link</strong><span class="hint">YouTube, TikTok, Instagram, X y otras páginas. También podés pegarlo en el tablero.</span></button>
+          <button id="record" type="button" role="menuitem"><strong>Grabar lo que suena</strong><span class="hint">Para cuando un video no se puede bajar: lo reproducís, y después lo recortás.</span></button>
+          <button id="recordings" type="button" role="menuitem" hidden><strong>De una grabación guardada</strong><span class="hint">Sacar más sonidos de lo que grabaste, o borrarlo.</span></button>
         </div>
         <div class="board-head" id="selection-bar" role="toolbar" aria-label="Sonidos elegidos" hidden>
           <p id="selection-count" role="status"></p>

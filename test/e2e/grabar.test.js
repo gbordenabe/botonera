@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addFiles, closeSettings, hertzAt, launch, newProfile, openSettings, pad, savedState, tempDir, waitForPads,
+  addFiles, closeSettings, fixture, hertzAt, launch, newProfile, openSettings, pad, pickAdd, savedState, tempDir, waitForPads,
 } from './helpers.js';
 import { toneLevel } from './signal.js';
 import { encodeWav } from '../../src/renderer/wav.js';
@@ -59,7 +59,7 @@ async function open(t, init = pretendComputer) {
 }
 
 async function startRecording(page) {
-  await page.click('#record');
+  await pickAdd(page, '#record');
   await page.waitForSelector('#record-line:not([hidden])');
 }
 
@@ -77,7 +77,7 @@ async function record(page, sounding) {
 test('se graba lo que suena, se recorta y queda un botón, con la grabación entera guardada', async (t) => {
   const { page, profile, problems } = await open(t);
   assert.equal(await page.locator('#record-line').isVisible(), false);
-  assert.equal(await page.locator('#recordings').isVisible(), false);
+  assert.equal(await page.evaluate(() => document.querySelector('#recordings').hidden), true);
   await startRecording(page);
   assert.equal(await page.locator('#record').isDisabled(), true);
   assert.match(await page.textContent('#record-line [data-time]'), /^0:0\d$/);
@@ -117,11 +117,28 @@ test('se graba lo que suena, se recorta y queda un botón, con la grabación ent
   assert.deepEqual(problems, []);
 });
 
+test('se puede empezar a grabar mientras todavía se está cargando un archivo', async (t) => {
+  const { page } = await open(t);
+  await page.evaluate(() => {
+    const { decodeAudioData } = BaseAudioContext.prototype;
+    BaseAudioContext.prototype.decodeAudioData = async function slow(bytes) {
+      await new Promise((resolve) => { window.finish = resolve; });
+      return decodeAudioData.call(this, bytes);
+    };
+  });
+  await page.setInputFiles('#file-input', [fixture('bocina.wav')]);
+  await page.waitForFunction(() => document.querySelector('#add-sounds').textContent === 'Cargando…');
+  await startRecording(page);
+  await page.waitForFunction(() => window.finish);
+  await page.evaluate(() => window.finish());
+  await page.waitForSelector('#trim-dialog[open]');
+});
+
 test('si se cancela el editor la grabación queda, y después se le sacan sonidos o se borra', async (t) => {
   const { page, profile, problems } = await open(t);
   await record(page, 2.5);
   await page.click('#trim-dialog [data-cancel]');
-  await page.click('#recordings');
+  await pickAdd(page, '#recordings');
   const item = page.locator('#recordings-dialog li');
   assert.match(await item.textContent(), /Grabación .*0:0\d.*MB.*Todavía sin sonidos/);
   await item.getByText('Sacar un sonido').click();
@@ -146,13 +163,13 @@ test('si se cancela el editor la grabación queda, y después se le sacan sonido
   for (let i = 0; i < 200 && soundsOf(profile)[0].id === before; i += 1) await page.waitForTimeout(25);
   assert.ok(Math.abs(soundsOf(profile)[0].duration - 1.8) < 0.02, `dura ${soundsOf(profile)[0].duration}`);
 
-  await page.click('#recordings');
+  await pickAdd(page, '#recordings');
   assert.match(await item.textContent(), /Mi tablero: corto/);
   await item.getByText('Borrar').click();
   assert.match(await page.textContent('#confirm-dialog p'), /sigue sonando igual.*La grabación no se puede recuperar/);
   await page.click('#confirm-dialog button[value=ok]');
   await page.waitForSelector('#recordings-dialog:not([open])', { state: 'attached' });
-  await page.waitForSelector('#recordings', { state: 'hidden' });
+  await page.waitForFunction(() => document.querySelector('#recordings').hidden);
   assert.deepEqual(originals(profile), []);
   assert.equal(soundsOf(profile)[0].cut, null);
   assert.deepEqual(problems, []);
@@ -203,7 +220,7 @@ test('al llegar al tope se detiene sola, sin perder nada', async (t) => {
 test('si el sistema no deja grabar, lo dice y se puede reintentar', async (t) => {
   const { page } = await open(t);
   await page.evaluate(() => { window.computer.problem = 'NotReadableError'; });
-  await page.click('#record');
+  await pickAdd(page, '#record');
   await page.getByText('No pude grabar').waitFor();
   assert.equal(await page.locator('#record-line').isVisible(), false);
   await page.evaluate(() => { window.computer.problem = null; });

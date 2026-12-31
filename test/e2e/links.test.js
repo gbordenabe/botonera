@@ -5,7 +5,9 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cutFragments } from '../../src/main/fragments.js';
-import { fixture, hertzAt, launch, newBoard, newProfile, savedState, tempDir, waitForPads, writeLongWav } from './helpers.js';
+import {
+  fixture, hertzAt, launch, newBoard, newProfile, pickAdd, savedState, tempDir, waitForPads, writeLongWav,
+} from './helpers.js';
 
 const LINK = 'https://www.youtube.com/watch?v=abc';
 const ORIGINAL = '11111111-1111-4111-8111-111111111111';
@@ -58,7 +60,7 @@ async function openApp(t, { info, audio, errors = [], hang = false } = {}) {
     audioOf: (sound) => fs.readFileSync(path.join(profile, 'audio', sound.file)),
     range: async () => [await page.inputValue('#trim-dialog [name=start]'), await page.inputValue('#trim-dialog [name=end]')],
     async bring(link = LINK) {
-      await page.click('#add-link');
+      await pickAdd(page, '#add-link');
       await page.fill('#link-dialog [name=link]', link);
       await page.keyboard.press('Enter');
     },
@@ -224,7 +226,7 @@ test('muestra el avance, y cancelar lo frena sin guardar nada', async (t) => {
   for (let i = 0; i < 40 && (await asked()).length < 2; i += 1) await page.waitForTimeout(50);
   assert.deepEqual((await asked()).at(-1), ['link:cancel']);
   assert.deepEqual(sounds(), []);
-  await page.click('#add-link');
+  await pickAdd(page, '#add-link');
   assert.equal(await page.inputValue('#link-dialog [name=link]'), '', 'la próxima vez empieza de cero');
   assert.equal(await page.isDisabled('#link-dialog button[value=ok]'), false);
 });
@@ -270,7 +272,7 @@ test('pegado desde Favoritos, va al último tablero', async (t) => {
   await newBoard(page, 'Relatos');
   await page.click('#favorites-tab');
   await page.waitForFunction(() => document.querySelector('#board-name').textContent === 'Favoritos');
-  assert.equal(await page.isVisible('#add-link'), false);
+  assert.equal(await page.isVisible('#add-sounds'), false);
   await page.evaluate((value) => {
     const clipboardData = new DataTransfer();
     clipboardData.setData('text/plain', value);
@@ -364,7 +366,7 @@ async function openWithSaved(t, { file, ext, link, video, duration, cut }) {
     profile,
     downloads: () => fs.existsSync(path.join(profile, 'descargador')),
     async bring(pasted) {
-      await session.page.click('#add-link');
+      await pickAdd(session.page, '#add-link');
       await session.page.fill('#link-dialog [name=link]', pasted);
       await session.page.keyboard.press('Enter');
     },
