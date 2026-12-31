@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  asId, asIds, asName, asOriginalFile, asRecut, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings,
+  asId, asIds, asName, asOriginalFile, asRecording, asRecut, asSettingsPatch, asSoundPatch, asSoundImport, asView, defaultSettings,
   normalizeState,
 } from '../../src/main/validate.js';
 import { isValidAccelerator } from '../../src/shared/accelerator.js';
@@ -182,4 +182,14 @@ test('el original de un archivo: solo formatos conocidos y con algo adentro', ()
   for (const bad of [{ ext: 'exe' }, { ext: '../a' }, { bytes: new Uint8Array() }, { bytes: 'x' }, { title: '' }]) {
     assert.throws(() => asOriginalFile({ ...file, ...bad }), undefined, JSON.stringify(bad));
   }
+});
+
+test('una grabación: solo el formato en que graba la app, y hasta lo que entra en el editor', () => {
+  const webm = Uint8Array.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2]);
+  assert.deepEqual(asRecording({ bytes: webm, duration: 12 }), { bytes: webm, duration: 12 });
+  assert.equal(asRecording({ bytes: webm, duration: 1200.4 }).duration, 1200, 'lo que se pasa al detenerse no cuenta');
+  for (const bad of [
+    null, { bytes: webm }, { duration: 1 }, { bytes: wav, duration: 1 }, { bytes: [...webm], duration: 1 },
+    { bytes: new Uint8Array(), duration: 1 }, { bytes: webm, duration: 0 }, { bytes: webm, duration: Infinity },
+  ]) assert.throws(() => asRecording(bad));
 });

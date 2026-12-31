@@ -74,26 +74,61 @@ export function formatSize(bytes) {
   return bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1).replace('.', ',')} GB`;
 }
 
+const RECORDED = 'grabación';
+
+function sourceOf({ link, recorded }) {
+  if (recorded) return RECORDED;
+  return link ? new URL(link).hostname.replace(/^www\./, '') : 'archivo';
+}
+
+function describeOriginal(original, boards, sizes) {
+  const { id, title } = original;
+  const found = boards
+    .map(({ name, sounds }) => ({ name, sounds: sounds.filter((sound) => sound.cut?.original === id) }))
+    .filter(({ sounds }) => sounds.length);
+  return {
+    id,
+    title,
+    source: sourceOf(original),
+    bytes: sizes[id] ?? 0,
+    count: found.reduce((total, { sounds }) => total + sounds.length, 0),
+    places: found.map(({ name, sounds }) => (
+      `${name}: ${sounds.map((sound) => (sound.archived ? `${sound.name} (archivado)` : sound.name)).join(', ')}`
+    )).join(' · '),
+  };
+}
+
 /**
  * Los audios originales guardados, el más pesado primero: { id, title, source, bytes, count, places }.
  * `places` dice qué sonidos salieron de él, por tablero. `sizes` es cuánto ocupa cada uno: id → bytes.
  */
-export function listOriginals({ boards, originals }, sizes) {
-  return originals.map(({ id, title, link }) => {
-    const found = boards
-      .map(({ name, sounds }) => ({ name, sounds: sounds.filter((sound) => sound.cut?.original === id) }))
-      .filter(({ sounds }) => sounds.length);
-    return {
-      id,
-      title,
-      source: link ? new URL(link).hostname.replace(/^www\./, '') : 'archivo',
-      bytes: sizes[id] ?? 0,
-      count: found.reduce((total, { sounds }) => total + sounds.length, 0),
-      places: found.map(({ name, sounds }) => (
-        `${name}: ${sounds.map((sound) => (sound.archived ? `${sound.name} (archivado)` : sound.name)).join(', ')}`
-      )).join(' · '),
-    };
-  }).sort((a, b) => b.bytes - a.bytes);
+export const listOriginals = ({ boards, originals }, sizes) => originals
+  .map((original) => describeOriginal(original, boards, sizes))
+  .sort((a, b) => b.bytes - a.bytes);
+
+/** Las grabaciones, la última primero: lo mismo que en listOriginals, y cuánto duran. */
+export const listRecordings = ({ boards, originals }, sizes) => originals
+  .filter(({ recorded }) => recorded)
+  .map((original) => ({ ...describeOriginal(original, boards, sizes), duration: original.duration }))
+  .reverse();
+
+/** Qué se pierde al borrar esos originales, de los que da listOriginals. */
+export function describeLoss(list) {
+  const sounds = list.reduce((total, { count: used }) => total + used, 0);
+  const recordings = list.filter(({ source }) => source === RECORDED).length;
+  const parts = [];
+  if (sounds === 1) parts.push('Su sonido sigue sonando igual, pero no lo vas a poder alargar, solo acortar.');
+  if (sounds > 1) parts.push(`Sus ${sounds} sonidos siguen sonando igual, pero no los vas a poder alargar, solo acortar.`);
+  if (list.some(({ source }) => ![RECORDED, 'archivo'].includes(source))) parts.push('Si volvés a pegar el mismo link, se baja de nuevo.');
+  if (recordings === 1) parts.push('La grabación no se puede recuperar.');
+  if (recordings > 1) parts.push('Las grabaciones no se pueden recuperar.');
+  return parts.join(' ');
+}
+
+export function recordingName(date) {
+  const two = (number) => String(number).padStart(2, '0');
+  const day = [two(date.getDate()), two(date.getMonth() + 1), date.getFullYear()].join('-');
+  return `Grabación ${day} ${two(date.getHours())}:${two(date.getMinutes())}`;
 }
 
 export function describeExport({ saved, missing, name, bytes }) {

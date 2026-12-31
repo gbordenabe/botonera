@@ -1,6 +1,8 @@
 // La ventana «Liberar espacio»: los audios originales guardados, y cuáles borrar.
-import { formatSize, listOriginals } from '../shared/library.js';
+import { describeLoss, formatSize, listOriginals } from '../shared/library.js';
 import { $, confirmAction, element, openDialog, toast } from './dialogs.js';
+
+export const NO_SOUNDS = 'Todavía sin sonidos';
 
 const total = (list) => list.reduce((sum, { bytes }) => sum + bytes, 0);
 
@@ -31,7 +33,7 @@ export async function freeSpace({ api, getState, update }) {
       element('strong', { text: title }),
       element('span', { className: 'hint', text: source }),
       element('span', { className: 'original-size', text: formatSize(bytes) }),
-    ), element('p', { className: 'hint', text: places, title: places }));
+    ), element('p', { className: 'hint', text: places || NO_SOUNDS, title: places }));
   }));
   $('[data-total]', dialog).textContent = `Los audios originales ocupan ${formatSize(total(originals))}. Sirven para alargar un sonido y para no volver a bajar el mismo link.`;
   all.onchange = () => {
@@ -40,10 +42,9 @@ export async function freeSpace({ api, getState, update }) {
   };
   button.onclick = async () => {
     const list = chosen();
-    const sounds = list.reduce((sum, { count }) => sum + count, 0);
     const confirmed = await confirmAction({
       title: list.length === 1 ? `¿Borrar el original de «${list[0].title}»?` : `¿Borrar ${list.length} originales?`,
-      detail: `${sounds === 1 ? 'Su sonido sigue sonando igual, pero no lo vas' : `Sus ${sounds} sonidos siguen sonando igual, pero no los vas`} a poder alargar, solo acortar. Si volvés a pegar el mismo link, se baja de nuevo.`,
+      detail: describeLoss(list),
       action: list.length === 1 ? 'Borrar original' : 'Borrar originales',
     });
     if (!confirmed) return;

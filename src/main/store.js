@@ -329,6 +329,20 @@ export function openStore(dir) {
       unused.set(original.id, original);
       return original.id;
     },
+    /** Guarda una grabación, que queda hasta que la borren, y devuelve su id. */
+    async keepRecording({ title, bytes, duration }) {
+      const original = normalizeOriginal({ id: randomUUID(), ext: 'webm', title, duration, convert: true, recorded: true });
+      await originals.save(original, { bytes }).catch((error) => saving(() => { throw error; }));
+      try {
+        commit((draft) => {
+          draft.originals.push(original);
+        });
+      } catch (error) {
+        originals.remove(original);
+        throw error;
+      }
+      return original.id;
+    },
     /** Lo borra, si no lo usa ningún sonido. */
     releaseOriginal(id) {
       if (unused.has(id)) originals.remove(unused.get(id));

@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld('botonera', {
   originalSizes: () => call('originals:sizes'),
   deleteOriginals: (ids) => call('originals:delete', ids),
   releaseOriginal: (id) => call('original:release', id),
+  saveRecording: (recording) => call('recording:save', recording),
   exportPack: (ids) => call('pack:export', ids),
   // La ruta sale del archivo que eligió la persona: la ventana no puede pedir una cualquiera.
   openPack: async (file) => call('pack:open', webUtils.getPathForFile(file)),

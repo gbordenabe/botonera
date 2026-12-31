@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  archivedSounds, describeExport, describeImport, describeSounds, findSound, formatSize, listOriginals, liveSounds,
-  nextColor, soundsInView, soundsToPreload,
+  archivedSounds, describeExport, describeImport, describeLoss, describeSounds, findSound, formatSize, listOriginals,
+  listRecordings, liveSounds, nextColor, recordingName, soundsInView, soundsToPreload,
 } from '../../src/shared/library.js';
 
 const sound = (id, extra = {}) => ({ id, favorite: false, archived: false, ...extra });
@@ -109,6 +109,36 @@ test('cada original dice de dónde vino, cuánto ocupa y qué sonidos salieron d
     { id: 'b', title: 'Partido', source: 'youtube.com', bytes: 2e8, count: 3, places: 'Rex: Rex 1, Rex 2 (archivado) · Otro: gol' },
     { id: 'a', title: 'entrevista', source: 'archivo', bytes: 5, count: 1, places: 'Otro: hola' },
   ]);
+});
+
+test('las grabaciones van aparte, la última primero, tengan sonidos o no', () => {
+  const state = {
+    originals: [
+      { id: 'a', title: 'Primera', link: null, recorded: true, duration: 45 },
+      { id: 'b', title: 'Partido', link: 'https://youtu.be/abc', recorded: false, duration: 60 },
+      { id: 'c', title: 'Segunda', link: null, recorded: true, duration: 192 },
+    ],
+    boards: [{ name: 'Rex', sounds: [{ id: '1', name: 'gol', cut: { original: 'c', start: 0, end: 1 } }] }],
+  };
+  assert.deepEqual(listRecordings(state, { a: 1e6, b: 5, c: 6e6 }), [
+    { id: 'c', title: 'Segunda', source: 'grabación', bytes: 6e6, count: 1, places: 'Rex: gol', duration: 192 },
+    { id: 'a', title: 'Primera', source: 'grabación', bytes: 1e6, count: 0, places: '', duration: 45 },
+  ]);
+  assert.deepEqual(listOriginals(state, {}).map(({ source }) => source), ['grabación', 'youtu.be', 'grabación']);
+});
+
+test('antes de borrar originales se dice justo lo que se pierde', () => {
+  const link = { source: 'youtube.com', count: 1 };
+  const file = { source: 'archivo', count: 2 };
+  const recording = { source: 'grabación', count: 0 };
+  assert.equal(describeLoss([link]), 'Su sonido sigue sonando igual, pero no lo vas a poder alargar, solo acortar. Si volvés a pegar el mismo link, se baja de nuevo.');
+  assert.equal(describeLoss([file]), 'Sus 2 sonidos siguen sonando igual, pero no los vas a poder alargar, solo acortar.');
+  assert.equal(describeLoss([recording]), 'La grabación no se puede recuperar.');
+  assert.equal(describeLoss([{ ...recording, count: 1 }, recording]), 'Su sonido sigue sonando igual, pero no lo vas a poder alargar, solo acortar. Las grabaciones no se pueden recuperar.');
+});
+
+test('una grabación se llama por cuándo se hizo', () => {
+  assert.equal(recordingName(new Date(2026, 11, 31, 9, 5)), 'Grabación 31-12-2026 09:05');
 });
 
 test('los tamaños se leen de un vistazo', () => {

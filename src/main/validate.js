@@ -1,11 +1,12 @@
 // Todo lo que llega por IPC o se lee del disco pasa por acá antes de usarse.
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
-  COLORS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES, VOLUME_MAX,
+  COLORS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES,
+  VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { toLink } from '../shared/link.js';
-import { detectFormat } from '../shared/signature.js';
+import { detectFormat, isWebm } from '../shared/signature.js';
 
 const onMac = process.platform === 'darwin';
 const MAX_SELECTED = 10000;
@@ -166,11 +167,24 @@ function asExt(value) {
   return value;
 }
 
+function asWholeAudio(bytes) {
+  check(bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= MAX_IMPORT_BYTES, 'Tamaño de audio fuera de rango');
+  return bytes;
+}
+
 /** El archivo del que salió un sonido, para guardarlo entero. */
 export function asOriginalFile(value) {
   const { title, ext, bytes } = asRecord(value);
-  check(bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= MAX_IMPORT_BYTES, 'Tamaño de audio fuera de rango');
-  return { title: asName(title), ext: asExt(ext), bytes };
+  return { title: asName(title), ext: asExt(ext), bytes: asWholeAudio(bytes) };
+}
+
+/** Lo que se grabó de la computadora. */
+export function asRecording(value) {
+  const { bytes, duration } = asRecord(value);
+  check(isWebm(asWholeAudio(bytes)), 'Grabación inválida');
+  check(Number.isFinite(duration) && duration > 0, 'Duración fuera de rango');
+  // Al llegar al tope se detiene sola, pero puede pasarse por un instante.
+  return { bytes, duration: Math.min(duration, MAX_IMPORT_SECONDS) };
 }
 
 const AUDIO = {
@@ -236,10 +250,11 @@ function asVideo(value) {
 
 /**
  * Un audio entero del que salieron sonidos. `link` es de dónde se bajó y `video`, cómo se reconoce ese
- * video aunque el link sea otro. `convert` es que adentro puede haber un video.
+ * video aunque el link sea otro. `convert` es que hay que pasarlo a otro formato, porque puede tener un
+ * video. `recorded` es que se grabó con la app.
  */
 export function normalizeOriginal(raw) {
-  const { id, ext, title, link, video, duration, convert } = asRecord(raw);
+  const { id, ext, title, link, video, duration, convert, recorded } = asRecord(raw);
   check(typeof ext === 'string' && /^[a-z0-9]{1,5}$/.test(ext), 'Archivo original inválido');
   return {
     id: asId(id),
@@ -249,6 +264,7 @@ export function normalizeOriginal(raw) {
     video: valueOr(asVideo, video, null),
     duration: valueOr(asMoment, duration, null),
     convert: convert === true,
+    recorded: recorded === true,
   };
 }
 
@@ -279,13 +295,16 @@ export function closeEmptyArchive(state) {
   if (state.view === 'archive' && archivedSounds(state).length === 0) state.view = 'board';
 }
 
-/** Saca los originales que no usa ningún sonido, y las referencias a los que no están. */
+/**
+ * Saca los originales que no usa ningún sonido, y las referencias a los que no están. Las grabaciones
+ * quedan siempre: no se pueden volver a bajar, así que se borran solo a mano.
+ */
 export function matchOriginals(state) {
   const sounds = state.boards.flatMap((board) => board.sounds);
   const known = new Set(state.originals.map(({ id }) => id));
   for (const sound of sounds) if (!known.has(sound.cut?.original)) sound.cut = null;
   const used = new Set(sounds.map((sound) => sound.cut?.original));
-  state.originals = state.originals.filter(({ id }) => used.has(id));
+  state.originals = state.originals.filter(({ id, recorded }) => recorded || used.has(id));
 }
 
 /** Rearma el estado leído del disco. Lanza si no hay ningún tablero utilizable. */

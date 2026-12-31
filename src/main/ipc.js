@@ -2,11 +2,12 @@ import path from 'node:path';
 import { ipcMain, shell } from 'electron';
 import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
+import { recordingName } from '../shared/library.js';
 import { createLinks } from './links.js';
 import { openPack, writePack } from './packs.js';
 import {
-  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asRecut, asSettingsPatch, asShortcut,
-  asSoundImport, asSoundPatch, asView,
+  asBoolean, asId, asIds, asLink, asLinkId, asMoment, asName, asOriginalFile, asRecording, asRecut, asSettingsPatch,
+  asShortcut, asSoundImport, asSoundPatch, asView,
 } from './validate.js';
 
 /**
@@ -93,6 +94,10 @@ export function registerIpc({
   handle('originals:sizes', () => store.originalSizes());
   mutate('originals:delete', (ids) => store.deleteOriginals(asIds(ids)));
   handle('original:release', (id) => store.releaseOriginal(asId(id)));
+  handle('recording:save', async (value) => {
+    const id = await store.keepRecording({ ...asRecording(value), title: recordingName(new Date()) });
+    return { id, state: snapshot() };
+  });
 
   handle('pack:export', async (ids) => {
     const sounds = store.soundsToExport(ids === null ? null : asIds(ids));

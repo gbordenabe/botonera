@@ -34,7 +34,7 @@ test('el original queda guardado con el sonido, y sigue al reabrir', async (t) =
   assert.deepEqual(again.state, store.state);
   assert.deepEqual(again.state.boards[0].sounds[0].cut, { original: id, start: 1, end: 3 });
   assert.deepEqual(again.state.originals, [{
-    id, ext: 'mp3', title: 'Partido', link: 'https://youtu.be/dQw4w9WgXcQ', video: 'youtube:dQw4w9WgXcQ', duration: 5, convert: false,
+    id, ext: 'mp3', title: 'Partido', link: 'https://youtu.be/dQw4w9WgXcQ', video: 'youtube:dQw4w9WgXcQ', duration: 5, convert: false, recorded: false,
   }]);
   const read = await again.readOriginal(id);
   assert.deepEqual({ ...read, bytes: [...read.bytes] }, { bytes: [1, 2, 3, 4, 5], ext: 'mp3', convert: false, offset: 0 });
@@ -83,6 +83,45 @@ test('un sonido con un original que no existe se guarda igual, sin original', (t
   const { store, board, sounds } = setup(t);
   store.addSound(board, { ...wav, cut: cut(GHOST) });
   assert.equal(sounds()[0].cut, null);
+});
+
+const recording = { title: 'Grabación 31-12-2026 22:23', bytes: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), duration: 90 };
+
+test('una grabación queda guardada aunque no se haga ningún sonido, y sigue al reabrir', async (t) => {
+  const { dir, store, board, files } = setup(t);
+  const id = await store.keepRecording(recording);
+  store.releaseUnused();
+  store.releaseOriginal(id);
+  store.renameBoard(board, 'Otro nombre');
+  const again = openStore(dir);
+  assert.deepEqual(files(), [`${id}.webm`]);
+  assert.deepEqual(again.state.originals, [{
+    id, ext: 'webm', title: recording.title, link: null, video: null, duration: 90, convert: true, recorded: true,
+  }]);
+  const read = await again.readOriginal(id);
+  assert.deepEqual({ ...read, bytes: [...read.bytes] }, { bytes: [...recording.bytes], ext: 'webm', convert: true, offset: 0 });
+});
+
+test('una grabación queda hasta que se borra, aunque se borren todos sus sonidos', async (t) => {
+  const { store, board, files, sounds } = setup(t);
+  const id = await store.keepRecording(recording);
+  const [first, second] = [0, 1].map(() => store.addSound(board, { ...wav, cut: cut(id) }));
+  store.deleteSounds([first.id, second.id]);
+  assert.deepEqual(files(), [`${id}.webm`]);
+  store.addSound(board, { ...wav, cut: cut(id) });
+  store.deleteOriginals([id]);
+  assert.deepEqual(files(), []);
+  assert.deepEqual(store.state.originals, []);
+  assert.equal(sounds()[0].cut, null, 'el sonido sigue, sin original');
+});
+
+test('si la grabación no se puede guardar, avisa y no deja nada a medias', async (t) => {
+  const { dir, store, files } = setup(t);
+  // Una carpeta con el nombre del temporal: escribir los datos falla.
+  fs.mkdirSync(path.join(dir, 'botonera.json.tmp'));
+  await assert.rejects(store.keepRecording(recording), /No pude guardar/);
+  assert.deepEqual(files(), []);
+  assert.deepEqual(store.state.originals, []);
 });
 
 test('si no hay lugar para el original, avisa y no deja nada a medias', async (t) => {
@@ -213,7 +252,7 @@ test('si no tenía original, lo es el audio que tenía, y se puede volver atrás
   const [sound] = sounds();
   const [original] = store.state.originals;
   assert.deepEqual(sound.cut, { original: original.id, start: 0.5, end: 1.5 });
-  assert.deepEqual(original, { id: original.id, ext: 'wav', title: 'Gol', link: null, video: null, duration: 2, convert: false });
+  assert.deepEqual(original, { id: original.id, ext: 'wav', title: 'Gol', link: null, video: null, duration: 2, convert: false, recorded: false });
   assert.deepEqual([...(await store.readOriginal(original.id)).bytes], [...wav.bytes]);
   store.replaceAudio(sound.id, { ...replacement, start: 0, end: 2 });
   assert.equal(files().length, 1, 'el original sigue siendo el mismo');
