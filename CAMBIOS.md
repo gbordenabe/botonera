@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.10.0
+
+- **Grabar**: para lo que no se puede traer con un link. Tocá **Grabar**, reproducí la parte que quieras y tocá **Detener y recortar**: se abre el editor y la guardás como sonido. Graba todo lo que suena en la computadora, menos tu voz y los sonidos de Botonera.
+- **Grabaciones**, a la izquierda, las guarda enteras hasta que las borres, para sacarles otro sonido cuando quieras.
+- **Una tecla para grabar** sin salir de lo que estás viendo: elegila en **Atajos**. Con la misma empieza y termina.
+- **Arranque**, a la izquierda: elegí si Botonera se inicia con Windows, y si lo hace minimizada, al lado del reloj. Si la abrís vos, la ventana se ve. Si ya la tenías puesta para arrancar escondida, sigue igual.
+
 ## 1.9.0
 
 - **Recortar o alargar un sonido ya hecho**: en Editar. Se abre el audio original entero con el tramo que tiene ahora, y lo cambiás sin perder nombre, lugar, atajo, color, volumen ni estrella. Los sonidos que ya tenías no guardaron su original: esos se pueden acortar, pero no alargar.

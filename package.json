@@ -1,7 +1,7 @@
 {
   "name": "botonera",
   "productName": "Botonera",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "description": "Mezcla sonidos con tu micrófono para Discord y otros chats de voz",
   "author": "Gabriel Bordenabe",
   "private": true,
@@ -71,7 +71,8 @@
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Botonera mezcla tu voz con los sonidos para mandarlos al chat de voz."
+        "NSMicrophoneUsageDescription": "Botonera mezcla tu voz con los sonidos para mandarlos al chat de voz.",
+        "NSAudioCaptureUsageDescription": "Con Grabar, Botonera guarda lo que suena en la Mac para que hagas sonidos con eso."
       }
     },
     "dmg": {

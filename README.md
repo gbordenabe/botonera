@@ -47,7 +47,7 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
 - **Encendido / Apagado**, arriba a la izquierda, dice si te escuchan, y se cambia con un clic. Pasa a Encendido cuando el audio sale de verdad por el cable: la app lo elige sola y lo comprueba con un tono que no se oye. Si no llega, no manda nada, así tu voz nunca termina en los parlantes.
 - **La X no la cierra**: la esconde al lado del reloj, en la flechita **^**, y tu voz y los atajos siguen andando. Para volver, tocá su ícono.
   - Para cerrarla del todo: clic derecho en el ícono → **Salir**. Ahí sí se corta tu voz, porque la que la manda a Discord es Botonera. Si preferís no tenerla abierta, elegí en Discord tu micrófono de verdad.
-  - **Arrancar con Windows, escondida**, en ese mismo menú, la deja lista al prender la PC.
+- **Arranque**, a la izquierda, la deja lista al prender la PC: **Iniciar Botonera con Windows** y, si querés, **Arrancar minimizada**, al lado del reloj y sin abrir la ventana. Si la abrís vos, la ventana se ve siempre. Lo mismo está en el clic derecho del ícono.
 - **Buscar actualizaciones**, abajo a la izquierda, se fija si hay una versión nueva. También se fija sola al abrirse y una vez por día. No baja ni instala nada hasta que toques **Actualizar**: ahí la baja, comprueba que sea la publicada, se cierra, se instala y se vuelve a abrir. En ese momento se corta tu voz.
 - Al enchufar o desenchufar un dispositivo de audio, vuelve a comprobarlo y tu voz se corta un instante.
 - **Filtrar ruido de fondo** saca teclado, perros y ventiladores de tu voz antes de mezclarla con los sonidos. No saca otras voces. Tu voz sale 0,07 segundos más tarde, y se corta un instante la primera vez que lo prendés.
@@ -56,19 +56,25 @@ Si preferís **Custom**, apagá a mano la supresión de ruido, la cancelación d
   - **Elegir tramos**: lo guardás entero, si no pasa el minuto, o te quedás con un pedazo. Con **Agregar otro tramo** sacás varios de una vez, estén donde estén (uno del minuto 5 y otro del 15), cada uno con su nombre. Un clic en la vista general, la franja de arriba, lleva el tramo a ese momento.
   - **Dividir todo**: lo divide completo, en partes iguales (5 segundos, 10, 15 o los que quieras) o con la duración que le pongas a cada una. Cada parte empieza donde termina la anterior, y las que destildes no se guardan. Comparten color, de más claro a más oscuro.
 - **Desde un link** trae el audio de un video de YouTube, TikTok, Instagram, X y otras páginas, y lo abre en el editor. También podés pegar el link directo sobre el tablero.
-  - El video tiene que ser público. Lo privado, lo que pide edad y lo que está en vivo no se puede.
+  - El video tiene que ser público. Lo privado, lo que pide edad y lo que está en vivo no se puede: para eso está **Grabar**.
   - Si el link trae el momento (en YouTube, Compartir → Empezar en), el tramo arranca ahí. Si el video dura más de 20 minutos, elegís desde qué minuto, y entran 20 por vez.
   - **Guardar y buscar en otro minuto**, en esos videos largos, guarda lo elegido y te deja ir a otro momento sin volver a bajar el video.
   - La primera vez tarda un poco más, porque baja [yt-dlp](https://github.com/yt-dlp/yt-dlp), el programa que hace el trabajo. Después se actualiza solo. Botonera se conecta a internet únicamente para esto y para fijarse si hay una versión nueva.
   - Si dice que la página frenó la descarga, no es por el video: YouTube a veces desconfía de una conexión por un tiempo. Probá más tarde o con otra.
   - Un link que ya bajaste no se baja de nuevo: se abre en el momento, aunque lo copies de otra forma.
   - Usalo con contenido tuyo o que tengas permiso de usar: los términos de YouTube no permiten descargar por fuera de sus botones.
+- **Grabar** guarda lo que suena en la computadora, para lo que no se puede traer con un link. Tocalo, reproducí la parte que quieras y tocá **Detener y recortar**: se abre el editor, sin el silencio del principio.
+  - Entra todo lo que suena, también las voces de una llamada y los avisos de Windows. Si estás en Discord, ensordecete mientras grabás. No entran tu voz ni los sonidos de Botonera.
+  - Podés seguir usando Botonera, o minimizarla. Para no salir de lo que estás viendo, ponele una tecla en **Atajos**: con la misma empieza y termina.
+  - Graba hasta 20 minutos, y ocupa unos 2 MB por minuto.
+  - **Grabaciones**, a la izquierda, las guarda enteras hasta que las borres: de ahí sacás otro sonido cuando quieras. Si borrás una, sus sonidos siguen sonando, pero ya no se pueden alargar.
+  - Usalo con contenido tuyo o que tengas permiso de usar.
 - **Recortar o alargar**, en Editar, cambia el tramo de un sonido ya hecho. Se abre el audio original entero con el tramo actual marcado, y el sonido conserva nombre, lugar, atajo, color, volumen y estrella.
-  - Para eso Botonera guarda el audio original de lo que recortás, y lo borra sola cuando borrás el último sonido que salió de él.
+  - Para eso Botonera guarda el audio original de lo que recortás, y lo borra sola cuando borrás el último sonido que salió de él. Las grabaciones no: esas las borrás vos.
   - Los sonidos hechos antes de la 1.9.0, y los importados de un `.zip`, no lo tienen: se pueden acortar, pero no alargar.
   - **Liberar espacio**, abajo a la izquierda, muestra cuánto ocupa cada original y qué sonidos salieron de él, y borra los que elijas. Esos sonidos siguen sonando igual, pero ya no se pueden alargar, y sus links se bajan de nuevo si los volvés a pegar.
 - **Atajo**, debajo de cada sonido, le pone una tecla. Anda con un juego adelante y con cualquier tablero abierto, así que cada combinación sirve para un solo sonido. Lleva Ctrl o Alt (por ejemplo, Alt + 1), salvo las teclas F y el teclado numérico, que necesita Bloq Num activado.
-- **Atajos**, a la izquierda, los muestra todos juntos para cambiarlos o quitarlos, también el de detener.
+- **Atajos**, a la izquierda, los muestra todos juntos para cambiarlos o quitarlos, también el de detener y el de grabar.
 - La tecla de un atajo no les llega a los juegos ni a otros programas mientras la app esté abierta.
 - Si tocás un sonido que ya está sonando, vuelve a empezar. Los que son distintos se superponen.
 - **Clic derecho** en un sonido: si está sonando, lo para, y sigue el próximo de la cola. Si está sonando otro, lo pone al final de la cola. Si no suena nada, lo reproduce.
@@ -131,6 +137,8 @@ Igual que [en Windows](#2-configurar-discord), pero el **Micrófono** es **Black
 - Si tus teclas F cambian el brillo y el volumen, apretalas junto con **fn**.
 - Para elegir varios sonidos es **Cmd + clic**. Control + clic es lo mismo que el clic derecho.
 - El botón rojo esconde la ventana y tu voz sigue andando: para volver, tocá Botonera en el Dock. Para cerrarla del todo es **Cmd + Q**.
+- **Grabar** necesita macOS 14.2 o superior. La primera vez pregunta si Botonera puede grabar el audio del sistema: aceptá. Si lo rechazaste, habilitala en Privacidad y seguridad → Grabación de pantalla y audio del sistema.
+- En **Arranque**, puede que macOS no acepte iniciarla con la Mac, porque no está firmada. La app te avisa: en ese caso agregala a mano en Configuración del Sistema → General → Ítems de inicio.
 - **Actualizar** baja la versión nueva y la abre, pero falta un paso a mano: arrastrarla a Aplicaciones, elegir **Reemplazar** y volver a abrirla. macOS solo deja que se actualicen solas las apps firmadas con una cuenta paga de Apple.
 - Todo se guarda en `~/Library/Application Support/Botonera`. Para desinstalar la app, mandala a la papelera: esa carpeta queda.
 

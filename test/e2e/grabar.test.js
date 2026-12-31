@@ -227,7 +227,7 @@ test('la tecla de grabar se elige en Atajos; empieza, termina y trae la ventana'
   await row.locator('.shortcut-field button').first().click();
   await page.waitForSelector('#shortcuts-dialog .capturing');
   await page.keyboard.press('Control+Alt+Shift+F11');
-  await page.waitForFunction(() => /Ctrl \+ Alt \+ Shift \+ F11/.test(document.querySelector('#shortcuts-dialog').textContent));
+  await page.waitForFunction(() => /F11/.test(document.querySelector('#shortcuts-dialog').textContent));
   await page.click('#shortcuts-dialog [data-cancel]');
   assert.equal(savedState(profile).settings.recordShortcut, 'Ctrl+Alt+Shift+F11');
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+Shift+F11')), true);

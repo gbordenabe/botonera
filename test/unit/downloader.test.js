@@ -111,7 +111,7 @@ test('un link pedido en el medio no se mezcla con el anterior', async (t) => {
 
 test('rechaza lo que está en vivo, lo que no tiene sonido y los links sin video', async (t) => {
   const inspect = (info) => setup(t, { info }).downloader.inspect(LINK);
-  await assert.rejects(inspect({ ...VIDEO, is_live: true }), /en vivo/);
+  await assert.rejects(inspect({ ...VIDEO, is_live: true }), /en vivo.*Grabar/);
   await assert.rejects(inspect({ ...VIDEO, formats: [{ acodec: 'none' }] }), /no tiene sonido/);
   await assert.rejects(inspect(null), /ningún video/);
   await assert.rejects(inspect({ _type: 'playlist', entries: [] }), /ningún video/);
@@ -182,7 +182,7 @@ test('explica en castellano lo que contesta yt-dlp', () => {
   const cases = [
     ['WARNING: private\nERROR: [youtube] x: Sign in to confirm you’re not a bot. Use --cookies-from-browser', /automática/],
     ['ERROR: unable to download video data: HTTP Error 429: Too Many Requests', /automática/],
-    ['ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate', /edad/],
+    ['ERROR: [youtube] x: Sign in to confirm your age. This video may be inappropriate', /edad.*Grabar/],
     ['ERROR: [youtube] x: Join this channel to get access to members-only content', /no es público/],
     ['ERROR: [Instagram] x: Requested content is not available, rate-limit reached or login required. Use --cookies', /no es público/],
     ['ERROR: [youtube] x: The uploader has not made this video available in your country', /tu país/],

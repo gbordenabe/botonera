@@ -18,7 +18,7 @@ const FORMAT = [
 // En orden: la primera que coincide es la que vale.
 const REASONS = [
   [/not a bot|error 429|too many requests/i, 'La página frenó la descarga porque le pareció automática. No es por el video: probá más tarde o con otra conexión.'],
-  [/your age|age[- ]restricted|inappropriate/i, 'El video tiene restricción de edad, y sin iniciar sesión no se puede traer.'],
+  [/your age|age[- ]restricted|inappropriate/i, 'El video tiene restricción de edad, y no se puede traer. Reproducilo en tu navegador y usá Grabar.'],
   [/private|members[- ]only|join this channel|log ?in|sign in|--cookies|not authorized|followers/i, 'El video no es público: la página pide iniciar sesión para verlo.'],
   [/in your country|geo[- ]?restrict|your location/i, 'El video no está disponible en tu país.'],
   [/will begin|premieres/i, 'Todavía no empezó. Probá cuando esté publicado.'],
@@ -128,7 +128,7 @@ export function createDownloader({ ytdlp, temp }) {
         const isList = Boolean(video?.entries);
         while (video?.entries) [video] = video.entries;
         if (!video) throw new Error('No encontré ningún video en ese link.');
-        if (video.is_live) throw new Error('Está en vivo. Probá cuando termine y quede publicado.');
+        if (video.is_live) throw new Error('Está en vivo. Reproducilo y usá Grabar, o probá cuando termine y quede publicado.');
         if (video.formats?.every(({ acodec }) => acodec === 'none')) throw new Error('Ese video no tiene sonido.');
         await fs.writeFile(path.join(temp, INFO), JSON.stringify(video));
         const known = (value) => (Number.isFinite(value) ? value : null);

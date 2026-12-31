@@ -15,6 +15,7 @@ import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { _electron as electron } from 'playwright-core';
+import { AT_LOGIN } from '../src/main/tray.js';
 import { defaultSettings } from '../src/main/validate.js';
 
 const NAME = 'Botonera Prueba';
@@ -142,7 +143,8 @@ async function test() {
   assert.equal(versionOf(), OLD);
   console.log(`✔ se instala la ${OLD}`);
 
-  const app = await electron.launch({ executablePath: exe });
+  // Escondida, para no ponerse adelante de lo que se esté haciendo.
+  const app = await electron.launch({ executablePath: exe, args: [AT_LOGIN] });
   const page = await app.firstWindow();
   await page.waitForSelector('html[data-ready]');
   await page.locator('.notice', { hasText: `Hay una versión nueva: ${NEW}` }).waitFor();
@@ -168,7 +170,7 @@ async function test() {
   console.log('✔ los datos quedan');
 
   const command = autostartCommand();
-  assert.ok(command?.includes('--oculta'), `arranque con Windows después de actualizar: ${command}`);
+  assert.ok(command?.includes(AT_LOGIN), `arranque con Windows después de actualizar: ${command}`);
   killOurs();
   await until('No se cerró', 15, () => running().count === 0);
   // Tal cual lo corre Windows al iniciar la sesión.
