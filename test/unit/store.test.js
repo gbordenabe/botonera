@@ -149,6 +149,21 @@ test('atajo repetido: choca con cualquier tablero y con el de detener, no con un
   assert.equal(store.shortcutOwner('Ctrl+1', 'stop'), null);
 });
 
+test('la tecla de grabar viene vacía, se guarda, y no la puede usar nadie más', (t) => {
+  const dir = tempDir(t);
+  const store = openStore(dir);
+  assert.equal(store.state.settings.recordShortcut, null);
+  store.setCommandShortcut('record', 'Ctrl+Alt+R');
+  const { id } = store.addSound(store.state.activeBoardId, wav);
+  assert.equal(store.shortcutOwner('Ctrl+Alt+R', id), 'Empezar o terminar de grabar');
+  assert.equal(store.shortcutOwner('Ctrl+Alt+R', 'stop'), 'Empezar o terminar de grabar');
+  assert.equal(store.shortcutOwner('Ctrl+Alt+R', 'record'), null);
+  assert.equal(store.shortcutOwner(store.state.settings.stopShortcut, 'record'), 'Detener audio actual');
+  assert.equal(openStore(dir).state.settings.recordShortcut, 'Ctrl+Alt+R');
+  store.setCommandShortcut('record', null);
+  assert.equal(store.shortcutOwner('Ctrl+Alt+R', id), null);
+});
+
 test('al desarchivar se recupera el atajo, salvo que ya lo use otro', (t) => {
   const store = openStore(tempDir(t));
   const { id } = store.createBoard('A');
@@ -162,7 +177,7 @@ test('al desarchivar se recupera el atajo, salvo que ya lo use otro', (t) => {
   assert.deepEqual([one, two, three].map(shortcutOf), [null, 'Ctrl+2', 'Ctrl+1']);
 
   store.updateSounds([two.id], { archived: true });
-  store.setStopShortcut('Ctrl+2');
+  store.setCommandShortcut('stop', 'Ctrl+2');
   store.updateSounds([two.id], { archived: false });
   assert.equal(shortcutOf(two), null);
 });

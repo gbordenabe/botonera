@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { allSounds, liveSounds, nextColor } from '../shared/library.js';
-import { MAX_IMPORT_SECONDS, STOP_NAME } from '../shared/limits.js';
+import { COMMANDS, MAX_IMPORT_SECONDS } from '../shared/limits.js';
 import { videoIn } from '../shared/link.js';
 import { withRetry } from './files.js';
 import { openOriginals } from './originals.js';
@@ -104,9 +104,11 @@ export function openStore(dir) {
     draft.view = 'board';
   }
 
-  /** Nombre de lo que ya usa ese atajo, o null. `target` es el id del sonido o 'stop'. */
+  /** Nombre de lo que ya usa ese atajo, o null. `target` es el id del sonido o uno de COMMANDS. */
   function shortcutOwner(shortcut, target, from = state) {
-    if (target !== 'stop' && from.settings.stopShortcut === shortcut) return STOP_NAME;
+    for (const [command, { name, setting }] of Object.entries(COMMANDS)) {
+      if (command !== target && shortcut && from.settings[setting] === shortcut) return name;
+    }
     return liveSounds(from).find((sound) => sound.id !== target && sound.shortcut === shortcut)?.name ?? null;
   }
 
@@ -378,9 +380,9 @@ export function openStore(dir) {
         Object.assign(draft.settings, patch);
       });
     },
-    setStopShortcut(shortcut) {
+    setCommandShortcut(command, shortcut) {
       commit((draft) => {
-        draft.settings.stopShortcut = shortcut;
+        draft.settings[COMMANDS[command].setting] = shortcut;
       });
     },
 

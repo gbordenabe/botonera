@@ -26,6 +26,8 @@ export function createRecordings({ api, getState, update, cut }) {
     async onEnd({ blob, duration, reason }) {
       draw();
       if (reason === 'discarded') return;
+      // Con la tecla se termina desde otro programa: lo que sigue es recortar.
+      if (reason === 'asked') bringForward();
       // Se cortó apenas empezó: no es una grabación, es que el sistema no deja.
       if (blob.size === 0 || (reason === 'cut' && duration < 1)) return void toast(CANNOT_RECORD, 'error');
       const id = await save({ bytes: new Uint8Array(await blob.arrayBuffer()), duration });
@@ -34,6 +36,8 @@ export function createRecordings({ api, getState, update, cut }) {
       cut(id);
     },
   });
+
+  const bringForward = () => api.showWindow().catch(() => {});
 
   /** Devuelve su id, o null si no se pudo y no quieren insistir. Lo grabado no se puede volver a bajar. */
   async function save(recording) {
@@ -59,6 +63,7 @@ export function createRecordings({ api, getState, update, cut }) {
       await recorder.start();
     } catch {
       toast(CANNOT_RECORD, 'error');
+      bringForward();
     }
     draw();
   }
@@ -118,5 +123,9 @@ export function createRecordings({ api, getState, update, cut }) {
   $('[data-discard]', line).addEventListener('click', recorder.discard);
   $('#recordings').addEventListener('click', () => openList().catch((error) => toast(error.message, 'error')));
 
-  return { draw };
+  return {
+    draw,
+    /** Lo que hace la tecla. */
+    toggle: () => (recorder.status() ? recorder.stop() : start()),
+  };
 }

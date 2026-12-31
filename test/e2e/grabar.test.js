@@ -218,6 +218,37 @@ test('graba con la ventana escondida, y los sonidos siguen andando', async (t) =
   assert.ok(savedState(profile).originals[0].duration > 1);
 });
 
+test('la tecla de grabar se elige en Atajos; empieza, termina y trae la ventana', async (t) => {
+  const { app, page, profile, problems } = await open(t);
+  await addFiles(page, [writeTone(t, 300, 1)]);
+  await page.click('#shortcuts');
+  const row = page.locator('#shortcuts-dialog li').filter({ hasText: 'Empezar o terminar de grabar' });
+  assert.match(await row.textContent(), /Sin atajo/);
+  await row.locator('.shortcut-field button').first().click();
+  await page.waitForSelector('#shortcuts-dialog .capturing');
+  await page.keyboard.press('Control+Alt+Shift+F11');
+  await page.waitForFunction(() => /Ctrl \+ Alt \+ Shift \+ F11/.test(document.querySelector('#shortcuts-dialog').textContent));
+  await page.click('#shortcuts-dialog [data-cancel]');
+  assert.equal(savedState(profile).settings.recordShortcut, 'Ctrl+Alt+Shift+F11');
+  assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered('Ctrl+Alt+Shift+F11')), true);
+  const { id } = soundsOf(profile)[0];
+  assert.match(await page.evaluate((sound) => window.botonera.setShortcut(sound, 'Ctrl+Alt+Shift+F11').catch((error) => error.message), id), /Empezar o terminar de grabar/);
+
+  // Como si llegara la tecla, con la ventana escondida.
+  const press = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('shortcut:fired', 'record'));
+  const isVisible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+  await press();
+  await page.waitForSelector('#record-line:not([hidden])', { state: 'attached' });
+  assert.equal(await isVisible(), false, 'empezar no molesta');
+  await computer(page, 'play', 400);
+  await page.waitForTimeout(1200);
+  await press();
+  await page.waitForSelector('#trim-dialog[open]', { timeout: 15000 });
+  assert.equal(await isVisible(), true, 'terminar la trae');
+  assert.deepEqual(problems, []);
+});
+
 /** Un WAV con un tono solo. */
 function writeTone(t, hertz, length, volume = 0.5) {
   const file = path.join(tempDir(t), `tono ${hertz}.wav`);
@@ -250,9 +281,13 @@ test('graba de verdad lo de otro programa y no lo de Botonera', { skip: process.
     const audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(Uint8Array.from(bytes).buffer);
     return [...audio.getChannelData(0)];
   }, [...fs.readFileSync(path.join(profile, 'originales', name))]));
+  /** Cuánto sobresale un tono de sus vecinos. Lo que suene de fondo sube todas las frecuencias a la vez. */
   const loudest = (hertz) => {
     let best = 0;
-    for (let at = 0; at + 24000 <= samples.length; at += 12000) best = Math.max(best, toneLevel(samples.subarray(at, at + 24000), hertz, 48000));
+    for (let at = 0; at + 24000 <= samples.length; at += 12000) {
+      const [tone, ...around] = [0, -60, 60].map((shift) => toneLevel(samples.subarray(at, at + 24000), hertz + shift, 48000));
+      best = Math.max(best, tone - Math.max(...around));
+    }
     return best;
   };
   const [other, own] = [loudest(OTHER), loudest(OWN)];

@@ -119,7 +119,7 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
 
   await button(page, 'Atajos').click();
   const dialog = page.locator('#shortcuts-dialog');
-  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'risas']);
+  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'Empezar o terminar de grabar', 'risas']);
   const row = (name) => dialog.locator('li').filter({ hasText: name });
   const capturing = () => dialog.locator('li:has(.capturing) strong').allTextContents();
   await row('Detener').getByRole('button', { name: /^Cambiar/ }).click();
@@ -146,7 +146,7 @@ test('la ventana Atajos junta todos, y desde ahí se cambia también el de deten
   // También se llega desde la tecla que está debajo de Detener.
   assert.match(await page.textContent('#stop-shortcut'), /F8/);
   await page.click('#stop-shortcut');
-  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual']);
+  assert.deepEqual(await dialog.locator('li strong').allTextContents(), ['Detener audio actual', 'Empezar o terminar de grabar']);
   assert.deepEqual(problems, []);
 });
 

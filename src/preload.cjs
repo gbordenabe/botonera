@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('botonera', {
   renameBoard: (id, name) => call('board:rename', id, name),
   activateBoard: (id) => call('board:activate', id),
   deleteBoard: (id) => call('board:delete', id),
+  showWindow: () => call('window:show'),
   showView: (view) => call('view:show', view),
   addSound: (boardId, sound) => call('sound:add', boardId, sound),
   updateSounds: (ids, patch) => call('sounds:update', ids, patch),

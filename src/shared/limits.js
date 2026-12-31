@@ -30,5 +30,9 @@ export const COLORS = ['amarillo', 'naranja', 'rosa', 'violeta', 'azul', 'celest
 // Tono dentro de un color: 0 es el color tal cual. Más oscuro que esto, el nombre no se leería bien.
 export const SHADES = { lightest: -1, darkest: 0.4 };
 
-export const STOP_NAME = 'Detener audio actual';
+/** Lo que se puede hacer con una tecla además de reproducir un sonido, y en qué ajuste se guarda cada una. */
+export const COMMANDS = {
+  stop: { name: 'Detener audio actual', setting: 'stopShortcut' },
+  record: { name: 'Empezar o terminar de grabar', setting: 'recordShortcut' },
+};
 export const VOLUME_MAX = { mic: 2, sounds: 1, monitor: 1, sound: 1.5 };

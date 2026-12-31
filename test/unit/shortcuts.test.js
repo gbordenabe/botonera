@@ -26,6 +26,20 @@ const state = ({ archived = false } = {}) => ({
   settings: { stopShortcut: 'Ctrl+Shift+F9' },
 });
 
+test('la tecla de grabar se registra solo si eligieron una', () => {
+  const system = fakeSystem();
+  const fired = [];
+  const shortcuts = createShortcuts(system, (id) => fired.push(id));
+  const chosen = state();
+  chosen.settings.recordShortcut = 'Ctrl+Alt+R';
+  shortcuts.apply(chosen);
+  system.active.get('Ctrl+Alt+R')();
+  assert.deepEqual(fired, ['record']);
+  chosen.settings.recordShortcut = null;
+  shortcuts.apply(chosen);
+  assert.deepEqual([...system.active.keys()].sort(), ['Ctrl+1', 'Ctrl+Shift+F9', 'F6']);
+});
+
 test('registra los atajos de todos los tableros y el de detener, menos los archivados', () => {
   const system = fakeSystem();
   const fired = [];

@@ -3,6 +3,7 @@ import { ipcMain, shell } from 'electron';
 import { takenReason } from '../shared/accelerator.js';
 import { cableInfo } from '../shared/cable.js';
 import { recordingName } from '../shared/library.js';
+import { COMMANDS } from '../shared/limits.js';
 import { createLinks } from './links.js';
 import { openPack, writePack } from './packs.js';
 import {
@@ -13,10 +14,10 @@ import {
 /**
  * `choosePackFile` le pregunta a la persona dónde guardar un .zip. `ignoreMenu(sí o no)` apaga las
  * teclas del menú de la app, que solo existe en Mac. `sendLinkProgress` le cuenta a la ventana cómo va
- * el link que está trayendo `downloader`.
+ * el link que está trayendo `downloader`. `showWindow` trae la ventana adelante.
  */
 export function registerIpc({
-  origin, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress,
+  origin, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress, showWindow,
 }) {
   const links = createLinks({ store, downloader });
   const snapshot = () => ({
@@ -71,6 +72,7 @@ export function registerIpc({
   mutate('board:activate', (id) => store.activateBoard(asId(id)));
   mutate('board:delete', (id) => store.deleteBoard(asId(id)));
 
+  handle('window:show', () => showWindow());
   mutate('view:show', (view) => store.showView(asView(view)));
 
   mutate('sound:add', (boardId, sound) => store.addSound(asId(boardId), asSoundImport(sound)));
@@ -150,13 +152,14 @@ export function registerIpc({
   handle('shortcut:capture',(active) => capture(asBoolean(active)));
   mutate('shortcut:set', (target, value) => {
     const shortcut = asShortcut(value);
-    const id = target === 'stop' ? target : asId(target);
+    const isCommand = Object.hasOwn(COMMANDS, target);
+    const id = isCommand ? target : asId(target);
     if (shortcut) {
       const owner = store.shortcutOwner(shortcut, id);
       if (owner) throw new Error(`Ese atajo ya lo usa «${owner}».`);
       if (!shortcuts.isFree(shortcut)) throw new Error(takenReason(shortcut, process.platform === 'darwin'));
     }
-    if (id === 'stop') store.setStopShortcut(shortcut);
+    if (isCommand) store.setCommandShortcut(id, shortcut);
     else store.setSoundShortcut(id, shortcut);
   });
 

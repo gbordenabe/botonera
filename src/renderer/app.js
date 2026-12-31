@@ -1,5 +1,5 @@
 import * as library from '../shared/library.js';
-import { COLORS, MAX_PRELOAD_SECONDS, STOP_NAME } from '../shared/limits.js';
+import { COLORS, COMMANDS, MAX_PRELOAD_SECONDS } from '../shared/limits.js';
 import { toLink } from '../shared/link.js';
 import { createQueue } from '../shared/queue.js';
 import { partsAfter } from '../shared/series.js';
@@ -38,8 +38,8 @@ const fail = (error) => toast(error.message, 'error');
 /** Aplica el estado que devuelve el proceso principal y redibuja sin perder el foco. */
 function update(next) {
   // Los ajustes los manda esta ventana: la respuesta puede traer valores de antes del último cambio.
-  const { stopShortcut } = next.settings;
-  state = { ...next, settings: { ...state.settings, stopShortcut } };
+  const { stopShortcut, recordShortcut } = next.settings;
+  state = { ...next, settings: { ...state.settings, stopShortcut, recordShortcut } };
   const focused = document.activeElement?.dataset.key;
   render();
   if (focused) $(`[data-key="${focused}"]`)?.focus({ preventScroll: true });
@@ -555,11 +555,12 @@ async function chooseBoard(ids) {
   return boardId !== '' && sendSounds(ids, boardId);
 }
 
-/** Campo del atajo de un sonido, o el de 'stop'. */
+/** Campo del atajo de un sonido, o de uno de COMMANDS. */
 function shortcutField(target) {
-  const current = () => (target === 'stop' ? state.settings.stopShortcut : findSound(target)?.shortcut);
+  const command = COMMANDS[target];
+  const current = () => (command ? state.settings[command.setting] : findSound(target)?.shortcut);
   return {
-    name: target === 'stop' ? STOP_NAME : findSound(target).name,
+    name: command?.name ?? findSound(target).name,
     current,
     isBusy: () => state.busyShortcuts.includes(current()),
     save: async (shortcut) => update(await api.setShortcut(target, shortcut)),
@@ -574,12 +575,12 @@ async function editShortcut(id) {
   await field.close();
 }
 
-/** Todos los atajos juntos: el de detener y los de los sonidos que tienen uno. */
+/** Todos los atajos juntos: los de COMMANDS y los de los sonidos que tienen uno. */
 async function openShortcuts() {
   const dialog = $('#shortcuts-dialog');
   const withShortcut = library.liveSounds(state).filter((sound) => sound.shortcut).map((sound) => sound.id);
   const mounted = [];
-  $('[data-list]', dialog).replaceChildren(...['stop', ...withShortcut].map((target) => {
+  $('[data-list]', dialog).replaceChildren(...[...Object.keys(COMMANDS), ...withShortcut].map((target) => {
     const field = shortcutField(target);
     const root = element('div');
     mounted.push(mountShortcutField(root, field));
@@ -739,7 +740,8 @@ $('#queue').addEventListener('click', () => {
   drawQueue();
 });
 for (const id of ['#stop-shortcut', '#shortcuts']) $(id).addEventListener('click', openShortcuts);
-api.onShortcut((target) => (target === 'stop' ? stopAll() : trigger(target)));
+const commands = { stop: stopAll, record: recordings.toggle };
+api.onShortcut((target) => (commands[target] ? commands[target]() : trigger(target)));
 
 $('#favorites-tab').addEventListener('click', () => run(() => api.showView('favorites')));
 $('#archive-tab').addEventListener('click', () => run(() => api.showView('archive')));

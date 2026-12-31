@@ -1,8 +1,8 @@
 // Todo lo que llega por IPC o se lee del disco pasa por acá antes de usarse.
 import { isValidAccelerator } from '../shared/accelerator.js';
 import {
-  COLORS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES, SHADES,
-  VOLUME_MAX,
+  COLORS, COMMANDS, EXTENSIONS, MAX_IMPORT_BYTES, MAX_IMPORT_SECONDS, MAX_NAME_LENGTH, MAX_SECONDS, MAX_STORED_BYTES,
+  SHADES, VOLUME_MAX,
 } from '../shared/limits.js';
 import { VIEWS, archivedSounds, liveSounds } from '../shared/library.js';
 import { toLink } from '../shared/link.js';
@@ -149,6 +149,8 @@ export const defaultSettings = (mac = onMac) => ({
   hideExplained: false,
   // En los teclados de Mac, las teclas F necesitan fn.
   stopShortcut: mac ? 'Cmd+Shift+0' : 'Ctrl+Shift+F9',
+  // La elige quien la quiera: de fábrica podría pisar la de otro programa.
+  recordShortcut: null,
 });
 
 function asPatch(value, fields) {
@@ -281,7 +283,11 @@ export function normalizePackSound(raw, fileName) {
 
 /** Cada atajo es de un solo sonido. Hasta la versión 1.1 se podía repetir entre tableros. */
 function dropRepeatedShortcuts(state) {
-  const used = new Set([state.settings.stopShortcut]);
+  const used = new Set();
+  for (const { setting } of Object.values(COMMANDS)) {
+    if (used.has(state.settings[setting])) state.settings[setting] = null;
+    used.add(state.settings[setting]);
+  }
   // El tablero abierto va primero: si hay que elegir, sus atajos son los que se estaban usando.
   const boards = state.boards.toSorted((a, b) => (b.id === state.activeBoardId) - (a.id === state.activeBoardId));
   for (const sound of liveSounds({ boards })) {
@@ -328,7 +334,8 @@ export function normalizeState(raw) {
 
   const settings = defaultSettings();
   const saved = valueOr(asRecord, raw.settings, {});
-  for (const [key, parse] of Object.entries({ ...SETTINGS, stopShortcut: asShortcut })) {
+  const shortcuts = Object.fromEntries(Object.values(COMMANDS).map(({ setting }) => [setting, asShortcut]));
+  for (const [key, parse] of Object.entries({ ...SETTINGS, ...shortcuts })) {
     if (Object.hasOwn(saved, key)) settings[key] = valueOr(parse, saved[key], settings[key]);
   }
   const active = boards.find((board) => board.id === raw.activeBoardId) ?? boards[0];

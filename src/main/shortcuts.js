@@ -1,8 +1,9 @@
 import { liveSounds } from '../shared/library.js';
+import { COMMANDS } from '../shared/limits.js';
 
 /**
- * Mantiene registrados en el sistema los atajos de todos los sonidos y el de detenerlos.
- * `system` es globalShortcut de Electron. `onTrigger` recibe el id del sonido o 'stop'.
+ * Mantiene registrados en el sistema los atajos de todos los sonidos y los de COMMANDS.
+ * `system` es globalShortcut de Electron. `onTrigger` recibe el id del sonido, 'stop' o 'record'.
  */
 export function createShortcuts(system, onTrigger) {
   let wanted = new Map();
@@ -25,9 +26,10 @@ export function createShortcuts(system, onTrigger) {
 
   return {
     apply(state) {
-      const { stopShortcut } = state.settings;
       wanted = new Map(liveSounds(state).filter((sound) => sound.shortcut).map((sound) => [sound.shortcut, sound.id]));
-      if (stopShortcut) wanted.set(stopShortcut, 'stop');
+      for (const [command, { setting }] of Object.entries(COMMANDS)) {
+        if (state.settings[setting]) wanted.set(state.settings[setting], command);
+      }
       sync();
     },
     suspend() {

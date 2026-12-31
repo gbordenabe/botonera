@@ -230,7 +230,7 @@ async function start() {
     source: await updateSource(),
     onChange: (status) => window?.webContents.send('update:status', status),
   });
-  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress });
+  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress, showWindow });
   createWindow(createTray(store));
   if (process.argv.includes(NO_UPDATE_CHECK)) return;
   // Escondida puede quedar abierta por días. Si no hay internet, no molesta: se vuelve a fijar mañana.

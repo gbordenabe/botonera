@@ -193,3 +193,15 @@ test('una grabación: solo el formato en que graba la app, y hasta lo que entra 
     { bytes: new Uint8Array(), duration: 1 }, { bytes: webm, duration: 0 }, { bytes: webm, duration: Infinity },
   ]) assert.throws(() => asRecording(bad));
 });
+
+test('estado en disco: si la tecla de grabar se repite, queda para lo que ya estaba', () => {
+  const read = (settings, shortcut) => normalizeState({
+    boards: [{ id: ID, name: 'x', sounds: [{ id: ID.replace('3', '4'), file: `${ID.replace('3', '4')}.wav`, duration: 1, shortcut }] }],
+    settings,
+  });
+  assert.equal(read({ stopShortcut: 'F9', recordShortcut: 'F9' }).settings.recordShortcut, null);
+  const state = read({ stopShortcut: 'F9', recordShortcut: 'F8' }, 'F8');
+  assert.equal(state.settings.recordShortcut, 'F8');
+  assert.equal(state.boards[0].sounds[0].shortcut, null);
+  assert.equal(read({ recordShortcut: 'cualquiera' }).settings.recordShortcut, null);
+});
