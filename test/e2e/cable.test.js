@@ -55,11 +55,11 @@ for (const noiseSuppression of [false, true]) test(`con el filtro de ruido ${noi
 
   const [soundCable] = await capture(() => pad(page, 'bocina').locator('.pad-key').click());
   results.sonido = tone(soundCable);
-  await page.click('#stop-all');
+  await page.waitForSelector('#stop-all:disabled');
 
   const [privateCable] = await capture(() => pad(page, 'bocina').getByText('Solo yo').click());
   results.soloYo = tone(privateCable);
-  await page.click('#stop-all');
+  await page.waitForSelector('#stop-all:disabled');
 
   await page.click('#mic-mute');
   const [mutedCable, mutedMic] = await capture(() => {});
