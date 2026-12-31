@@ -7,7 +7,8 @@ import { createWave } from './wave.js';
 /**
  * Abre el editor de un audio largo y devuelve { ranges, again }. `ranges` son los tramos a guardar, cada
  * uno { name, start, end }, y queda vacía si se cancela. `at` es desde dónde ofrecer el tramo, si ya se
- * sabe, y `offered`, el tramo justo, { start, end }. Con `hasMore`, el audio es una parte de algo más largo, y `again` dice si después se quiere otra.
+ * sabe, y `offered`, el tramo justo, { start, end }. Con `hasMore`, el audio es una parte de algo más
+ * largo, y `again` dice si después se quiere otra.
  *
  * `current` es para volver a recortar un sonido: el tramo que tiene, { start, end }. Se cambia ese y nada
  * más, y `hint` dice qué se puede hacer.
