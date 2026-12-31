@@ -33,6 +33,7 @@
           <button class="quiet" id="new-board" type="button"><span aria-hidden="true">+ </span>Nuevo tablero</button>
         </div>
         <div class="boards-foot">
+          <button class="quiet" id="how-to" type="button">Cómo se usa</button>
           <button class="quiet" id="settings" type="button">Ajustes</button>
         </div>
       </nav>
@@ -72,6 +73,7 @@
             <p>Arrastrá audios hasta acá o usá «Agregar sonidos». Sirven mp3, wav, ogg, m4a y flac.</p>
             <p>También podés pegar el link de un video de YouTube, TikTok, Instagram, X y otras páginas.</p>
             <p>Cada sonido dura hasta 1 minuto. Si el archivo pasa los 10 segundos, podés guardar un tramo o dividirlo en partes.</p>
+            <p>¿Primera vez? <button class="text-link" type="button" data-guide>Mirá cómo se usa</button></p>
           </div>
           <div data-empty="archived">
             <p><strong>Todo lo de este tablero está archivado.</strong></p>
@@ -150,6 +152,19 @@
       <p>Todavía no tenés otro tablero. Crealo con «Nuevo tablero», a la izquierda.</p>
       <ul class="choices" data-list></ul>
       <div class="dialog-actions"><button type="button" data-cancel>Cancelar</button></div>
+    </dialog>
+
+    <dialog id="guide-dialog" class="wide" aria-labelledby="guide-title">
+      <h2 id="guide-title">Cómo se usa</h2>
+      <div class="guide-body">
+        <div class="practice">
+          <div class="practice-pads" id="practice" data-size="normal"></div>
+          <button class="stop" type="button">Detener</button>
+          <p data-message role="status"></p>
+        </div>
+        <dl class="topics"></dl>
+      </div>
+      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 
     <dialog id="settings-dialog" aria-labelledby="settings-title">

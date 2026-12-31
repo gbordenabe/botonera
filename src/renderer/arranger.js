@@ -19,13 +19,13 @@ export function createArranger({ getState, chosen, reorder, send }) {
     if (target.closest('.pad-key')?.dataset.key === dragged.key.dataset.key) return { own: true };
     // Favoritos junta sonidos de todos los tableros: no tiene un orden propio.
     if (view !== 'board' || !target.closest('#board')) return null;
-    const pads = [...document.querySelectorAll('.pad')];
+    const pads = [...$('#pads').children];
     const { index, beside, side } = dropSpot(pads.map((pad) => pad.getBoundingClientRect()), clientX, clientY);
     return { beside: pads[beside], side, before: soundAfterDrop(soundsInView(getState()), dragged.ids, index) };
   }
 
   function draw(spot) {
-    for (const pad of document.querySelectorAll('.pad')) {
+    for (const pad of $('#pads').children) {
       pad.classList.toggle('dragging', Boolean(dragged?.ids.includes(pad.dataset.id)));
       if (pad === spot?.beside) pad.dataset.drop = spot.side;
       else delete pad.dataset.drop;

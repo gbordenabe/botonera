@@ -109,7 +109,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
   function drawVoices() {
     const voices = playing();
     const turns = Map.groupBy(waiting().entries(), ([, { id }]) => id);
-    for (const pad of document.querySelectorAll('.pad')) {
+    for (const pad of $('#pads').children) {
       const voice = voices.get(pad.dataset.id);
       pad.classList.toggle('playing', Boolean(voice));
       pad.classList.toggle('private', Boolean(voice?.onlyMonitor));
@@ -133,7 +133,7 @@ export function createPads({ getState, playing, waiting, isBroken, play, playSer
     $('#board-head').hidden = selecting;
     $('#selection-bar').hidden = !selecting;
     $('#pads').classList.toggle('selecting', selecting);
-    for (const pad of document.querySelectorAll('.pad')) {
+    for (const pad of $('#pads').children) {
       const isChosen = selected.has(pad.dataset.id);
       const key = $('.pad-key', pad);
       pad.classList.toggle('selected', isChosen);

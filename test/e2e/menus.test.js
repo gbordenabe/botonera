@@ -180,7 +180,7 @@ test('con muchos tableros se desplaza la lista, y Ajustes sigue a la vista', asy
     const { left, top, width, height } = node.getBoundingClientRect();
     return node.contains(document.elementFromPoint(left + width / 2, top + height / 2));
   });
-  for (const selector of ['#settings']) assert.equal(await inView(selector), true, selector);
+  for (const selector of ['#how-to', '#settings']) assert.equal(await inView(selector), true, selector);
   assert.equal(await inView('.boards [aria-current]'), true, 'el tablero abierto se tiene que ver');
   await page.locator('#new-board').scrollIntoViewIfNeeded();
   assert.equal(await inView('#new-board'), true);

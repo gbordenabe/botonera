@@ -70,6 +70,8 @@ input[type=text] { user-select: text; }
 input[type=range] { flex: 1; min-width: 0; accent-color: var(--texto); }
 input[type=checkbox] { width: 1.05rem; height: 1.05rem; accent-color: var(--texto); }
 
+.text-link { padding: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Cabecera */
 .top { display: flex; align-items: center; gap: 1rem; padding: 0.85rem 1.25rem; }
 .sign { display: flex; gap: 3px; padding: 4px; border-radius: 7px; background: var(--ranura); }
@@ -369,6 +371,20 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.25rem; }
 .dialog-actions .push { margin-right: auto; }
 
+/* Cómo se usa */
+.guide-body { display: grid; gap: 1.25rem; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+#guide-dialog[open] { max-height: 92vh; grid-template-rows: auto minmax(0, 1fr) auto; }
+.practice { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem 1.25rem; padding: 0.9rem 1rem; border-radius: 7px; background: var(--chasis); }
+.practice-pads { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; }
+.practice .pad { padding: 0; background: none; }
+.practice .pad-key { height: 76px; }
+.practice .stop { min-width: 7.5rem; }
+/* Siempre ocupa lo mismo, para que al cambiar no mueva lo de abajo. */
+.practice p { grid-column: 1 / -1; min-height: 1.4em; font-size: 1.0625rem; }
+.topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem 1.75rem; }
+.topics dt { font-weight: 700; }
+.topics dd { margin: 0; color: var(--apagado); }
+
 /* Ajustes: las secciones a la izquierda y lo de la elegida a la derecha, siempre del mismo tamaño. */
 #settings-dialog { width: min(780px, 94vw); height: min(600px, 90vh); padding: 0; overflow: hidden; }
 #settings-dialog[open] { grid-template: minmax(0, 1fr) auto / 200px minmax(0, 1fr); gap: 0; }
@@ -563,6 +579,7 @@ progress:indeterminate::-webkit-progress-value { background: none; }
 @media (max-height: 700px) {
   :root { --key-height: 86px; }
   .board-tabs { gap: 0.25rem; padding-block: 0.6rem; }
+  .empty { padding: 0; }
   .boards-foot { padding-block: 0.35rem; }
   .boards button { padding-block: 0.25rem; }
   .top { padding-block: 0.5rem; }

@@ -11,6 +11,7 @@ import {
   $, askName, confirmAction, element, mountShortcutField, onMac, openDialog, shortcutLabel, toast,
 } from './dialogs.js';
 import { chooseRanges } from './editor.js';
+import { createGuide } from './guide.js';
 import { prepareSounds, splitName } from './importer.js';
 import { createLinks } from './links.js';
 import { setUpMenu } from './menu.js';
@@ -795,6 +796,8 @@ $('#queue').addEventListener('click', () => {
 });
 $('#stop-shortcut').addEventListener('click', () => settingsWindow.open('shortcuts'));
 $('#settings').addEventListener('click', () => settingsWindow.open());
+const openGuide = createGuide({ cableOutput: cableInfo.output });
+for (const button of [$('#how-to'), $('[data-guide]')]) button.addEventListener('click', openGuide);
 const commands = { stop: stopAll, record: recordings.toggle };
 api.onShortcut((target) => (commands[target] ? commands[target]() : trigger(target)));
 
