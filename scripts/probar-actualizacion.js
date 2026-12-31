@@ -148,14 +148,11 @@ async function test() {
   await page.locator('.notice', { hasText: `Hay una versión nueva: ${NEW}` }).waitFor();
   console.log('✔ al abrirse avisa sola que hay una versión nueva');
 
-  const isOn = await app.evaluate(({ app: self }) => {
-    const load = process.getBuiltinModule('node:module').createRequire(`${self.getAppPath()}/package.json`);
-    const autostart = load('./src/main/tray.js').createAutostart(self, process.execPath);
-    const before = autostart.isOn();
-    autostart.set(true);
-    return [before, autostart.isOn()];
-  });
-  assert.deepEqual(isOn, [false, true]);
+  assert.equal(autostartCommand(), null);
+  await page.click('#startup');
+  await page.click('#startup-dialog [name=system]');
+  await until('No quedó anotada para iniciarse con Windows', 10, autostartCommand);
+  await page.click('#startup-dialog [data-cancel]');
 
   const closed = new Promise((resolve) => { app.process().once('exit', resolve); });
   await page.locator('.notice').getByText('Actualizar', { exact: true }).click();

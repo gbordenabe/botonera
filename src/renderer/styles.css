@@ -347,6 +347,11 @@ dialog label:not(.fader, .inline), .field { display: grid; gap: 0.3rem; }
 /* Debajo del título, a la altura de su texto. Con muchas partes, el resto se ve al dejar el mouse. */
 .originals p { margin-left: 1.45rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
+/* A la altura del texto de la casilla de la que depende. */
+.nested { display: grid; gap: 0.3rem; margin-left: 1.45rem; }
+.nested .hint { margin-left: 1.45rem; }
+.nested:has(:disabled) label { opacity: 0.45; }
+
 #recordings-dialog { width: min(600px, 92vw); }
 .recordings { display: grid; gap: 1rem; max-height: 52vh; padding: 0 0.5rem 0 0; overflow-y: auto; list-style: none; }
 .recordings li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0.2rem 0.6rem; }

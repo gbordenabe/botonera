@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { _electron as electron } from 'playwright-core';
-import { HIDDEN } from '../../src/main/tray.js';
+import { AT_LOGIN } from '../../src/main/tray.js';
 import { defaultSettings } from '../../src/main/validate.js';
 import { encodeWav } from '../../src/renderer/wav.js';
 
@@ -76,11 +76,11 @@ export async function launch(t, profile, {
   args = [], executablePath = process.env.BOTONERA_EXE, init, patience = 30000, inView = process.platform !== 'win32',
 } = {}) {
   // La que pide arrancar escondida se queda así.
-  const aside = !inView && !args.includes(HIDDEN);
+  const aside = !inView && !args.includes(AT_LOGIN);
   const app = await electron.launch({
     executablePath,
     args: [
-      ...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, '--sin-buscar-actualizaciones', ...args, ...(aside ? [HIDDEN] : []),
+      ...(executablePath ? [] : [ROOT]), `--user-data-dir=${profile}`, '--sin-buscar-actualizaciones', ...args, ...(aside ? [AT_LOGIN] : []),
     ],
     cwd: ROOT,
   });

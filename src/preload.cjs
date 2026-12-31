@@ -49,6 +49,8 @@ contextBridge.exposeInMainWorld('botonera', {
   onUpdate: (listener) => {
     ipcRenderer.on('update:status', (_event, status) => listener(status));
   },
+  getStartup: () => call('startup:get'),
+  startWithSystem: (on) => call('startup:set', on),
   openCableDownload: () => call('cable:download'),
   onShortcut: (listener) => {
     ipcRenderer.on('shortcut:fired', (_event, target) => listener(target));

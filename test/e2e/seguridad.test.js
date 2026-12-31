@@ -97,6 +97,8 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
     const attempts = [
       () => api.updateSettings({ micVolume: 99 }),
       () => api.updateSettings({ stopShortcut: 'F6' }),
+      () => api.updateSettings({ recordShortcut: 'F6' }),
+      () => api.updateSettings({ startHidden: 'si' }),
       () => api.updateSettings('x'),
       () => api.updateSounds([sound], { file: '../../x.wav' }),
       () => api.updateSounds(['../x'], { name: 'x' }),
@@ -109,6 +111,9 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
       () => api.readSound('../botonera.json'),
       () => api.setShortcut(sound, 'A'),
       () => api.setShortcut('otro', 'F6'),
+      () => api.setShortcut('record', 'A'),
+      () => api.setShortcut('constructor', 'F6'),
+      () => api.startWithSystem('si'),
       () => api.createBoard(''),
       () => api.deleteBoard(board),
       () => api.addSound(board, { name: 'x', ext: 'exe', duration: 1, bytes: new Uint8Array(9) }),
@@ -130,6 +135,10 @@ test('el proceso principal rechaza datos inválidos y no cambia nada', async (t)
       () => api.releaseOriginal('../botonera.json'),
       () => api.deleteOriginals(['../botonera.json']),
       () => api.deleteOriginals([]),
+      () => api.saveRecording(null),
+      () => api.saveRecording({ duration: 1, bytes: 'x' }),
+      () => api.saveRecording({ duration: 1, bytes: new Uint8Array(9) }),
+      () => api.saveRecording({ duration: -1, bytes: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]) }),
     ];
     const results = [];
     for (const attempt of attempts) results.push(await attempt().then(() => 'aceptado', (error) => error.message));

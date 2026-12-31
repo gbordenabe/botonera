@@ -19,6 +19,7 @@ import { createPads } from './pads.js';
 import { createQueueLine } from './queue-line.js';
 import { createRecordings } from './recordings.js';
 import { freeSpace } from './space.js';
+import { openStartup } from './startup.js';
 import { createUpdates } from './updates.js';
 
 const api = window.botonera;
@@ -777,6 +778,8 @@ for (const [button, input] of [[$('#add-sounds'), $('#file-input')], [$('#import
 }
 $('#export-all').addEventListener('click', () => packs.exportPack(null));
 $('#free-space').addEventListener('click', () => freeSpace({ api, getState: () => state, update }).catch(fail));
+
+$('#startup').addEventListener('click', () => openStartup({ api }).catch(fail));
 
 const modalOpen = () => Boolean($('dialog[open]'));
 $('#add-link').addEventListener('click', () => addLink());

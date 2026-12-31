@@ -15,9 +15,10 @@ import {
  * `choosePackFile` le pregunta a la persona dónde guardar un .zip. `ignoreMenu(sí o no)` apaga las
  * teclas del menú de la app, que solo existe en Mac. `sendLinkProgress` le cuenta a la ventana cómo va
  * el link que está trayendo `downloader`. `showWindow` trae la ventana adelante.
+ * `autostart` es iniciarla con el sistema (ver tray.js), o null si no está instalada.
  */
 export function registerIpc({
-  origin, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress, showWindow,
+  origin, store, shortcuts, downloader, updates, autostart, choosePackFile, ignoreMenu, sendLinkProgress, showWindow,
 }) {
   const links = createLinks({ store, downloader });
   const snapshot = () => ({
@@ -168,6 +169,20 @@ export function registerIpc({
   handle('update:install', () => updates.install());
   handle('update:notes', () => {
     shell.openExternal('https://github.com/gbordenabe/botonera/releases');
+  });
+
+  const startup = () => ({
+    available: autostart !== null, withSystem: autostart?.isOn() ?? false, hidden: store.state.settings.startHidden,
+  });
+  handle('startup:get', startup);
+  handle('startup:set', (value) => {
+    if (!autostart) throw new Error('Solo anda con Botonera instalada.');
+    if (!autostart.set(asBoolean(value))) {
+      throw new Error(process.platform === 'darwin'
+        ? 'macOS no aceptó el cambio. Hacelo a mano en Configuración del Sistema → General → Ítems de inicio.'
+        : 'Windows no aceptó el cambio. Fijate en Configuración → Aplicaciones → Inicio.');
+    }
+    return startup();
   });
 
   handle('cable:download', () => {

@@ -38,6 +38,7 @@
           <input id="pack-input" type="file" multiple hidden accept=".zip">
           <button class="quiet" id="recordings" type="button" title="Sacar más sonidos de lo que grabaste, o borrarlo." hidden>Grabaciones</button>
           <button class="quiet" id="free-space" type="button" title="Ver cuánto ocupan los audios originales guardados, y borrar los que no hagan falta." hidden>Liberar espacio</button>
+          <button class="quiet" id="startup" type="button" title="Elegir si Botonera se inicia al prender la computadora, y si lo hace minimizada.">Arranque</button>
           <button class="quiet" id="check-updates" type="button" title="Fijarse si hay una versión nueva de Botonera. También se fija sola al abrirse."><span class="roomy">Buscar actualizaciones</span><span class="narrow">Actualizaciones</span></button>
           <p class="hint" id="version"></p>
         </div>
@@ -174,6 +175,17 @@
         <button type="button" data-cancel>Cancelar</button>
         <button class="danger" type="button"></button>
       </div>
+    </dialog>
+
+    <dialog id="startup-dialog">
+      <h2>Arranque</h2>
+      <label class="inline"><input name="system" type="checkbox"><span data-system></span></label>
+      <div class="nested">
+        <label class="inline"><input name="hidden" type="checkbox">Arrancar minimizada</label>
+        <p class="hint" data-hidden></p>
+      </div>
+      <p class="problem" data-problem role="alert"></p>
+      <div class="dialog-actions"><button class="primary" type="button" data-cancel>Listo</button></div>
     </dialog>
 
     <dialog id="recordings-dialog">

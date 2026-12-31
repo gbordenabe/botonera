@@ -10,7 +10,7 @@ import { packFileName } from './packs.js';
 import { createRepeatFilter } from './repeat-filter.js';
 import { createShortcuts } from './shortcuts.js';
 import { openStore } from './store.js';
-import { createAutostart, HIDDEN, trayMenu } from './tray.js';
+import { createAutostart, startsHidden, trayMenu } from './tray.js';
 import { createUpdates, macSource, windowsSource } from './updates.js';
 import { createYtdlp } from './ytdlp.js';
 
@@ -113,14 +113,18 @@ function hideWindow() {
  * El ícono de al lado del reloj, para volver a la ventana escondida o salir. En Mac no hace falta:
  * eso ya lo da el Dock. Devuelve la función que cuenta, una sola vez, que la app sigue abierta.
  */
-function createTray(store) {
+function createTray(store, autostart) {
   if (onMac) return () => {};
   const tray = new Tray(path.join(import.meta.dirname, 'bandeja.png'));
   const actions = {
     open: showWindow,
     stop: () => window?.webContents.send('shortcut:fired', 'stop'),
     quit: () => app.quit(),
-    autostart: app.isPackaged ? createAutostart(app, process.execPath) : null,
+    startup: autostart && {
+      ...autostart,
+      isHidden: () => store.state.settings.startHidden,
+      setHidden: (startHidden) => store.updateSettings({ startHidden }),
+    },
   };
   tray.setToolTip('Botonera');
   tray.on('click', showWindow);
@@ -155,8 +159,8 @@ async function updateSource() {
   return windowsSource(autoUpdater);
 }
 
-/** `onHide` corre cada vez que la ventana se esconde en lugar de cerrarse. */
-function createWindow(onHide) {
+/** `onHide` corre cada vez que la ventana se esconde en lugar de cerrarse. `hidden` es que arranca escondida. */
+function createWindow({ onHide, hidden }) {
   window = new BrowserWindow({
     width: 1180,
     height: 760,
@@ -177,7 +181,7 @@ function createWindow(onHide) {
   });
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event) => event.preventDefault());
-  if (!process.argv.includes(HIDDEN)) window.once('ready-to-show', () => window.show());
+  if (!hidden) window.once('ready-to-show', () => window.show());
   // Botonera es la que manda la voz por el cable: si la X la cerrara, en el chat dejarían de escucharte.
   window.on('close', (event) => {
     if (quitting) return;
@@ -230,8 +234,17 @@ async function start() {
     source: await updateSource(),
     onChange: (status) => window?.webContents.send('update:status', status),
   });
-  registerIpc({ origin: ORIGIN, store, shortcuts, downloader, updates, choosePackFile, ignoreMenu, sendLinkProgress, showWindow });
-  createWindow(createTray(store));
+  // Sin instalar, el programa es el de Electron: no hay qué iniciar con el sistema.
+  const autostart = app.isPackaged ? createAutostart(app, process.execPath, onMac) : null;
+  registerIpc({
+    origin: ORIGIN, store, shortcuts, downloader, updates, autostart, choosePackFile, ignoreMenu, sendLinkProgress, showWindow,
+  });
+  const hidden = startsHidden({
+    argv: process.argv,
+    startHidden: store.state.settings.startHidden,
+    openedAtLogin: onMac && app.getLoginItemSettings().wasOpenedAtLogin,
+  });
+  createWindow({ onHide: createTray(store, autostart), hidden });
   if (process.argv.includes(NO_UPDATE_CHECK)) return;
   // Escondida puede quedar abierta por días. Si no hay internet, no molesta: se vuelve a fijar mañana.
   const look = () => updates.check().catch(() => {});

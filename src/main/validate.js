@@ -123,6 +123,7 @@ const SETTINGS = {
   noiseSuppression: asBoolean,
   queueSounds: asBoolean,
   hideExplained: asBoolean,
+  startHidden: asBoolean,
 };
 const SOUND = {
   name: asName,
@@ -147,6 +148,8 @@ export const defaultSettings = (mac = onMac) => ({
   queueSounds: false,
   // Si ya se avisó que la X no cierra la app.
   hideExplained: false,
+  // Cuando la inicia el sistema: que quede al lado del reloj, sin mostrar la ventana.
+  startHidden: true,
   // En los teclados de Mac, las teclas F necesitan fn.
   stopShortcut: mac ? 'Cmd+Shift+0' : 'Ctrl+Shift+F9',
   // La elige quien la quiera: de fábrica podría pisar la de otro programa.
