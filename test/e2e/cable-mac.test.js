@@ -70,7 +70,7 @@ test('por BlackHole salen los sonidos, «Solo yo» no, y con la voz silenciada n
 
   const [silence] = await capture(page, [CABLE]);
   const sound = tone(await capture(page, [CABLE], () => pad(page, 'bocina').locator('.pad-key').click()));
-  await page.click('#stop-all');
+  await page.waitForSelector('#stop-all:disabled');
   const alone = tone(await capture(page, [CABLE], () => pad(page, 'bocina').getByText('Solo yo').click()));
   const quiet = Math.max(...silence.subarray(RATE / 2).map(Math.abs));
 

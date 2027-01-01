@@ -46,7 +46,7 @@ jobs:
       - name: Juntar las pruebas que baja quien la prueba en su Mac
         run: |
           mkdir salida
-          tar -czf salida/Botonera-Pruebas-Mac.tar.gz package.json src test \
+          tar -czf salida/Botonera-Pruebas-Mac.tar.gz package.json README.md src test \
             node_modules/playwright-core node_modules/yauzl node_modules/pend node_modules/yazl node_modules/buffer-crc32
           cp dist/Botonera-Mac-*.dmg salida/Botonera-Mac.dmg
           ls -l salida

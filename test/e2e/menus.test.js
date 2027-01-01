@@ -44,7 +44,8 @@ test('Detener está apagado si no suena nada, y se enciende mientras hay algo qu
   assert.deepEqual(problems, []);
 });
 
-test('si otro programa tiene la tecla de detener, se avisa debajo del botón', async (t) => {
+const exclusive = { skip: process.platform === 'darwin' && 'En Mac dos programas pueden usar la misma tecla' };
+test('si otro programa tiene la tecla de detener, se avisa debajo del botón', exclusive, async (t) => {
   const profile = newProfile(t, { stopShortcut: 'Ctrl+Alt+Shift+F2' });
   // La primera se queda con la tecla, así que la segunda no la puede usar.
   const first = await launch(t, profile);
@@ -262,8 +263,12 @@ test('los sonidos se pueden ver en tres tamaños, y queda guardado', async (t) =
   const small = await size();
   await choose('Grandes');
   const large = await size();
-  assert.deepEqual([small.height / normal.height, large.height / normal.height], [0.75, 1.25]);
-  assert.ok(small.width < normal.width && normal.width < large.width, JSON.stringify({ small, normal, large }));
+  // Con la ventana baja, el 75 % no da píxeles enteros.
+  for (const [{ height }, scale] of [[small, 0.75], [large, 1.25]]) {
+    assert.ok(Math.abs(height - normal.height * scale) <= 1, JSON.stringify({ small, normal, large }));
+  }
+  // En una ventana angosta, dos tamaños seguidos pueden entrar en la misma cantidad de columnas.
+  assert.ok(small.width <= normal.width && normal.width <= large.width && small.width < large.width, JSON.stringify({ small, normal, large }));
   for (let i = 0; i < 40 && savedState(profile).settings.padSize !== 'large'; i += 1) await page.waitForTimeout(25);
   await first.close();
   const second = await launch(t, profile);
